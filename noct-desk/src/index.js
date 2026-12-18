@@ -1,0 +1,43 @@
+// NOCT Desk — Cloudflare Worker entry. Bindings: DB (D1). Secrets: BOT_TOKEN, WEBHOOK_SECRET, HMAC_KEY.
+// Setup-only secret: SETUP_KEY. Vars: OWNER_USER_ID, CHANNEL_ID, PUBLISH_ENABLED ("true"/"false"), BOT_ENABLED, SETUP_MODE.
+import { handleWebhook, cron, safeEqual } from './desk.js';
+
+function tgClient(env) {
+  return async (method, payload) => {
+    const r = await fetch(`https://api.telegram.org/bot${env.BOT_TOKEN}/${method}`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify(payload),
+      signal: AbortSignal.timeout(8000),
+    });
+    return r.json();
+  };
+}
+
+function ctxFor(env, ctx) {
+  return { env, db: env.DB, tg: tgClient(env), now: () => Date.now(), waitUntil: (fn) => ctx.waitUntil(fn()) };
+}
+
+export default {
+  async fetch(request, env, ctx) {
+    const url = new URL(request.url);
+    if (url.pathname === '/telegram') return handleWebhook(request, ctxFor(env, ctx));
+    // One-time webhook registration, only while SETUP_MODE=true and with SETUP_KEY (a separate secret, deleted after setup).
+    if (url.pathname === '/setup' && env.SETUP_MODE === 'true') {
+      if (!(await safeEqual(url.searchParams.get('key') || '', env.SETUP_KEY))) return new Response('unauthorized', { status: 401 });
+      const res = await tgClient(env)('setWebhook', {
+        url: `${url.origin}/telegram`,
+        secret_token: env.WEBHOOK_SECRET,
+        allowed_updates: ['message', 'callback_query'],
+        max_connections: 5,
+        drop_pending_updates: true,
+      });
+      return new Response(JSON.stringify({ ok: res.ok, description: res.description }), { headers: { 'content-type': 'application/json' } });
+    }
+    return new Response('not found', { status: 404 });
+  },
+  async scheduled(event, env, ctx) {
+    if (env.BOT_ENABLED === 'false') return;
+    ctx.waitUntil(cron(ctxFor(env, ctx)));
+  },
+};

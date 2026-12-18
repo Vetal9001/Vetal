@@ -1,0 +1,365 @@
+// NOCT Desk local tests. EMULATION: node:sqlite stands in for D1, a fake client for Telegram.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { makeDesk, makeEnv, OWNER, CHANNEL } from './harness.js';
+import { verifyLog, safeEqual, processUpdate } from '../src/desk.js';
+
+const MIN = 60_000;
+
+test('T01 forged or missing secret header -> 401, nothing stored', async () => {
+  const t = makeDesk();
+  assert.equal((await t.send(t.ownerText('x'), { secret: 'wrong' })).status, 401);
+  assert.equal((await t.send(t.ownerText('x'), { secret: null })).status, 401);
+  assert.equal(t.db.one('SELECT COUNT(*) n FROM inbox').n, 0);
+});
+
+test('T02 happy path: draft -> approve -> confirm -> one publication', async () => {
+  const t = makeDesk();
+  const id = await t.approveFlow('CASE FILE #001');
+  assert.equal(t.draft(id).status, 'APPROVED');
+  assert.equal(t.channelPosts().length, 0, 'nothing is published before cron');
+  await t.cron();
+  assert.equal(t.channelPosts().length, 1);
+  assert.equal(t.channelPosts()[0].payload.text, 'CASE FILE #001');
+  assert.equal(t.draft(id).status, 'PUBLISHED');
+  assert.ok((await verifyLog(t.db)).ok);
+});
+
+test('F1 duplicate delivery of the same update -> one draft, one preview', async () => {
+  const t = makeDesk();
+  const u = t.ownerText('dup');
+  await t.send(u); await t.send(u); await t.send(u);
+  assert.equal(t.db.one('SELECT COUNT(*) n FROM drafts').n, 1);
+  assert.equal(t.toOwner().filter((x) => x.payload.text.startsWith('DRAFT')).length, 1);
+});
+
+test('F2 D1 write fails at intake -> 500, nothing stored; Telegram retry then succeeds', async () => {
+  const t = makeDesk();
+  const u = t.ownerText('f2');
+  t.db.fail('run', /INSERT OR IGNORE INTO inbox/);
+  assert.equal((await t.send(u)).status, 500);
+  assert.equal(t.db.one('SELECT COUNT(*) n FROM inbox').n, 0);
+  assert.equal((await t.send(u)).status, 200);
+  assert.equal(t.db.one('SELECT COUNT(*) n FROM drafts').n, 1);
+});
+
+test('F3 waitUntil lost after intake -> cron processes the NEW row', async () => {
+  const t = makeDesk();
+  t.noBackground();
+  await t.send(t.ownerText('f3'));
+  assert.equal(t.db.one('SELECT status FROM inbox').status, 'NEW');
+  await t.cron();
+  assert.equal(t.db.one('SELECT status FROM inbox').status, 'DONE');
+  assert.equal(t.db.one('SELECT COUNT(*) n FROM drafts').n, 1);
+});
+
+test('F4 worker dies after claim, before batch -> lease expires, cron reprocesses once', async () => {
+  const t = makeDesk();
+  t.noBackground();
+  await t.send(t.ownerText('f4'));
+  // simulate a claim by a worker that then dies
+  t.db.raw.prepare("UPDATE inbox SET status='PROCESSING', lease_until=?, attempts=1").run(new Date(t.c.now() + 60_000).toISOString());
+  await t.cron();
+  assert.equal(t.db.one('SELECT COUNT(*) n FROM drafts').n, 0, 'lease still valid: not touched');
+  t.advance(61_000);
+  await t.cron();
+  assert.equal(t.db.one('SELECT COUNT(*) n FROM drafts').n, 1);
+  assert.equal(t.db.one('SELECT status FROM inbox').status, 'DONE');
+});
+
+test('F5 processing batch fails -> nothing applied, RETRY, then applied exactly once', async () => {
+  const t = makeDesk();
+  t.db.fail('batch', /INSERT OR IGNORE INTO drafts/);
+  await t.send(t.ownerText('f5'));
+  assert.equal(t.db.one('SELECT status FROM inbox').status, 'RETRY');
+  assert.equal(t.db.one('SELECT COUNT(*) n FROM drafts').n, 0);
+  assert.equal(t.db.one('SELECT COUNT(*) n FROM outbox').n, 0);
+  await t.cron();
+  assert.equal(t.db.one('SELECT COUNT(*) n FROM drafts').n, 1);
+  assert.equal(t.toOwner().filter((x) => x.payload.text.startsWith('DRAFT')).length, 1);
+});
+
+test('F5b after 5 failed attempts -> DEAD and owner is told', async () => {
+  const t = makeDesk();
+  t.db.fail('batch', /INSERT OR IGNORE INTO drafts/, 5);
+  await t.send(t.ownerText('dead'));
+  for (let i = 0; i < 5; i++) await t.cron();
+  assert.equal(t.db.one('SELECT status FROM inbox').status, 'DEAD');
+  assert.ok(t.toOwner().some((x) => /could not be processed/.test(x.payload.text)));
+  assert.equal(t.db.one('SELECT COUNT(*) n FROM drafts').n, 0);
+});
+
+test('F6 SAFE message send fails (network) -> retried, delivered', async () => {
+  let fail = 1;
+  const t = makeDesk({ tg: (m, p, calls) => { if (m === 'sendMessage' && fail-- > 0) throw new Error('net'); return { ok: true, result: { message_id: calls.length } }; } });
+  await t.send(t.ownerText('f6'));
+  assert.equal(t.db.one("SELECT status FROM outbox WHERE id LIKE '%:preview'").status, 'PENDING');
+  await t.cron();
+  assert.equal(t.db.one("SELECT status FROM outbox WHERE id LIKE '%:preview'").status, 'SENT');
+});
+
+test('F7 publication call dies (timeout) -> UNKNOWN after 10 min, never resent; /resolve closes it', async () => {
+  let channelCalls = 0;
+  const t = makeDesk({ tg: (m, p, calls) => { if (String(p.chat_id) === String(CHANNEL)) { channelCalls++; throw new Error('timeout'); } return { ok: true, result: { message_id: calls.length } }; } });
+  const id = await t.approveFlow('f7');
+  await t.cron();
+  assert.equal(channelCalls, 1);
+  assert.equal(t.draft(id).status, 'PUBLISHING');
+  for (let i = 0; i < 5; i++) { t.advance(MIN); await t.cron(); }
+  assert.equal(channelCalls, 1, 'no automatic resend while SENDING');
+  t.advance(6 * MIN); await t.cron();
+  assert.equal(t.draft(id).status, 'UNKNOWN');
+  for (let i = 0; i < 5; i++) { t.advance(MIN); await t.cron(); }
+  assert.equal(channelCalls, 1, 'no resend after UNKNOWN');
+  assert.ok(t.toOwner().some((x) => /UNKNOWN/.test(x.payload.text)));
+  await t.send(t.ownerText(`/resolve ${id} published`));
+  assert.equal(t.draft(id).status, 'PUBLISHED');
+});
+
+test('F8 429 on publication -> waits retry_after, publishes once', async () => {
+  let first = true;
+  const t = makeDesk({ tg: (m, p, calls) => {
+    if (String(p.chat_id) === String(CHANNEL) && first) { first = false; return { ok: false, error_code: 429, parameters: { retry_after: 30 } }; }
+    return { ok: true, result: { message_id: calls.length } };
+  } });
+  const id = await t.approveFlow('f8');
+  await t.cron();
+  assert.equal(t.draft(id).status, 'PUBLISHING');
+  t.advance(10_000); await t.cron();
+  assert.equal(t.channelPosts().length, 1, 'not retried before retry_after');
+  t.advance(25_000); await t.cron();
+  assert.equal(t.channelPosts().length, 2, 'second call after retry_after');
+  assert.equal(t.draft(id).status, 'PUBLISHED');
+  t.advance(MIN); await t.cron();
+  assert.equal(t.channelPosts().length, 2);
+});
+
+test('F9 update lost by Telegram (never delivered) -> no publication, draft waits', async () => {
+  const t = makeDesk();
+  await t.send(t.ownerText('f9'));
+  const [approve] = t.lastButtons();
+  await t.send(t.press(approve));
+  // confirm press is "lost": never delivered
+  await t.cron();
+  const d = t.db.one('SELECT * FROM drafts');
+  assert.equal(d.status, 'PENDING_CONFIRM');
+  assert.equal(t.channelPosts().length, 0);
+});
+
+test('F10 double press on Confirm -> one publication, second gets "Already done"', async () => {
+  const t = makeDesk();
+  await t.send(t.ownerText('f10'));
+  await t.send(t.press(t.lastButtons()[0]));
+  const confirm = t.lastButtons()[0];
+  await t.send(t.press(confirm));
+  await t.send(t.press(confirm));
+  await t.cron(); await t.cron();
+  assert.equal(t.channelPosts().length, 1);
+  assert.ok(t.calls.some((x) => x.method === 'answerCallbackQuery' && /Already done/.test(x.payload.text)));
+});
+
+test('F11 two concurrent processors on one update -> one applies', async () => {
+  const t = makeDesk();
+  t.noBackground();
+  await t.send(t.ownerText('f11'));
+  const uid = t.db.one('SELECT update_id FROM inbox').update_id;
+  const r = await Promise.all([processUpdate(uid, t.c), processUpdate(uid, t.c)]);
+  assert.deepEqual(r.sort(), ['done', 'not-claimed']);
+  assert.equal(t.db.one('SELECT COUNT(*) n FROM drafts').n, 1);
+});
+
+test('F12 inbox rows are removed after 3 days', async () => {
+  const t = makeDesk();
+  await t.send(t.ownerText('f12'));
+  t.advance(3 * 24 * 3600_000 + MIN);
+  await t.cron();
+  assert.equal(t.db.one('SELECT COUNT(*) n FROM inbox').n, 0);
+});
+
+test('S01 stranger DM -> rejected, no draft, raw user id not stored', async () => {
+  const t = makeDesk();
+  await t.send({ update_id: 1, message: { message_id: 1, chat: { id: 555, type: 'private' }, from: { id: 555 }, text: 'hi' } });
+  assert.equal(t.db.one('SELECT COUNT(*) n FROM drafts').n, 0);
+  assert.equal(t.db.one('SELECT outcome FROM inbox').outcome, 'rejected');
+  const dump = JSON.stringify(t.db.q('SELECT * FROM inbox')) + JSON.stringify(t.db.q('SELECT * FROM audit_log'));
+  assert.ok(!dump.includes('555'), 'user id must not appear in storage');
+  assert.ok(!dump.includes('"hi"'), 'stranger text must not be stored');
+  assert.equal(t.calls.filter((x) => x.method === 'sendMessage').length, 0, 'no reply to strangers');
+});
+
+test('S02 non-owner presses a valid button -> no transition', async () => {
+  const t = makeDesk();
+  await t.send(t.ownerText('s02'));
+  const [approve] = t.lastButtons();
+  await t.send(t.press(approve, { from: 666 }));
+  assert.equal(t.db.one('SELECT status FROM drafts').status, 'PENDING');
+});
+
+test('S03 old button after Cancel -> noop', async () => {
+  const t = makeDesk();
+  await t.send(t.ownerText('s03'));
+  await t.send(t.press(t.lastButtons()[0]));
+  const [confirm, cancel] = t.lastButtons();
+  await t.send(t.press(cancel));
+  await t.send(t.press(confirm));
+  assert.equal(t.db.one('SELECT status FROM drafts').status, 'PENDING');
+  await t.cron();
+  assert.equal(t.channelPosts().length, 0);
+});
+
+test('S04 button older than 72 h -> noop, draft EXPIRED', async () => {
+  const t = makeDesk();
+  await t.send(t.ownerText('s04'));
+  const [approve] = t.lastButtons();
+  t.advance(73 * 3600_000);
+  await t.send(t.press(approve));
+  await t.cron();
+  assert.equal(t.db.one('SELECT status FROM drafts').status, 'EXPIRED');
+});
+
+test('S05 forged callback_data -> rejected', async () => {
+  const t = makeDesk();
+  await t.send(t.ownerText('s05'));
+  const id = t.db.one('SELECT id FROM drafts').id;
+  await t.send(t.press(`c:${id}:000000000000`));
+  await t.send(t.press(`c:${id}:'; DROP TABLE drafts;--`));
+  assert.equal(t.db.one('SELECT status FROM drafts').status, 'PENDING');
+});
+
+test('K01 PUBLISH_ENABLED=false -> nothing published; true -> published', async () => {
+  const env = makeEnv({ PUBLISH_ENABLED: 'false' });
+  const t = makeDesk({ env });
+  await t.approveFlow('k01');
+  for (let i = 0; i < 3; i++) { t.advance(MIN); await t.cron(); }
+  assert.equal(t.channelPosts().length, 0);
+  env.PUBLISH_ENABLED = 'true';
+  await t.cron();
+  assert.equal(t.channelPosts().length, 1);
+});
+
+test('K02 /pause blocks, /resume releases', async () => {
+  const t = makeDesk();
+  await t.send(t.ownerText('/pause'));
+  await t.approveFlow('k02');
+  await t.cron();
+  assert.equal(t.channelPosts().length, 0);
+  await t.send(t.ownerText('/resume'));
+  await t.cron();
+  assert.equal(t.channelPosts().length, 1);
+});
+
+test('K03 BOT_ENABLED=false -> webhook does nothing', async () => {
+  const t = makeDesk({ env: makeEnv({ BOT_ENABLED: 'false' }) });
+  assert.equal((await t.send(t.ownerText('k03'))).status, 200);
+  assert.equal(t.db.one('SELECT COUNT(*) n FROM inbox').n, 0);
+});
+
+test('K04 daily limit 10 -> 11th not published, desk paused, owner told', async () => {
+  const t = makeDesk();
+  for (let i = 0; i < 11; i++) await t.approveFlow(`post ${i}`);
+  for (let i = 0; i < 4; i++) { await t.cron(); t.advance(MIN); }
+  assert.equal(t.channelPosts().length, 10);
+  assert.equal(t.db.one("SELECT value FROM settings WHERE key='paused'").value, '1');
+  assert.ok(t.toOwner().some((x) => /daily limit/.test(x.payload.text)));
+});
+
+test('R01 restore rolled a published draft back to APPROVED -> /reconcile prevents a second publication', async () => {
+  const env = makeEnv();
+  const t = makeDesk({ env });
+  const id = await t.approveFlow('r01');
+  await t.cron();
+  assert.equal(t.channelPosts().length, 1);
+  // emulate Time Travel restore to a point before the publication
+  t.db.raw.exec(`UPDATE drafts SET status='APPROVED', published_msg=NULL WHERE id='${id}'; DELETE FROM outbox WHERE class='ONCE';`);
+  env.PUBLISH_ENABLED = 'false'; // step 1 of the restore procedure
+  await t.send(t.ownerText('/reconcile'));
+  env.PUBLISH_ENABLED = 'true';
+  for (let i = 0; i < 3; i++) { t.advance(MIN); await t.cron(); }
+  assert.equal(t.channelPosts().length, 1, 'no second publication');
+  assert.equal(t.draft(id).status, 'UNKNOWN');
+});
+
+test('R02 restore WITHOUT the procedure republishes (documents why step 1 + /reconcile are mandatory)', async () => {
+  const t = makeDesk();
+  const id = await t.approveFlow('r02');
+  await t.cron();
+  t.db.raw.exec(`UPDATE drafts SET status='APPROVED' WHERE id='${id}'; DELETE FROM outbox WHERE class='ONCE';`);
+  await t.cron();
+  assert.equal(t.channelPosts().length, 2, 'the hazard is real without the procedure');
+});
+
+test('L01 audit chain verifies; tampering and checkpoint mismatch are detected', async () => {
+  const t = makeDesk();
+  await t.approveFlow('l01');
+  await t.cron();
+  const ok = await verifyLog(t.db);
+  assert.ok(ok.ok && ok.count >= 4);
+  const cp = t.db.one('SELECT seq, hash FROM audit_log ORDER BY seq DESC LIMIT 1');
+  assert.ok((await verifyLog(t.db, [{ seq: cp.seq, hash: cp.hash.slice(0, 16) }])).ok);
+  t.db.raw.exec("UPDATE audit_log SET actor='bot' WHERE seq=2");
+  const bad = await verifyLog(t.db);
+  assert.equal(bad.ok, false);
+  assert.equal(bad.at, 2);
+});
+
+test('L02 full chain rewrite is NOT detected without an external checkpoint (documented limit)', async () => {
+  const t = makeDesk();
+  await t.approveFlow('l02');
+  const cp = t.db.one('SELECT seq, hash FROM audit_log ORDER BY seq DESC LIMIT 1');
+  // attacker rewrites every row consistently
+  const { sha256 } = await import('../src/desk.js');
+  const rows = t.db.q('SELECT * FROM audit_log ORDER BY seq');
+  let prev = 'GENESIS';
+  for (const r of rows) {
+    const actor = 'system';
+    const h = await sha256([prev, r.seq, r.ts, actor, r.action, r.draft_id || '', r.detail || ''].join('|'));
+    t.db.raw.prepare('UPDATE audit_log SET actor=?, prev_hash=?, hash=? WHERE seq=?').run(actor, prev, h, r.seq);
+    prev = h;
+  }
+  assert.ok((await verifyLog(t.db)).ok, 'internal check alone passes');
+  assert.equal((await verifyLog(t.db, [{ seq: cp.seq, hash: cp.hash.slice(0, 16) }])).ok, false, 'external checkpoint catches it');
+});
+
+test('L03 concurrent processing of two updates -> no fork in the chain', async () => {
+  const t = makeDesk();
+  t.noBackground();
+  await t.send(t.ownerText('a'));
+  await t.send(t.ownerText('b'));
+  const ids = t.db.q('SELECT update_id FROM inbox ORDER BY update_id').map((r) => r.update_id);
+  await Promise.all(ids.map((id) => processUpdate(id, t.c)));
+  await t.cron();
+  assert.equal(t.db.one('SELECT COUNT(*) n FROM drafts').n, 2);
+  assert.ok((await verifyLog(t.db)).ok);
+});
+
+test('L04 daily checkpoint is sent once at 00:05 UTC', async () => {
+  const t = makeDesk();
+  await t.approveFlow('l04');
+  t.setNow('2026-12-21T00:05:00Z'); await t.cron();
+  t.setNow('2026-12-21T00:06:00Z'); await t.cron();
+  assert.equal(t.toOwner().filter((x) => /LOG CHECKPOINT/.test(x.payload.text)).length, 1);
+});
+
+test('P01 Telegram rejects publication (400) -> FAILED, owner told, no retry', async () => {
+  const t = makeDesk({ tg: (m, p, calls) => (String(p.chat_id) === String(CHANNEL) ? { ok: false, error_code: 400, description: 'Bad Request: chat not found' } : { ok: true, result: { message_id: calls.length } }) });
+  const id = await t.approveFlow('p01');
+  await t.cron(); t.advance(MIN); await t.cron();
+  assert.equal(t.draft(id).status, 'FAILED');
+  assert.equal(t.channelPosts().length, 1);
+  assert.ok(t.toOwner().some((x) => /FAILED/.test(x.payload.text)));
+});
+
+test('D01 group/channel traffic stores no content', async () => {
+  const t = makeDesk();
+  await t.send({ update_id: 77, message: { message_id: 3, chat: { id: -100555, type: 'supergroup' }, from: { id: 42 }, text: 'secret comment' } });
+  const row = t.db.one('SELECT * FROM inbox');
+  assert.equal(row.data, null);
+  assert.equal(row.kind, 'other');
+});
+
+test('C01 safeEqual', async () => {
+  assert.ok(await safeEqual('abc', 'abc'));
+  assert.ok(!(await safeEqual('abc', 'abd')));
+  assert.ok(!(await safeEqual('', '')));
+  assert.ok(!(await safeEqual('abc', 'abcd')));
+});

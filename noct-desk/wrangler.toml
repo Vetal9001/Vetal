@@ -1,0 +1,20 @@
+# NOCT Desk — Cloudflare Worker config (Workers Free). No secrets in this file: the repository is public.
+# Secrets are set separately (dashboard or `wrangler secret put`): BOT_TOKEN, WEBHOOK_SECRET, HMAC_KEY, SETUP_KEY.
+name = "noct-desk"
+main = "src/index.js"
+compatibility_date = "2026-12-01"
+
+[triggers]
+crons = ["* * * * *"]
+
+[[d1_databases]]
+binding = "DB"
+database_name = "noct-desk"
+database_id = "REPLACE_AFTER_wrangler_d1_create"   # created with --jurisdiction=eu
+
+[vars]
+OWNER_USER_ID = "REPLACE"      # from /whoami during setup
+CHANNEL_ID = "REPLACE"         # TEST channel first, never the main channel during tests
+PUBLISH_ENABLED = "false"      # main switch, outside D1 (survives Time Travel restore)
+BOT_ENABLED = "true"
+SETUP_MODE = "true"            # set to "false" right after setup
