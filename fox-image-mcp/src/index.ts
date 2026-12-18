@@ -1,10 +1,10 @@
 /**
- * FOX MEDIA — image MCP server for DARK TRACE (Cloudflare Workers, Free plan). Version 0.2.0
+ * FOX MEDIA — image MCP server for DARK TRACE (Cloudflare Workers, Free plan). Version 0.2.1
  *
  * Model:  @cf/black-forest-labs/flux-2-klein-4b (weights Apache 2.0), up to 4 reference images.
  * Auth:   /mcp — (1) header `x-api-key: <API_KEY>` if the Claude connector supports request headers,
  *               (2) otherwise OAuth 2.1 + PKCE S256 (Claude custom connector "Sign in"), gated by OWNER_PASSWORD.
- *         /export/* — header `x-export-key: <EXPORT_KEY>` (render container pulls APPROVED images).
+ *         /export/* — header `x-export-key: <EXPORT_KEY>` or `Authorization: Bearer <EXPORT_KEY>` (render pulls APPROVED images).
  *         /admin/revoke-all — header `x-api-key: <API_KEY>`.
  *         No secret ever travels in a URL. Image links are HMAC-signed, short-lived capabilities.
  * Budget: Durable Object ledger reserves the worst-case Neuron cost atomically BEFORE each call.
@@ -19,6 +19,7 @@ import { DurableObject } from "cloudflare:workers";
 import { Buffer } from "node:buffer";
 import {
   OAuthProvider,
+  getOAuthApi,
   AuthorizationError,
   CimdFetchError,
   type ConsentDescription,
@@ -72,6 +73,7 @@ const r2 = (n: number) => Math.round(n * 100) / 100;
 type ImageRow = {
   id: string; created: string; preset: string; w: number; h: number; refs: number; cost: number;
   prompt: string; mime: string; b64_len: number; approved: number; exported: string | null; archived: string | null;
+  b64_sha256: string;
 };
 
 // ---------------------------------------------------------------- Ledger: budget, image index, login throttle
@@ -82,7 +84,7 @@ export class Ledger extends DurableObject<Env> {
     sql.exec(`CREATE TABLE IF NOT EXISTS usage(day TEXT PRIMARY KEY, neurons REAL NOT NULL, images INTEGER NOT NULL)`);
     sql.exec(`CREATE TABLE IF NOT EXISTS images(id TEXT PRIMARY KEY, created TEXT, preset TEXT, w INTEGER, h INTEGER,
       refs INTEGER, cost REAL, prompt TEXT, mime TEXT, b64_len INTEGER, approved INTEGER DEFAULT 0,
-      exported TEXT, archived TEXT)`);
+      exported TEXT, archived TEXT, b64_sha256 TEXT)`);
     sql.exec(`CREATE TABLE IF NOT EXISTS logins(hour TEXT PRIMARY KEY, n INTEGER NOT NULL)`);
   }
   private today() {
@@ -110,14 +112,22 @@ export class Ledger extends DurableObject<Env> {
   usage() { return this.today(); }
   addImage(r: Omit<ImageRow, "created" | "approved" | "exported" | "archived">) {
     this.ctx.storage.sql.exec(
-      `INSERT INTO images(id, created, preset, w, h, refs, cost, prompt, mime, b64_len) VALUES(?,?,?,?,?,?,?,?,?,?)`,
-      r.id, new Date().toISOString(), r.preset, r.w, r.h, r.refs, r.cost, r.prompt, r.mime, r.b64_len);
+      `INSERT INTO images(id, created, preset, w, h, refs, cost, prompt, mime, b64_len, b64_sha256) VALUES(?,?,?,?,?,?,?,?,?,?,?)`,
+      r.id, new Date().toISOString(), r.preset, r.w, r.h, r.refs, r.cost, r.prompt, r.mime, r.b64_len, r.b64_sha256);
   }
   getImage(id: string) {
     return this.ctx.storage.sql.exec(`SELECT * FROM images WHERE id=?`, id).toArray()[0] as ImageRow | undefined;
   }
   approve(id: string) {
     return this.ctx.storage.sql.exec(`UPDATE images SET approved=1 WHERE id=?`, id).rowsWritten > 0;
+  }
+  /** Withdraw approval while the image has not been exported or archived yet. */
+  unapprove(id: string) {
+    const row = this.getImage(id);
+    if (!row) return "unknown";
+    if (row.exported || row.archived) return "locked";
+    this.ctx.storage.sql.exec(`UPDATE images SET approved=0 WHERE id=?`, id);
+    return "ok";
   }
   markExported(id: string) {
     return this.ctx.storage.sql.exec(
@@ -135,7 +145,7 @@ export class Ledger extends DurableObject<Env> {
   list(limit: number, onlyPendingExport = false) {
     const where = onlyPendingExport ? `WHERE approved=1 AND exported IS NULL` : ``;
     return this.ctx.storage.sql.exec(
-      `SELECT id, created, preset, w, h, refs, cost, mime, approved, exported, archived, substr(prompt,1,80) AS prompt
+      `SELECT id, created, preset, w, h, refs, cost, mime, approved, exported, archived, b64_sha256, substr(prompt,1,80) AS prompt
        FROM images ${where} ORDER BY created DESC LIMIT ?`, limit).toArray();
   }
   loginAttempts(recordFailure: boolean) {
@@ -159,6 +169,10 @@ function safeEqual(a: string, b: string) {
 }
 const secretOk = (given: string | null, expected?: string) =>
   !!expected && expected.length >= MIN_SECRET && given !== null && safeEqual(given, expected);
+/** Password version: a keyed fingerprint of OWNER_PASSWORD stored in each grant; a new password invalidates all grants. */
+async function passwordVersion(env: Env) {
+  return (await hmac(env.LINK_SECRET || "no-link-secret", `pwv:${env.OWNER_PASSWORD || ""}`)).slice(0, 22);
+}
 async function signedUrl(env: Env, id: string) {
   const hours = Math.min(Math.max(Number(env.LINK_TTL_HOURS) || 24, 1), 168);
   const exp = Math.floor(Date.now() / 1000) + hours * 3600;
@@ -207,6 +221,10 @@ const TOOLS = [
     inputSchema: { type: "object", properties: { id: { type: "string" } }, required: ["id"] },
   },
   {
+    name: "unapprove_image", description: "Withdraw approval of an image that has not yet been exported to project files or archived.",
+    inputSchema: { type: "object", properties: { id: { type: "string" } }, required: ["id"] },
+  },
+  {
     name: "get_image_link", description: "Fresh HMAC-signed link to an image (default 24 h), e.g. for Canva upload. The link is a capability: do not post it publicly.",
     inputSchema: { type: "object", properties: { id: { type: "string" } }, required: ["id"] },
   },
@@ -240,16 +258,25 @@ export async function callTool(env: Env, name: string, args: Record<string, any>
   switch (name) {
     case "get_usage": {
       const u = await L.usage();
-      const fit = (p: Preset, cap: number) => Math.max(0, Math.floor((cap - u.neurons) / costUpper(PRESETS[p].w, PRESETS[p].h, 0)));
+      const imagesLeft = Math.max(0, imageCap - u.images);
+      const fit = (p: Preset, cap: number) =>
+        Math.min(imagesLeft, Math.max(0, Math.floor((cap - u.neurons) / costUpper(PRESETS[p].w, PRESETS[p].h, 0))));
       return json({
         day_utc: u.day, reserved_neurons: r2(u.neurons), production_budget: budget, hard_cap: hard,
-        free_allocation: FREE_NEURONS_PER_DAY, images_today: u.images, image_cap: imageCap,
+        free_allocation: FREE_NEURONS_PER_DAY, images_today: u.images, image_cap: imageCap, images_left: imagesLeft,
         fit_in_budget: Object.fromEntries((Object.keys(PRESETS) as Preset[]).map((p) => [p, fit(p, budget)])),
+        fit_in_hard_cap: Object.fromEntries((Object.keys(PRESETS) as Preset[]).map((p) => [p, fit(p, hard)])),
         note: "Worst-case estimate. Compare with the Workers AI dashboard during the live test.",
       });
     }
     case "list_images":
       return json(await L.list(Math.min(Math.max(Number(args.limit) || 20, 1), 50)));
+    case "unapprove_image": {
+      if (!ID_RE.test(id)) return text("Bad image id.", true);
+      const r = await L.unapprove(id);
+      return r === "ok" ? text(`Approval withdrawn for ${id}.`)
+        : text(r === "locked" ? "Already exported or archived: approval can no longer be withdrawn here. Remove the file from project files manually." : "Unknown image id.", true);
+    }
     case "approve_image":
       if (!ID_RE.test(id)) return text("Bad image id.", true);
       return (await L.approve(id)) ? text(`Approved ${id}.`) : text("Unknown image id.", true);
@@ -315,8 +342,19 @@ async function generate(env: Env, args: Record<string, any>, lim: { hard: number
   // Store the model's Base64 text as-is: no decode, no re-encode on the generation path.
   const mime = mimeFromB64(b64);
   const newId = crypto.randomUUID().replace(/-/g, "").slice(0, 16);
-  await env.IMAGES_KV.put(`img:${newId}`, b64, { expirationTtl: ttlDays * 86400, metadata: { mime } });
-  await L.addImage({ id: newId, preset, w, h, refs: refs.length, cost, prompt, mime, b64_len: b64.length });
+  const b64_sha256 = Buffer.from(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(b64))).toString("hex");
+  // The model call was made (and probably billed in Neurons), so the reservation is NOT refunded on storage errors.
+  try {
+    await env.IMAGES_KV.put(`img:${newId}`, b64, { expirationTtl: ttlDays * 86400, metadata: { mime } });
+  } catch (e) {
+    return text(`Image was generated but could not be stored (KV): ${(e as Error).message}. Budget stays spent; nothing saved.`, true);
+  }
+  try {
+    await L.addImage({ id: newId, preset, w, h, refs: refs.length, cost, prompt, mime, b64_len: b64.length, b64_sha256 });
+  } catch (e) {
+    await env.IMAGES_KV.delete(`img:${newId}`).catch(() => {}); // no orphan file without an index entry
+    return text(`Image was generated but could not be indexed: ${(e as Error).message}. Stored copy removed; budget stays spent.`, true);
+  }
 
   const info = {
     id: newId, preset, width: w, height: h, references: refs.length, mime,
@@ -378,7 +416,7 @@ async function handleMcp(request: Request, env: Env): Promise<Response> {
       return rpcResult(id, {
         protocolVersion: SUPPORTED_PROTOCOLS.includes(asked) ? asked : SUPPORTED_PROTOCOLS[0],
         capabilities: { tools: { listChanged: false } },
-        serverInfo: { name: "fox-image-mcp", version: "0.2.0" },
+        serverInfo: { name: "fox-image-mcp", version: "0.2.1" },
         instructions: "DARK TRACE image studio. Draft first; final only for accepted frames; approve_image when accepted. Check get_usage before batches. Never depict real identifiable people.",
       });
     }
@@ -412,8 +450,14 @@ async function serveImage(request: Request, env: Env, id: string): Promise<Respo
 
 // ---------------------------------------------------------------- export for the render container (header auth)
 async function handleExport(request: Request, env: Env, pathname: string): Promise<Response> {
-  if (!secretOk(request.headers.get("x-export-key"), env.EXPORT_KEY)) return new Response("Unauthorized", { status: 401 });
+  // Key in a header only: x-export-key, or "Authorization: Bearer <EXPORT_KEY>" if the environment's
+  // Network secret can only inject the standard Authorization header. Never accepted from the URL.
+  const auth = request.headers.get("authorization");
+  const given = request.headers.get("x-export-key") ?? (auth?.startsWith("Bearer ") ? auth.slice(7) : null);
+  if (!secretOk(given, env.EXPORT_KEY)) return new Response("Unauthorized", { status: 401 });
   const L = ledger(env);
+  // Lets the owner confirm that the Network secret reaches the Worker, without the key being echoed anywhere.
+  if (pathname === "/export/ping" && request.method === "GET") return Response.json({ export_key: "accepted" });
   if (pathname === "/export/list" && request.method === "GET") return Response.json(await L.list(50, true));
   const m = pathname.match(/^\/export\/([a-f0-9]{16})(\/done)?$/);
   if (!m) return new Response("Not found", { status: 404 });
@@ -425,7 +469,7 @@ async function handleExport(request: Request, env: Env, pathname: string): Promi
     if (!b64) return new Response("Expired", { status: 410 });
     // Base64 text as stored: the container decodes it, the Worker spends no CPU on it.
     return new Response(b64, { headers: { "Content-Type": "text/plain", "X-Image-Mime": img.mime,
-      "X-Image-Name": `${img.id}.${extOf(img.mime)}`, "Cache-Control": "no-store" } });
+      "X-Image-Name": `${img.id}.${extOf(img.mime)}`, "X-B64-SHA256": img.b64_sha256 || "", "Cache-Control": "no-store" } });
   }
   return new Response("Method Not Allowed", { status: 405 });
 }
@@ -474,7 +518,8 @@ async function authorize(request: Request, env: Env & { OAUTH_PROVIDER: any }): 
       }
       const approved = await oauth.approveConsent(request, handle, { scope: ["mcp"] });
       const { redirectTo } = await oauth.completeAuthorization({
-        request: approved.request, userId: "owner", metadata: {}, scope: approved.request.scope, props: { userId: "owner" },
+        request: approved.request, userId: "owner", metadata: {}, scope: approved.request.scope,
+        props: { userId: "owner", pwv: await passwordVersion(env) },
       });
       approved.headers.set("Location", redirectTo);
       return new Response(null, { status: 302, headers: approved.headers });
@@ -489,18 +534,22 @@ async function authorize(request: Request, env: Env & { OAUTH_PROVIDER: any }): 
   }
 }
 
-/** Revoke every OAuth grant (all Claude sessions). Header x-api-key only. */
-async function revokeAll(request: Request, env: Env & { OAUTH_PROVIDER?: any }, provider: OAuthProvider<Env>): Promise<Response> {
-  if (request.method !== "POST") return plain("Method Not Allowed", 405);
-  if (!secretOk(request.headers.get("x-api-key"), env.API_KEY)) return plain("Unauthorized", 401);
-  const api = (provider as any).getOAuthApi ? (provider as any).getOAuthApi(env) : env.OAUTH_PROVIDER;
+/** Revoke every OAuth grant of the owner (all Claude sessions). */
+async function revokeAllGrants(env: Env) {
+  const api = getOAuthApi(providerOptions(env), env);
   let n = 0, cursor: string | undefined;
   do {
     const page = await api.listUserGrants("owner", { cursor });
     for (const g of page.items) { await api.revokeGrant(g.id, "owner"); n++; }
     cursor = page.cursor;
   } while (cursor);
-  return Response.json({ revoked: n });
+  return n;
+}
+/** POST /admin/revoke-all — header x-api-key only. */
+async function revokeAll(request: Request, env: Env): Promise<Response> {
+  if (request.method !== "POST") return plain("Method Not Allowed", 405);
+  if (!secretOk(request.headers.get("x-api-key"), env.API_KEY)) return plain("Unauthorized", 401);
+  return Response.json({ revoked: await revokeAllGrants(env) });
 }
 
 const defaultHandler = {
@@ -513,35 +562,51 @@ const defaultHandler = {
     return plain("Not found", 404);
   },
 };
-const mcpApiHandler = { fetch: (request: Request, env: any) => handleMcp(request, env) };
+const mcpApiHandler = {
+  async fetch(request: Request, env: any, ctx: any) {
+    // Sessions issued before the last OWNER_PASSWORD change are revoked on first use.
+    if (ctx?.props?.pwv !== (await passwordVersion(env))) {
+      await revokeAllGrants(env);
+      return new Response("Session ended: owner password changed. Sign in again.", {
+        status: 401, headers: { "WWW-Authenticate": 'Bearer error="invalid_token"' },
+      });
+    }
+    return handleMcp(request, env);
+  },
+};
 
+function providerOptions(env: Env): any {
+  return {
+    apiRoute: "/mcp",
+    apiHandler: mcpApiHandler,
+    defaultHandler,
+    authorizeEndpoint: "/authorize",
+    tokenEndpoint: "/oauth/token",
+    clientRegistrationEndpoint: "/oauth/register",
+    scopesSupported: ["mcp"],
+    requiredScopes: ["mcp"],
+    accessTokenTTL: Math.max(Math.floor(Number(env.ACCESS_TOKEN_TTL) || 3600), 60), // KV minimum is 60 s
+    refreshTokenTTL: 30 * 86400,
+    clientRegistrationTTL: 30 * 86400,
+    resourceMetadata: { resource: `${env.PUBLIC_URL}/mcp`, authorization_servers: [env.PUBLIC_URL] },
+    clientIdMetadataDocumentEnabled: true,
+  };
+}
 let provider: OAuthProvider<Env> | null = null;
 function getProvider(env: Env) {
-  if (!provider) {
-    provider = new OAuthProvider<Env>({
-      apiRoute: "/mcp",
-      apiHandler: mcpApiHandler as any,
-      defaultHandler: defaultHandler as any,
-      authorizeEndpoint: "/authorize",
-      tokenEndpoint: "/oauth/token",
-      clientRegistrationEndpoint: "/oauth/register",
-      scopesSupported: ["mcp"],
-      requiredScopes: ["mcp"],
-      accessTokenTTL: Math.max(Math.floor(Number(env.ACCESS_TOKEN_TTL) || 3600), 60), // KV minimum is 60 s
-      refreshTokenTTL: 30 * 86400,
-      clientRegistrationTTL: 30 * 86400,
-      resourceMetadata: { resource: `${env.PUBLIC_URL}/mcp`, authorization_servers: [env.PUBLIC_URL] },
-      clientIdMetadataDocumentEnabled: true,
-    } as any);
-  }
+  if (!provider) provider = new OAuthProvider<Env>(providerOptions(env));
   return provider;
 }
 
 export default {
-  async fetch(request: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
-    const { pathname } = new URL(request.url);
+  async fetch(request: Request, rawEnv: Env, ctx: ExecutionContext): Promise<Response> {
+    const url = new URL(request.url);
+    const { pathname } = url;
+    // Until PUBLIC_URL is set to the real address, use this Worker's own https origin (no extra owner step).
+    const env: Env = !rawEnv.PUBLIC_URL || rawEnv.PUBLIC_URL.includes("example.workers.dev")
+      ? { ...rawEnv, PUBLIC_URL: url.origin } : rawEnv;
     if (pathname.startsWith("/export/")) return handleExport(request, env, pathname);
-    if (pathname === "/admin/revoke-all") return revokeAll(request, env, getProvider(env));
+    if (pathname === "/admin/revoke-all") return revokeAll(request, env);
     // Mode 1: static header on /mcp (Claude "Request headers", when available to the account).
     const key = request.headers.get("x-api-key");
     if (pathname === "/mcp" && key !== null) {

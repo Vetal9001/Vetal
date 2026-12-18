@@ -1,7 +1,7 @@
-# fox-image-mcp v0.2.0 — студия изображений DARK TRACE (Cloudflare Workers, только бесплатный план)
+# fox-image-mcp v0.2.1 — студия изображений DARK TRACE (Cloudflare Workers, только бесплатный план)
 
 MCP‑сервер для Claude: оригинальные изображения моделью FLUX.2 klein 4B через Cloudflare Workers AI.
-**Статус:** код проверен локально (73/73 тестов, модель заменена заглушкой). **Не развёрнут.** Развёртывание только по решению владельца.
+**Статус:** локальные тесты 103/103 (модель заменена заглушкой, это не проверка Cloudflare). Владелец разрешил бесплатную интеграцию 2026-12-18; живой тест — после подключения.
 
 ## Схема
 ```
@@ -23,6 +23,7 @@ MCP‑сервер для Claude: оригинальные изображени�
 | `get_usage` | зарезервированные Neurons за сутки (UTC), бюджет, жёсткий предел, сколько кадров влезет |
 | `list_images` | последние картинки и их статусы |
 | `approve_image` | одобрить кадр (только одобренные уходят в рендер/архив) |
+| `unapprove_image` | отозвать одобрение, пока кадр не выгружен и не в архиве |
 | `get_image_link` | подписанная ссылка на 24 ч (например, для Canva) |
 | `archive_image` | необязательный GitHub‑архив; выключен без `GITHUB_TOKEN` |
 
@@ -44,19 +45,21 @@ MCP‑сервер для Claude: оригинальные изображени�
 | `GITHUB_TOKEN` | нет | не задавать, пока архив GitHub не нужен |
 
 ## Инструкция владельцу (после разрешения на развёртывание, ≈ 20 минут с iPhone)
-1. **Код:** публичный репозиторий `Vetal9001/vetal`, ветка `fox-image-mcp`, папка `fox-image-mcp/` (решение владельца 2026-12-18). Секретов в коде нет — они задаются только в Cloudflare.
+1. **GitHub:** Claude создаёт приватный репозиторий `fox-image-mcp` с этим кодом (нужно ваше «да»).
 2. **Cloudflare:** dash.cloudflare.com → регистрация → план **Free**. Карту не вводить. Если где‑то просят карту — остановиться и написать в поток.
-3. Workers & Pages → Create → Import a repository → GitHub → `vetal` → Branch `fox-image-mcp` → Root directory `fox-image-mcp` → Deploy. Будут созданы 2 KV и Durable Object.
-4. Скопировать адрес вида `https://fox-image-mcp.<имя>.workers.dev` и прислать в поток (это не секрет). Claude пропишет `PUBLIC_URL`, деплой повторится сам.
+3. Workers & Pages → Create → Import a repository → GitHub → `fox-image-mcp` → Deploy. Будут созданы 2 KV и Durable Object.
+4. Скопировать адрес вида `https://fox-image-mcp.<имя>.workers.dev` и прислать в поток (это не секрет). Сервер сам использует свой адрес; Claude позже пропишет его в `PUBLIC_URL`.
 5. Worker → Settings → Variables and Secrets → добавить секреты из таблицы (тип Secret).
 6. Claude → Настройки → Connectors → Add custom connector → URL `https://fox-image-mcp.<имя>.workers.dev/mcp` → Connect → страница входа → пароль владельца → Allow.
 7. **Рендер‑контейнер:** [Project settings](#project-settings/environment) → Cloud environment → Add cloud environment → Network access: добавить домен Worker в Allowed domains; `EXPORT_KEY` — в Network secrets для этого домена (заголовок `x-export-key`), а если раздела нет — переменная окружения `FOX_EXPORT_KEY`; `FOX_IMAGE_URL` = адрес Worker.
-8. Аварийное отключение: Cloudflare → Worker → Settings → Disable, или `POST /admin/revoke-all` (заголовок `x-api-key`), или сменить `OWNER_PASSWORD`.
+8. Аварийное отключение: Cloudflare → Worker → Settings → Disable; или сменить `OWNER_PASSWORD` (все прежние сессии Claude отзываются при первом же запросе); или `POST /admin/revoke-all` (заголовок `x-api-key`).
+9. Проверка ключа экспорта без его показа: в контейнере `python3 tools/fox_pull_images.py --ping` → `True`.
 
 ## Проверка локально (без Cloudflare)
 ```
 npm install && npm run check
 npm run dev:test            # wrangler dev с поддельной моделью и тестовыми лимитами (2000/2500, токен 60 с)
-python3 test/run_tests.py   # 73 теста, результат в test/results.json
+python3 test/run_tests.py   # основной набор, результат в test/results.json
+# смена пароля: run_pw_change.py 1 → перезапуск с другим OWNER_PASSWORD → run_pw_change.py 2
 ```
 Тестовые секреты кладутся в `.dev.vars` (в `.gitignore`).

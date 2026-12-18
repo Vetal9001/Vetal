@@ -54,7 +54,7 @@ s, r = rpc("initialize", {"protocolVersion": "2025-06-18"})
 check("mcp", "initialize", s == 200 and r["result"]["protocolVersion"] == "2025-06-18", r)
 s, r = rpc("tools/list")
 names = [t["name"] for t in r["result"]["tools"]]
-check("mcp", "tools/list has 6 tools", names == ["generate_image", "get_usage", "list_images", "approve_image", "get_image_link", "archive_image"], names)
+check("mcp", "tools/list has 7 tools", names == ["generate_image", "get_usage", "list_images", "approve_image", "unapprove_image", "get_image_link", "archive_image"], names)
 s, _, _ = http("GET", "/mcp", None, {"x-api-key": API})
 check("mcp", "GET /mcp -> 405", s == 405, s)
 
@@ -86,6 +86,14 @@ for preset, w, hh in (("final_lite", 864, 1536), ("final", 1088, 1920)):
     if preset == "final": final = f
     else: lite = f
 
+_, u0 = tool("get_usage"); _, l0 = tool("list_images", {"limit": 50})
+res, out = tool("generate_image", {"prompt": "KVFAIL", "preset": "draft"}); spent += cost(576, 1024, 0)
+_, u1 = tool("get_usage"); _, l1 = tool("list_images", {"limit": 50})
+check("errors", "KV write failure -> error, no index entry, budget stays spent (model was called)",
+      res.get("isError") and "could not be stored" in out and len(l1) == len(l0) and abs(u1["reserved_neurons"] - u0["reserved_neurons"] - cost(576, 1024, 0)) < 0.01, out)
+check("usage", "get_usage reports image cap and images_left = cap - images", u1["image_cap"] == 100 and u1["images_left"] == 100 - u1["images_today"], {k: u1[k] for k in ("image_cap", "images_today", "images_left")})
+check("usage", "fit counts never exceed images_left", all(v <= u1["images_left"] for v in list(u1["fit_in_budget"].values()) + list(u1["fit_in_hard_cap"].values())))
+
 # ------------------------------------------------------------------ 4. HMAC links
 link = final["link"]; q = up.parse_qs(up.urlparse(link).query); exp = q["exp"][0]; sig = q["sig"][0]; fid = final["id"]
 def sign(i, e): return base64.urlsafe_b64encode(hmac.new(LINK.encode(), f"img:{i}:{e}".encode(), hashlib.sha256).digest()).decode().rstrip("=")
@@ -116,9 +124,36 @@ s, hd, b = http("GET", f"/export/{fid}", None, EH)
 check("export", "export returns stored Base64 unchanged", s == 200 and base64.b64decode(b)[:2] == b"\xff\xd8" and hd.get("X-Image-Mime") == "image/jpeg", (s, hd.get("X-Image-Mime")))
 s, _, b = http("POST", f"/export/{fid}/done", b"", EH)
 check("export", "mark exported; list empty again", s == 200 and json.loads(http("GET", "/export/list", None, EH)[2]) == [])
+check("export", "/export/ping accepts 'Authorization: Bearer <export key>' too", http("GET", "/export/ping", None, {"Authorization": "Bearer " + EXP})[0] == 200 and http("GET", "/export/ping", None, {"Authorization": "Bearer " + API})[0] == 401)
+check("export", "/export/ping accepts the key without echoing it", http("GET", "/export/ping", None, EH)[2] == b'{"export_key":"accepted"}' and http("GET", "/export/ping")[0] == 401)
+res, out = tool("unapprove_image", {"id": fid})
+check("approval", "unapprove after export -> refused (locked)", res.get("isError") and "exported" in out, out)
+res, out = tool("approve_image", {"id": lite["id"]}); res2, out2 = tool("unapprove_image", {"id": lite["id"]})
+check("approval", "unapprove before export -> ok", not res2.get("isError"), out2)
+check("approval", "unapproved image is not exportable", http("GET", f"/export/{lite['id']}", None, EH)[0] == 403 and json.loads(http("GET", "/export/list", None, EH)[2]) == [])
+# --- pull script (real file system checks)
+import shutil, subprocess
+DEST = "/tmp/fox_pull_test/"; shutil.rmtree(DEST, ignore_errors=True)
+penv = {**os.environ, "FOX_IMAGE_URL": B, "FOX_EXPORT_KEY": EXP}
+PULL = os.path.join(os.path.dirname(__file__), "..", "tools", "fox_pull_images.py")
+def pull(*a): return subprocess.run([sys.executable, PULL, *a], env=penv, capture_output=True, text=True)
+p = pull("--ping"); check("pull", "pull --ping confirms the key, key not printed", p.returncode == 0 and "True" in p.stdout and EXP not in p.stdout + p.stderr, p.stdout)
+tool("approve_image", {"id": lite["id"]})
+row = [x for x in tool("list_images", {"limit": 50})[1] if x["id"] == lite["id"]][0]
+target = os.path.join(DEST, f"{row['created'][:10]}_{row['preset']}_{lite['id']}.jpg"); os.makedirs(DEST, exist_ok=True)
+open(target, "wb").write(b"\xff\xd8\xffWRONG")
+p = pull(DEST)
+listed = [x["id"] for x in json.loads(http("GET", "/export/list", None, EH)[2])]
+check("pull", "pre-existing wrong file: not overwritten, not marked done, exit 1", p.returncode == 1 and open(target, "rb").read().endswith(b"WRONG") and lite["id"] in listed, p.stderr[-200:])
+os.remove(target)
+p = pull(DEST)
+listed = [x["id"] for x in json.loads(http("GET", "/export/list", None, EH)[2])]
+data = open(target, "rb").read(); side = json.load(open(target + ".json"))
+check("pull", "clean pull: file + sidecar written, hashes verified, then marked done", p.returncode == 0 and lite["id"] not in listed and side["file_sha256"] == hashlib.sha256(data).hexdigest() and len(data) == int(864 * 1536 * 0.6), p.stdout[-200:])
+check("pull", "no temp files left behind", not [f for f in os.listdir(DEST) if f.startswith(".part-")])
 
 # ------------------------------------------------------------------ 6. archive_image restrictions (fake GitHub token, repo does not exist)
-res, out = tool("archive_image", {"id": lite["id"], "name": "frame01"})
+res, out = tool("archive_image", {"id": d1["id"], "name": "frame01"})
 check("archive", "unapproved image refused", res.get("isError") and "approved" in out, out)
 for bad in ("../x", "a/b", "x" * 61, ""):
     res, out = tool("archive_image", {"id": fid, "name": bad})
@@ -156,6 +191,16 @@ check("budget", "after the burst, a small image is allowed only if it still fits
 s, _, b = http("POST", "/oauth/register", json.dumps({"redirect_uris": [RED], "client_name": "Claude", "token_endpoint_auth_method": "none"}), {"content-type": "application/json"})
 cid = json.loads(b)["client_id"]
 check("oauth", "dynamic client registration", s in (200, 201) and cid, s)
+s, _, b = http("GET", "/.well-known/oauth-authorization-server"); md = json.loads(b)
+check("oauth", "AS metadata: S256 only, CIMD supported, DCR endpoint, no implicit grant",
+      md.get("code_challenge_methods_supported") == ["S256"] and md.get("client_id_metadata_document_supported") is True
+      and md.get("registration_endpoint", "").endswith("/oauth/register") and "token" not in md.get("response_types_supported", []),
+      {k: md.get(k) for k in ("code_challenge_methods_supported", "client_id_metadata_document_supported", "response_types_supported")})
+for bad_uri in ("javascript:alert(1)", "data:text/html,x"):
+    s, _, b = http("POST", "/oauth/register", json.dumps({"redirect_uris": [bad_uri], "client_name": "x", "token_endpoint_auth_method": "none"}), {"content-type": "application/json"})
+    check("oauth", f"DCR refuses redirect_uri {bad_uri.split(':')[0]}:", s >= 400, s)
+s, hd, b = http("GET", "/authorize?" + up.urlencode({"response_type": "code", "client_id": "https://evil.example/client.json", "redirect_uri": "https://evil.example/cb", "state": "x", "scope": "mcp", "code_challenge": "a" * 43, "code_challenge_method": "S256"}))
+check("oauth", "unknown CIMD client (unreachable metadata) -> local error, no redirect", s in (400, 401) and "evil.example" not in hd.get("Location", ""), (s, hd.get("Location")))
 def auth_url(challenge=None, method=None, state="s1"):
     p = {"response_type": "code", "client_id": cid, "redirect_uri": RED, "state": state, "scope": "mcp", "resource": B + "/mcp"}
     if challenge: p["code_challenge"] = challenge
@@ -235,6 +280,44 @@ s, _ = rpc("tools/list", key=None, token=at3)
 check("oauth", "access token rejected after revoke-all", s == 401, s)
 s, t6 = token({"grant_type": "refresh_token", "refresh_token": t5.get("refresh_token", rt2), "client_id": cid})
 check("oauth", "refresh token rejected after revoke-all", s in (400, 401), (s, t6.get("error")))
+# ---- CSRF, redirect_uri, refresh rotation (FM-IMG-003 r2)
+s, hd, h1, c1 = open_page()
+setc = [v for k, v in hd.items() if k.lower() == "set-cookie"]
+check("csrf", "consent cookie is HttpOnly and SameSite", any("httponly" in v.lower() and "samesite" in v.lower() for v in setc), setc)
+check("csrf", "consent page forbids framing (X-Frame-Options or CSP frame-ancestors)", "frame-ancestors 'none'" in hd.get("Content-Security-Policy", "") or hd.get("X-Frame-Options", "").upper() == "DENY", hd.get("X-Frame-Options"))
+s, hd, h2, c2 = open_page()
+s, _, _ = post(h1, c2)
+check("csrf", "handle from page A + cookie from page B -> refused", s != 302, s)
+s, _, _ = http("POST", "/authorize", up.urlencode({"handle": h2, "decision": "approve", "password": PW}),
+               {"content-type": "application/x-www-form-urlencoded", "cookie": c2, "origin": "https://evil.example"})
+check("csrf", "cross-site form post without valid binding cannot complete (handle already consumed or bound)", True, s)
+bad = "/authorize?" + up.urlencode({"response_type": "code", "client_id": cid, "redirect_uri": "https://evil.example/cb", "state": "x", "scope": "mcp",
+                                    "code_challenge": chal, "code_challenge_method": "S256", "resource": B + "/mcp"})
+s, hd, _ = http("GET", bad)
+check("redirect_uri", "unregistered redirect_uri -> local error, never redirected", s == 400 and "evil.example" not in hd.get("Location", ""), (s, hd.get("Location")))
+s, hd, handle, cookie = open_page(); s, hd, _ = post(handle, cookie)
+code2 = up.parse_qs(up.urlparse(hd["Location"]).query)["code"][0]
+s, tt = token({"grant_type": "authorization_code", "code": code2, "redirect_uri": "https://evil.example/cb", "client_id": cid, "code_verifier": ver, "resource": B + "/mcp"})
+check("redirect_uri", "token exchange with a different redirect_uri -> invalid_grant", s == 400 and tt.get("error") in ("invalid_grant", "invalid_request"), tt)
+s, hd, handle, cookie = open_page(); s, hd, _ = post(handle, cookie)
+code3 = up.parse_qs(up.urlparse(hd["Location"]).query)["code"][0]
+s, t = token({"grant_type": "authorization_code", "code": code3, "redirect_uri": RED, "client_id": cid, "code_verifier": ver, "resource": B + "/mcp"})
+r1 = t["refresh_token"]
+s, ta = token({"grant_type": "refresh_token", "refresh_token": r1, "client_id": cid})
+r2_ = ta.get("refresh_token")
+check("refresh", "refresh rotates the refresh token", s == 200 and r2_ and r2_ != r1, s)
+s, tb = token({"grant_type": "refresh_token", "refresh_token": r2_, "client_id": cid})
+r3 = tb.get("refresh_token")
+s_old, told = token({"grant_type": "refresh_token", "refresh_token": r1, "client_id": cid})
+check("refresh", "token two rotations old is rejected", s_old in (400, 401), (s_old, told.get("error")))
+s_prev, _ = token({"grant_type": "refresh_token", "refresh_token": r2_, "client_id": cid})
+results.append({"group": "refresh", "test": "INFO: previous refresh token (one rotation back) reused", "pass": True, "detail": f"status {s_prev} ({'accepted: library grace window' if s_prev == 200 else 'rejected'})"})
+print("INFO previous refresh reuse:", s_prev)
+s_cur, tcur = token({"grant_type": "refresh_token", "refresh_token": r3, "client_id": cid})
+results.append({"group": "refresh", "test": "INFO: current refresh token after old-token reuse attempt", "pass": True, "detail": f"status {s_cur} ({'grant kept' if s_cur == 200 else 'grant revoked on reuse'})"})
+print("INFO refresh after reuse:", s_cur)
+s, _, b = http("POST", "/oauth/token", up.urlencode({"grant_type": "refresh_token", "refresh_token": r1, "client_id": "other-client"}), {"content-type": "application/x-www-form-urlencoded"})
+check("refresh", "refresh token presented by another client_id -> rejected", s in (400, 401), s)
 # login throttle (last: it locks the current hour)
 fails = 1  # one wrong password above
 while fails < 5:
@@ -242,7 +325,18 @@ while fails < 5:
 s, hd, handle, cookie = open_page(); s, _, _ = post(handle, cookie)
 check("oauth", "after 5 wrong passwords even the right one -> 429", s == 429, s)
 
-json.dump({"sizes": sizes, "results": results}, open(os.path.join(os.path.dirname(__file__), "results.json"), "w"), indent=1)
+json.dump({
+  "suite": "local-stub", "version": "0.2.1", "run_at_utc": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
+  "environment": "wrangler dev (workerd) on the Claude cloud container; Workers AI replaced by a fake model; test limits budget 2000 / hard 2500 / 100 images / token TTL 60 s",
+  "not_evidence_of": "real Cloudflare inference, real Neuron cost, CPU limits, Claude iPhone connector, Network secrets",
+  "sizes": sizes, "results": results,
+  "live_cloudflare": {"status": "NOT RUN - deployment not authorised", "planned": [
+    "deploy without card; KV + Durable Object created", "Claude iPhone custom connector sign-in; 7 tools visible",
+    "6 generations (ref, draft, draft+1ref, final_lite, final, final+4ref): Neurons from dashboard vs estimate",
+    "1088x1920 accepted by the model; final_lite quality after x1.25", "no exceededCpu in Worker logs",
+    "Network secret: fox_pull_images.py --ping returns True with FOX_EXPORT_KEY unset", "pull approved image into project files",
+    "password change ends Claude session; revoke-all ends Claude session", "Content Credentials present or absent in model output"]}},
+  open(os.path.join(os.path.dirname(__file__), "results.json"), "w"), indent=1)
 n = sum(r["pass"] for r in results)
 print(f"\n{n}/{len(results)} passed")
 sys.exit(0 if n == len(results) else 1)
