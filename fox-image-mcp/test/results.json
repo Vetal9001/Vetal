@@ -1,0 +1,456 @@
+{
+ "sizes": {
+  "final_lite": {
+   "bytes": 796262,
+   "base64_chars": 1061682,
+   "roundtrip_s": 0.04,
+   "reserved": 156.3
+  },
+  "final": {
+   "bytes": 1253376,
+   "base64_chars": 1671168,
+   "roundtrip_s": 0.04,
+   "reserved": 312.6
+  }
+ },
+ "results": [
+  {
+   "group": "auth",
+   "test": "no credentials -> 401 with OAuth resource_metadata",
+   "pass": true,
+   "detail": "(401, 'Bearer realm=\"OAuth\", resource_metadata=\"http://localhost:8787/.well-known/oauth-protected-resource/mcp\", scope=\"mcp\"')"
+  },
+  {
+   "group": "auth",
+   "test": "wrong x-api-key -> 401",
+   "pass": true,
+   "detail": "401"
+  },
+  {
+   "group": "auth",
+   "test": "x-api-key differing in last char -> 401",
+   "pass": true,
+   "detail": "401"
+  },
+  {
+   "group": "mcp",
+   "test": "initialize",
+   "pass": true,
+   "detail": "{'jsonrpc': '2.0', 'id': 1, 'result': {'protocolVersion': '2025-06-18', 'capabilities': {'tools': {'listChanged': False}}, 'serverInfo': {'name': 'fox-image-mcp', 'version': '0.2.0'}, 'instructions': 'DARK TRACE image studio. Draft first; final only for accepted frames; approve_image when accepted. "
+  },
+  {
+   "group": "mcp",
+   "test": "tools/list has 6 tools",
+   "pass": true,
+   "detail": "['generate_image', 'get_usage', 'list_images', 'approve_image', 'get_image_link', 'archive_image']"
+  },
+  {
+   "group": "mcp",
+   "test": "GET /mcp -> 405",
+   "pass": true,
+   "detail": "405"
+  },
+  {
+   "group": "budget",
+   "test": "failed model call returns reservation (usage stays 0)",
+   "pass": true,
+   "detail": "('Generation failed; the reserved budget was returned. fake model error', 0)"
+  },
+  {
+   "group": "image",
+   "test": "ref 496x496 generated, inline preview present",
+   "pass": true,
+   "detail": "{'id': '8bfa43fed7fe4104', 'preset': 'ref', 'width': 496, 'height': 496, 'references': 0, 'mime': 'image/jpeg', 'approx_file_kb': 144, 'reserved_neurons': 26.05, 'today_reserved': 26.05, 'limit_used': 2000, 'link': 'http://localhost:8787/img/8bfa43fed7fe4104?exp=1797693647&sig=XQ5v3y_yx-nMudVx46Bqp0"
+  },
+  {
+   "group": "image",
+   "test": "unknown/non-ref reference rejected",
+   "pass": true,
+   "detail": "Reference 0123456789abcdef must be an image made with preset ref (<512x512)."
+  },
+  {
+   "group": "image",
+   "test": "5 references rejected",
+   "pass": true,
+   "detail": "At most 4 reference images."
+  },
+  {
+   "group": "image",
+   "test": "draft + 1 ref: cost 109.57",
+   "pass": true,
+   "detail": "{'id': '6263aece7b14400a', 'preset': 'draft', 'width': 576, 'height': 1024, 'references': 1, 'mime': 'image/jpeg', 'approx_file_kb': 346, 'reserved_neurons': 109.57, 'today_reserved': 135.62, 'limit_used': 2000, 'link': 'http://localhost:8787/img/6263aece7b14400a?exp=1797693647&sig=ePJv-Q4m9MH6ZrJHM"
+  },
+  {
+   "group": "image",
+   "test": "final_lite 864x1536: generated, no inline image, link serves exact bytes",
+   "pass": true,
+   "detail": "{'bytes': 796262, 'base64_chars': 1061682, 'roundtrip_s': 0.04, 'reserved': 156.3}"
+  },
+  {
+   "group": "image",
+   "test": "final 1088x1920: generated, no inline image, link serves exact bytes",
+   "pass": true,
+   "detail": "{'bytes': 1253376, 'base64_chars': 1671168, 'roundtrip_s': 0.04, 'reserved': 312.6}"
+  },
+  {
+   "group": "hmac",
+   "test": "server signature equals independent HMAC-SHA256",
+   "pass": true,
+   "detail": ""
+  },
+  {
+   "group": "hmac",
+   "test": "valid link -> 200",
+   "pass": true,
+   "detail": ""
+  },
+  {
+   "group": "hmac",
+   "test": "tampered signature -> 403",
+   "pass": true,
+   "detail": ""
+  },
+  {
+   "group": "hmac",
+   "test": "signature reused for another image -> 403",
+   "pass": true,
+   "detail": ""
+  },
+  {
+   "group": "hmac",
+   "test": "extended expiry with old signature -> 403",
+   "pass": true,
+   "detail": ""
+  },
+  {
+   "group": "hmac",
+   "test": "correctly signed but expired -> 403",
+   "pass": true,
+   "detail": ""
+  },
+  {
+   "group": "hmac",
+   "test": "missing signature -> 403",
+   "pass": true,
+   "detail": ""
+  },
+  {
+   "group": "hmac",
+   "test": "non-integer exp -> 403",
+   "pass": true,
+   "detail": ""
+  },
+  {
+   "group": "hmac",
+   "test": "link TTL is 24 h",
+   "pass": true,
+   "detail": "1797693647"
+  },
+  {
+   "group": "export",
+   "test": "no export key -> 401",
+   "pass": true,
+   "detail": ""
+  },
+  {
+   "group": "export",
+   "test": "API key is not an export key -> 401",
+   "pass": true,
+   "detail": ""
+  },
+  {
+   "group": "export",
+   "test": "secret in URL is ignored -> 401",
+   "pass": true,
+   "detail": ""
+  },
+  {
+   "group": "export",
+   "test": "list empty before approval",
+   "pass": true,
+   "detail": "b'[]'"
+  },
+  {
+   "group": "export",
+   "test": "unapproved image -> 403",
+   "pass": true,
+   "detail": ""
+  },
+  {
+   "group": "export",
+   "test": "approve_image",
+   "pass": true,
+   "detail": "Approved 92234c0ba540495b."
+  },
+  {
+   "group": "export",
+   "test": "approved image listed",
+   "pass": true,
+   "detail": "b'[{\"id\":\"92234c0ba540495b\",\"created\":\"2026-12-18T15:20:47.855Z\",\"preset\":\"final\",\"w\":1088,\"h\":1920,\"refs\":0,\"cost\":312.6,'"
+  },
+  {
+   "group": "export",
+   "test": "export returns stored Base64 unchanged",
+   "pass": true,
+   "detail": "(200, 'image/jpeg')"
+  },
+  {
+   "group": "export",
+   "test": "mark exported; list empty again",
+   "pass": true,
+   "detail": ""
+  },
+  {
+   "group": "archive",
+   "test": "unapproved image refused",
+   "pass": true,
+   "detail": "Only approved images can be archived. Call approve_image first."
+  },
+  {
+   "group": "archive",
+   "test": "bad name '../x' refused",
+   "pass": true,
+   "detail": "name: letters, digits, _ and - only (max 60)."
+  },
+  {
+   "group": "archive",
+   "test": "bad name 'a/b' refused",
+   "pass": true,
+   "detail": "name: letters, digits, _ and - only (max 60)."
+  },
+  {
+   "group": "archive",
+   "test": "bad name 'xxxxxxxxxxxx' refused",
+   "pass": true,
+   "detail": "name: letters, digits, _ and - only (max 60)."
+  },
+  {
+   "group": "archive",
+   "test": "bad name '' refused",
+   "pass": true,
+   "detail": "name: letters, digits, _ and - only (max 60)."
+  },
+  {
+   "group": "archive",
+   "test": "bad folder '../../etc' refused",
+   "pass": true,
+   "detail": "folder: up to 3 segments of letters, digits, _ and -; no dots or leading slash."
+  },
+  {
+   "group": "archive",
+   "test": "bad folder '/abs' refused",
+   "pass": true,
+   "detail": "folder: up to 3 segments of letters, digits, _ and -; no dots or leading slash."
+  },
+  {
+   "group": "archive",
+   "test": "bad folder 'a/../b' refused",
+   "pass": true,
+   "detail": "folder: up to 3 segments of letters, digits, _ and -; no dots or leading slash."
+  },
+  {
+   "group": "archive",
+   "test": "bad folder 'a/b/c/d' refused",
+   "pass": true,
+   "detail": "folder: up to 3 segments of letters, digits, _ and -; no dots or leading slash."
+  },
+  {
+   "group": "archive",
+   "test": "bad folder 'a.b' refused",
+   "pass": true,
+   "detail": "folder: up to 3 segments of letters, digits, _ and -; no dots or leading slash."
+  },
+  {
+   "group": "archive",
+   "test": "GitHub failure releases the path claim (no ghost archive)",
+   "pass": true,
+   "detail": "GitHub archive failed: HTTP 401"
+  },
+  {
+   "group": "archive",
+   "test": "image not marked archived after failure",
+   "pass": true,
+   "detail": ""
+  },
+  {
+   "group": "budget",
+   "test": "ledger equals sum of successful generations",
+   "pass": true,
+   "detail": "(604.52, 604.52)"
+  },
+  {
+   "group": "budget",
+   "test": "20 parallel finals vs budget 2000: accepted exactly 4",
+   "pass": true,
+   "detail": "(4, 4)"
+  },
+  {
+   "group": "budget",
+   "test": "after parallel burst (budget 2000) reserved <= limit and == before + accepted*cost",
+   "pass": true,
+   "detail": "1854.92"
+  },
+  {
+   "group": "budget",
+   "test": "20 parallel finals vs hard cap 2500 (use_reserve): accepted exactly 2",
+   "pass": true,
+   "detail": "(2, 2)"
+  },
+  {
+   "group": "budget",
+   "test": "after parallel burst (hard cap 2500 (use_reserve)) reserved <= limit and == before + accepted*cost",
+   "pass": true,
+   "detail": "2480.12"
+  },
+  {
+   "group": "budget",
+   "test": "after the burst, a small image is allowed only if it still fits under the hard cap",
+   "pass": true,
+   "detail": "(2480.12, False, 'Daily hard cap reached: UTC 2026-12-18, ~2480 reserved + 26.05 needed > 2500 Neurons, or 10/100 images. Nothing was generated. Resets 00:00 UTC.')"
+  },
+  {
+   "group": "oauth",
+   "test": "dynamic client registration",
+   "pass": true,
+   "detail": "201"
+  },
+  {
+   "group": "oauth",
+   "test": "authorize without PKCE refused (invalid_request, no code)",
+   "pass": true,
+   "detail": "(302, 'https://claude.ai/api/mcp/auth_callback?error=invalid_request&error_description=Public+cli')"
+  },
+  {
+   "group": "oauth",
+   "test": "authorize with PKCE plain refused (invalid_request, no code)",
+   "pass": true,
+   "detail": "(302, 'https://claude.ai/api/mcp/auth_callback?error=invalid_request&error_description=The+plain+')"
+  },
+  {
+   "group": "oauth",
+   "test": "S256 page shown with CSP and no framing",
+   "pass": true,
+   "detail": "default-src 'none'; style-src 'unsafe-inline'; form-action 'self'; frame-ancestors 'none'"
+  },
+  {
+   "group": "oauth",
+   "test": "wrong password -> 401",
+   "pass": true,
+   "detail": "401"
+  },
+  {
+   "group": "oauth",
+   "test": "deny -> redirect with access_denied",
+   "pass": true,
+   "detail": "https://claude.ai/api/mcp/auth_callback?error=access_denied&state=s1&iss=http%3A%2F%2Flocalhost%3A8787"
+  },
+  {
+   "group": "oauth",
+   "test": "approval without the browser-binding cookie refused",
+   "pass": true,
+   "detail": "400"
+  },
+  {
+   "group": "oauth",
+   "test": "correct password -> code to claude.ai callback",
+   "pass": true,
+   "detail": "https://claude.ai/api/mcp/auth_callback?code=owner%3A148jGJC"
+  },
+  {
+   "group": "oauth",
+   "test": "consent handle works only once",
+   "pass": true,
+   "detail": "400"
+  },
+  {
+   "group": "oauth",
+   "test": "wrong PKCE verifier -> invalid_grant",
+   "pass": true,
+   "detail": "{'error': 'invalid_grant', 'error_description': 'Invalid PKCE code_verifier'}"
+  },
+  {
+   "group": "oauth",
+   "test": "token issued (access + refresh), expires_in = 60 in test config",
+   "pass": true,
+   "detail": "{'token_type': 'bearer', 'expires_in': 60, 'scope': 'mcp'}"
+  },
+  {
+   "group": "oauth",
+   "test": "bearer token works on /mcp",
+   "pass": true,
+   "detail": ""
+  },
+  {
+   "group": "oauth",
+   "test": "authorization code reuse -> invalid_grant",
+   "pass": true,
+   "detail": "{'error': 'invalid_grant', 'error_description': 'Authorization code already used'}"
+  },
+  {
+   "group": "oauth",
+   "test": "code reuse revokes the grant (old access token rejected)",
+   "pass": true,
+   "detail": "401"
+  },
+  {
+   "group": "oauth",
+   "test": "refresh token -> new access token",
+   "pass": true,
+   "detail": "200"
+  },
+  {
+   "group": "oauth",
+   "test": "forged refresh token -> rejected",
+   "pass": true,
+   "detail": "(400, 'invalid_grant')"
+  },
+  {
+   "group": "oauth",
+   "test": "access token expired after TTL -> 401",
+   "pass": true,
+   "detail": "401"
+  },
+  {
+   "group": "oauth",
+   "test": "refresh still works after access expiry",
+   "pass": true,
+   "detail": "200"
+  },
+  {
+   "group": "oauth",
+   "test": "admin revoke without key -> 401",
+   "pass": true,
+   "detail": ""
+  },
+  {
+   "group": "oauth",
+   "test": "admin revoke with export key -> 401",
+   "pass": true,
+   "detail": ""
+  },
+  {
+   "group": "oauth",
+   "test": "admin revoke-all with API key",
+   "pass": true,
+   "detail": "b'{\"revoked\":1}'"
+  },
+  {
+   "group": "oauth",
+   "test": "access token rejected after revoke-all",
+   "pass": true,
+   "detail": "401"
+  },
+  {
+   "group": "oauth",
+   "test": "refresh token rejected after revoke-all",
+   "pass": true,
+   "detail": "(400, 'invalid_grant')"
+  },
+  {
+   "group": "oauth",
+   "test": "after 5 wrong passwords even the right one -> 429",
+   "pass": true,
+   "detail": "429"
+  }
+ ]
+}
