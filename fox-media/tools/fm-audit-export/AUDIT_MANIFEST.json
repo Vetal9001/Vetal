@@ -1,0 +1,587 @@
+{
+  "tool": "FM-AUDIT-EXPORT",
+  "tool_version": "1.0.0",
+  "project": "NOCT (FM-CHAR-006, DARK TRACE main character)",
+  "project_key": "noct",
+  "package_version": "1.0",
+  "export_date_utc": "2026-12-18T18:19:21+00:00",
+  "source_folder": "character/FM-CHAR-006-noct",
+  "limits": {
+    "max_archive_mb": 25,
+    "oversize_policy": "own_archive"
+  },
+  "archives": [
+    {
+      "archive": "NOCT_01_CODE.zip",
+      "group": "01_CODE",
+      "title": "Source code",
+      "size": 61289,
+      "sha256": "8d03594f08c7ad14da575cc73aa80330ea0d3eec1d7b6d5403f61678862f5ed9",
+      "file_count": 13,
+      "verification": {
+        "crc_test": "PASS",
+        "members_expected": 13,
+        "members_found": 13,
+        "sha256_match": 13,
+        "errors": [],
+        "status": "PASS"
+      }
+    },
+    {
+      "archive": "NOCT_02_DOCS_part01.zip",
+      "group": "02_DOCS",
+      "title": "Documentation, reports, tables, character sheets",
+      "size": 21016880,
+      "sha256": "0a7eb69d604ccbb1fbbb2a3fbabceb52ab84c0ba1fe85a740e5663fa386e34fa",
+      "file_count": 13,
+      "verification": {
+        "crc_test": "PASS",
+        "members_expected": 13,
+        "members_found": 13,
+        "sha256_match": 13,
+        "errors": [],
+        "status": "PASS"
+      }
+    },
+    {
+      "archive": "NOCT_02_DOCS_part02.zip",
+      "group": "02_DOCS",
+      "title": "Documentation, reports, tables, character sheets",
+      "size": 24058415,
+      "sha256": "339e47099d98caa012a175c0db28741b618fa93db97c91aba3a639e851fb778e",
+      "file_count": 3,
+      "verification": {
+        "crc_test": "PASS",
+        "members_expected": 3,
+        "members_found": 3,
+        "sha256_match": 3,
+        "errors": [],
+        "status": "PASS"
+      }
+    },
+    {
+      "archive": "NOCT_02_DOCS_part03.zip",
+      "group": "02_DOCS",
+      "title": "Documentation, reports, tables, character sheets",
+      "size": 7279621,
+      "sha256": "bb8da43ffdc58b9c70f5e3f045cf585ec0448643cfd602dda07141fec25b2d13",
+      "file_count": 2,
+      "verification": {
+        "crc_test": "PASS",
+        "members_expected": 2,
+        "members_found": 2,
+        "sha256_match": 2,
+        "errors": [],
+        "status": "PASS"
+      }
+    },
+    {
+      "archive": "NOCT_03_TESTS_part01.zip",
+      "group": "03_TESTS",
+      "title": "Tests, metrics, QC and videos",
+      "size": 18544197,
+      "sha256": "fc6f96c907e3a7c14ebef0ccf386d5a066e4ddf9246ebb3bad6bc8ee25ebe052",
+      "file_count": 2,
+      "verification": {
+        "crc_test": "PASS",
+        "members_expected": 2,
+        "members_found": 2,
+        "sha256_match": 2,
+        "errors": [],
+        "status": "PASS"
+      }
+    },
+    {
+      "archive": "NOCT_03_TESTS_part02.zip",
+      "group": "03_TESTS",
+      "title": "Tests, metrics, QC and videos",
+      "size": 17636339,
+      "sha256": "c739a201e3b4b81e290676c1d3bfe359649f88a9aa7461d340fae5cbf7b2e34b",
+      "file_count": 2,
+      "verification": {
+        "crc_test": "PASS",
+        "members_expected": 2,
+        "members_found": 2,
+        "sha256_match": 2,
+        "errors": [],
+        "status": "PASS"
+      }
+    },
+    {
+      "archive": "NOCT_03_TESTS_part03.zip",
+      "group": "03_TESTS",
+      "title": "Tests, metrics, QC and videos",
+      "size": 19150742,
+      "sha256": "caec27f607c57e6e9e11bfb2551a131af65263a228d1a82cb488e864b5dcefe7",
+      "file_count": 2,
+      "verification": {
+        "crc_test": "PASS",
+        "members_expected": 2,
+        "members_found": 2,
+        "sha256_match": 2,
+        "errors": [],
+        "status": "PASS"
+      }
+    },
+    {
+      "archive": "NOCT_03_TESTS_part04.zip",
+      "group": "03_TESTS",
+      "title": "Tests, metrics, QC and videos",
+      "size": 18989208,
+      "sha256": "b5be97e6e303361fb830b7cfa91831dcc691ceface09ba83c3f55efd48d861e3",
+      "file_count": 2,
+      "verification": {
+        "crc_test": "PASS",
+        "members_expected": 2,
+        "members_found": 2,
+        "sha256_match": 2,
+        "errors": [],
+        "status": "PASS"
+      }
+    },
+    {
+      "archive": "NOCT_03_TESTS_part05.zip",
+      "group": "03_TESTS",
+      "title": "Tests, metrics, QC and videos",
+      "size": 10206664,
+      "sha256": "b9a0bee67926484c98843641a70dfd9713fa3e41d6e677a6e735dfbda3bfdd1a",
+      "file_count": 5,
+      "verification": {
+        "crc_test": "PASS",
+        "members_expected": 5,
+        "members_found": 5,
+        "sha256_match": 5,
+        "errors": [],
+        "status": "PASS"
+      }
+    },
+    {
+      "archive": "NOCT_03_TESTS_BIG_NOCT_motion_demo.zip",
+      "group": "03_TESTS",
+      "title": "Tests, metrics, QC and videos (large file, separate archive)",
+      "size": 85020803,
+      "sha256": "474b4cde855a50b7488ddbad463c4b28fef56420189c65cc65e9285583168b8d",
+      "file_count": 1,
+      "verification": {
+        "crc_test": "PASS",
+        "members_expected": 1,
+        "members_found": 1,
+        "sha256_match": 1,
+        "errors": [],
+        "status": "PASS"
+      }
+    }
+  ],
+  "files": [
+    {
+      "path": "FOX_CONTROL_REPORT_FM-CHAR-006.md",
+      "size": 5587,
+      "sha256": "42d8ed11d6122eea9fd683de56f8ac38e27cdd7b35b4719fe0a3910491865b44",
+      "group": "02_DOCS",
+      "status": "included",
+      "archive": "NOCT_02_DOCS_part01.zip"
+    },
+    {
+      "path": "docs/CHANGELOG.md",
+      "size": 2815,
+      "sha256": "eae93c425700d25977b3679de17f216f4ada42273dec9e49a8c4956e20e68bdd",
+      "group": "02_DOCS",
+      "status": "included",
+      "archive": "NOCT_02_DOCS_part01.zip"
+    },
+    {
+      "path": "docs/NOCT_Animation_Guide.md",
+      "size": 3541,
+      "sha256": "6ca5f333017d2158422e65254003039fe3d3e90cc242e712092142b9d3ce8eea",
+      "group": "02_DOCS",
+      "status": "included",
+      "archive": "NOCT_02_DOCS_part01.zip"
+    },
+    {
+      "path": "docs/NOCT_Character_Bible_v1.0-draft.md",
+      "size": 10181,
+      "sha256": "1bf3a3d047c0f222a407579dd27f8f498e5840cfd7f936d584a76beb371f9622",
+      "group": "02_DOCS",
+      "status": "included",
+      "archive": "NOCT_02_DOCS_part01.zip"
+    },
+    {
+      "path": "docs/NOCT_Defects_Risks.md",
+      "size": 2650,
+      "sha256": "bc99953b0dd56aa8f0d6a4290d9dd452c87b186c0bfc73038ab2401a0d720dff",
+      "group": "02_DOCS",
+      "status": "included",
+      "archive": "NOCT_02_DOCS_part01.zip"
+    },
+    {
+      "path": "docs/NOCT_Integration_Rules.md",
+      "size": 2713,
+      "sha256": "991e1a6bc62b1fa0d6118d8f5cd95a48adbc523749eb01ad00592d7ce7e84c88",
+      "group": "02_DOCS",
+      "status": "included",
+      "archive": "NOCT_02_DOCS_part01.zip"
+    },
+    {
+      "path": "docs/NOCT_Licences.md",
+      "size": 1291,
+      "sha256": "fd47cd55b7ce894b9655fb73007bed4bbbd6c08bae0684db7d881c6261961f21",
+      "group": "02_DOCS",
+      "status": "included",
+      "archive": "NOCT_02_DOCS_part01.zip"
+    },
+    {
+      "path": "docs/NOCT_Naming_Conventions.md",
+      "size": 1069,
+      "sha256": "665a5ead9b74c237fab7993951e2aeaa0cb44b4c76cc427f7751fe285315ef9e",
+      "group": "02_DOCS",
+      "status": "included",
+      "archive": "NOCT_02_DOCS_part01.zip"
+    },
+    {
+      "path": "docs/NOCT_Performance.md",
+      "size": 2519,
+      "sha256": "e03eeab18d7b66621a9ef250b9ee3f6c0a9f8f079e018fcc935bb7a17b438263",
+      "group": "02_DOCS",
+      "status": "included",
+      "archive": "NOCT_02_DOCS_part01.zip"
+    },
+    {
+      "path": "docs/NOCT_Similarity_Search.md",
+      "size": 3263,
+      "sha256": "48bc31501a7397ce3b620008efee35663b0072d6532eaa8016420f6fdcf00564",
+      "group": "02_DOCS",
+      "status": "included",
+      "archive": "NOCT_02_DOCS_part01.zip"
+    },
+    {
+      "path": "package/README.md",
+      "size": 1022,
+      "sha256": "90b53ddfeff952f1f6dc37f13bacda61c0248471d8cb119f835923163993e863",
+      "group": "01_CODE",
+      "status": "included",
+      "archive": "NOCT_01_CODE.zip"
+    },
+    {
+      "path": "package/anim_test.py",
+      "size": 22877,
+      "sha256": "70ece1d9077dd22429082a83f385bb16574a10f9ee94fbb8ddd930121a76c4be",
+      "group": "01_CODE",
+      "status": "included",
+      "archive": "NOCT_01_CODE.zip"
+    },
+    {
+      "path": "package/concepts.py",
+      "size": 7440,
+      "sha256": "c96ea3d983fd7e16e0dcbbb8ed73e34c4ea54ac1548fbb94868a3b95133a5a73",
+      "group": "01_CODE",
+      "status": "included",
+      "archive": "NOCT_01_CODE.zip"
+    },
+    {
+      "path": "package/dtc.py",
+      "size": 49205,
+      "sha256": "8a7d335abdd953c51e63f7b700493156f03668bf2cf6c13f97e8569a9bfa2dfd",
+      "group": "01_CODE",
+      "status": "included",
+      "archive": "NOCT_01_CODE.zip"
+    },
+    {
+      "path": "package/noct.py",
+      "size": 914,
+      "sha256": "9e99dd49b8490b98ea60e85f8ff525577294b5386616153bfed615053a04e5ef",
+      "group": "01_CODE",
+      "status": "included",
+      "archive": "NOCT_01_CODE.zip"
+    },
+    {
+      "path": "package/noct_motion.py",
+      "size": 9686,
+      "sha256": "9ce9c1f87d0f493fbe4a0e4cbe7ac13290ea5609a787bc13bc4b6c4de167ae0b",
+      "group": "01_CODE",
+      "status": "included",
+      "archive": "NOCT_01_CODE.zip"
+    },
+    {
+      "path": "package/noct_props.py",
+      "size": 3762,
+      "sha256": "bc88fa43645dfc1d74c9398c4f0d758870960d33be9a4bdaddb50d77bf3aa981",
+      "group": "01_CODE",
+      "status": "included",
+      "archive": "NOCT_01_CODE.zip"
+    },
+    {
+      "path": "package/noct_qc.py",
+      "size": 6497,
+      "sha256": "42cb1c03b6029eb39f456399815e2991eb7eaa43e82ad46124fe5e8534ea63fa",
+      "group": "01_CODE",
+      "status": "included",
+      "archive": "NOCT_01_CODE.zip"
+    },
+    {
+      "path": "package/noct_sheets.py",
+      "size": 15262,
+      "sha256": "c4f36c7b9c8db52ca4223faca76f723bc7113c65fd4a5c760b08affe460c8ab8",
+      "group": "01_CODE",
+      "status": "included",
+      "archive": "NOCT_01_CODE.zip"
+    },
+    {
+      "path": "package/noct_tests.py",
+      "size": 33884,
+      "sha256": "9c210d79441df53926299cba36f5b54df39c120de22d22fe63096ed7f64401c3",
+      "group": "01_CODE",
+      "status": "included",
+      "archive": "NOCT_01_CODE.zip"
+    },
+    {
+      "path": "package/phantom.py",
+      "size": 518,
+      "sha256": "e7485d0091dcda1cdfc29baa71dcf6148fd96eafb4d7cb1907fc0d5b3f6ce465",
+      "group": "01_CODE",
+      "status": "included",
+      "archive": "NOCT_01_CODE.zip"
+    },
+    {
+      "path": "package/props.py",
+      "size": 3866,
+      "sha256": "ff97e957620099fcd61785410b4eb965ebd15c9c65148939252014ce86f89c50",
+      "group": "01_CODE",
+      "status": "included",
+      "archive": "NOCT_01_CODE.zip"
+    },
+    {
+      "path": "package/sheets.py",
+      "size": 10034,
+      "sha256": "5d5d4efdb7a2294a3794f84da0955972ea4acdd2fc2e8ca586e858686e058b44",
+      "group": "01_CODE",
+      "status": "included",
+      "archive": "NOCT_01_CODE.zip"
+    },
+    {
+      "path": "sheets/01_NOCT_master.png",
+      "size": 2758851,
+      "sha256": "2ebae39cc722322b8f5253d86fa02e1d319f1bf54257d800c8ddf04203f975ce",
+      "group": "02_DOCS",
+      "status": "included",
+      "archive": "NOCT_02_DOCS_part01.zip"
+    },
+    {
+      "path": "sheets/02_NOCT_turnaround.png",
+      "size": 9929937,
+      "sha256": "211fc060965ccd88cfd98572c158728842780afbfdd66d093a1790346f5de1a0",
+      "group": "02_DOCS",
+      "status": "included",
+      "archive": "NOCT_02_DOCS_part01.zip"
+    },
+    {
+      "path": "sheets/03_NOCT_expressions.png",
+      "size": 8307703,
+      "sha256": "33108505e6a7b9376577ce44f91dbd0a804f170f73acfd0d8af07fd0d2423248",
+      "group": "02_DOCS",
+      "status": "included",
+      "archive": "NOCT_02_DOCS_part01.zip"
+    },
+    {
+      "path": "sheets/04_NOCT_poses.png",
+      "size": 11871317,
+      "sha256": "ba70824c90853409af569f693df50102aaac36c8894cf49135a29b6c9a8175c2",
+      "group": "02_DOCS",
+      "status": "included",
+      "archive": "NOCT_02_DOCS_part02.zip"
+    },
+    {
+      "path": "sheets/05_NOCT_interaction.png",
+      "size": 4808811,
+      "sha256": "e475ee70d4867bde952b3deea1b336c730cd572c23cfc948a23dc0c5f142fcf5",
+      "group": "02_DOCS",
+      "status": "included",
+      "archive": "NOCT_02_DOCS_part02.zip"
+    },
+    {
+      "path": "sheets/06_NOCT_colour_material.png",
+      "size": 7377861,
+      "sha256": "f1d4fe445cdf3c34f405ad2affca1a01addf832222331ec617c0d033d18df620",
+      "group": "02_DOCS",
+      "status": "included",
+      "archive": "NOCT_02_DOCS_part02.zip"
+    },
+    {
+      "path": "sheets/07_NOCT_walk_mechanics.png",
+      "size": 7254007,
+      "sha256": "8d9d09f556cb8b320f35f7636c2d4793ed52c9e425ad05cb17a08d76fda05be2",
+      "group": "02_DOCS",
+      "status": "included",
+      "archive": "NOCT_02_DOCS_part03.zip"
+    },
+    {
+      "path": "tests/NOCT_T1_WALK.mp4",
+      "size": 18543470,
+      "sha256": "b44bd38e3c4569028036909670c77736b51301ec28dbb3a88168708b0c194ed2",
+      "group": "03_TESTS",
+      "status": "included",
+      "archive": "NOCT_03_TESTS_part01.zip"
+    },
+    {
+      "path": "tests/NOCT_T1_WALK_qc.json",
+      "size": 844,
+      "sha256": "78400deec375450b4a3574cf83d4be23e008731437bce5a2ecbde6a9e5c851ec",
+      "group": "03_TESTS",
+      "status": "included",
+      "archive": "NOCT_03_TESTS_part01.zip"
+    },
+    {
+      "path": "tests/NOCT_T2_DOOR.mp4",
+      "size": 17635606,
+      "sha256": "4acb029515104adbc904ac849172326adb57716907f508162c14be5ec7977792",
+      "group": "03_TESTS",
+      "status": "included",
+      "archive": "NOCT_03_TESTS_part02.zip"
+    },
+    {
+      "path": "tests/NOCT_T2_DOOR_qc.json",
+      "size": 847,
+      "sha256": "f942ff7b4bb91cc049b5e17e8933254d53860ff47679991b4e720e2bc37f2ae2",
+      "group": "03_TESTS",
+      "status": "included",
+      "archive": "NOCT_03_TESTS_part02.zip"
+    },
+    {
+      "path": "tests/NOCT_T3_DOCUMENT.mp4",
+      "size": 19149993,
+      "sha256": "02940c34768563dd54b5bfc948185f6e3bb597b0222b86c19f759990452bd453",
+      "group": "03_TESTS",
+      "status": "included",
+      "archive": "NOCT_03_TESTS_part03.zip"
+    },
+    {
+      "path": "tests/NOCT_T3_DOCUMENT_qc.json",
+      "size": 848,
+      "sha256": "522da56015bd01f7163688bf1a361145041c415edbada90591d6d5958dcd2e81",
+      "group": "03_TESTS",
+      "status": "included",
+      "archive": "NOCT_03_TESTS_part03.zip"
+    },
+    {
+      "path": "tests/NOCT_T4_PHOTO.mp4",
+      "size": 18988477,
+      "sha256": "7340b81f459ad0f18104ea12f68fdeabec3e44585baf39cb886716d879b489da",
+      "group": "03_TESTS",
+      "status": "included",
+      "archive": "NOCT_03_TESTS_part04.zip"
+    },
+    {
+      "path": "tests/NOCT_T4_PHOTO_qc.json",
+      "size": 845,
+      "sha256": "a922838b976e5f60494cfa71957addec3293846adb118f5907e539f850d3fa6b",
+      "group": "03_TESTS",
+      "status": "included",
+      "archive": "NOCT_03_TESTS_part04.zip"
+    },
+    {
+      "path": "tests/NOCT_T5_SPEECH.mp4",
+      "size": 10204339,
+      "sha256": "04b4ce73b65e26fa72bd4bfd412f56d163f3cd90b5a466e97a77c8591db24258",
+      "group": "03_TESTS",
+      "status": "included",
+      "archive": "NOCT_03_TESTS_part05.zip"
+    },
+    {
+      "path": "tests/NOCT_T5_SPEECH_qc.json",
+      "size": 849,
+      "sha256": "6baeaec5868a19354f848390abe56bb0eb4e52d7b1dbee1cb18eaa04cea40bbc",
+      "group": "03_TESTS",
+      "status": "included",
+      "archive": "NOCT_03_TESTS_part05.zip"
+    },
+    {
+      "path": "tests/NOCT_motion_demo.mp4",
+      "size": 85020653,
+      "sha256": "c61b891609d6fc7d72c2832452cab9e99931f8c0156f0d7388cf5f1937f1ed3e",
+      "group": "03_TESTS",
+      "status": "included",
+      "archive": "NOCT_03_TESTS_BIG_NOCT_motion_demo.zip"
+    },
+    {
+      "path": "tests/NOCT_motion_demo_qc.json",
+      "size": 853,
+      "sha256": "d4e78773ea143a007eb82ba94437d4e75709a4d9e171dcfd07ccbe9b3c0167cf",
+      "group": "03_TESTS",
+      "status": "included",
+      "archive": "NOCT_03_TESTS_part05.zip"
+    },
+    {
+      "path": "tests/qc_rig.json",
+      "size": 4862,
+      "sha256": "402b6f524a82ca1a80d628dc697f364a324501b15d8571bb8595b175a6d360b6",
+      "group": "03_TESTS",
+      "status": "included",
+      "archive": "NOCT_03_TESTS_part05.zip"
+    },
+    {
+      "path": "tests/render_times.csv",
+      "size": 85098,
+      "sha256": "0fd87d4e9e8b76502719ab8205249eaf21757220749c898999ab78e97de0f9e9",
+      "group": "02_DOCS",
+      "status": "included",
+      "archive": "NOCT_02_DOCS_part03.zip"
+    },
+    {
+      "path": "tests/render_wall_clock.txt",
+      "size": 65,
+      "sha256": "fea610da2f01a1abeb62bafa91df9cf3a168c3d88de8cdb8ed3ac995747ad01d",
+      "group": "03_TESTS",
+      "status": "included",
+      "archive": "NOCT_03_TESTS_part05.zip"
+    }
+  ],
+  "excluded": [
+    {
+      "path": "package/__pycache__/dtc.cpython-313.pyc",
+      "size": 86430,
+      "sha256": "df9d13dc83b6e2286645988baa724e5b499aa2027247316f9709e690662e6496",
+      "status": "excluded",
+      "reason": "cache/temp directory: __pycache__"
+    },
+    {
+      "path": "package/__pycache__/noct.cpython-313.pyc",
+      "size": 2035,
+      "sha256": "5e8dee35048f58921ebad717635ffaa9919a133b063f02a1d46261035dc1391c",
+      "status": "excluded",
+      "reason": "cache/temp directory: __pycache__"
+    },
+    {
+      "path": "package/__pycache__/noct_motion.cpython-313.pyc",
+      "size": 15114,
+      "sha256": "5db6e75659ecc11891d32712cfe6f6911cb399a771cfbc8583d319a46c010a9a",
+      "status": "excluded",
+      "reason": "cache/temp directory: __pycache__"
+    },
+    {
+      "path": "package/__pycache__/noct_props.cpython-313.pyc",
+      "size": 7014,
+      "sha256": "a2570b72c9491f6d14869b454f3248a01047bad3e82bdc60ad8bea050f94274e",
+      "status": "excluded",
+      "reason": "cache/temp directory: __pycache__"
+    },
+    {
+      "path": "package/__pycache__/phantom.cpython-313.pyc",
+      "size": 1091,
+      "sha256": "7c3e01b17156ce1e1b6bd67ba9a2a85b5ee980dbc7d31a054eaeb6f8d762497b",
+      "status": "excluded",
+      "reason": "cache/temp directory: __pycache__"
+    },
+    {
+      "path": "package/__pycache__/props.cpython-313.pyc",
+      "size": 8192,
+      "sha256": "439c172381b9dce31354e92e0390bf6ec5aa8efe2ed3e35c73c21d237a6beafd",
+      "status": "excluded",
+      "reason": "cache/temp directory: __pycache__"
+    }
+  ],
+  "warnings": [
+    "tests/NOCT_motion_demo.mp4 (81.08 MB) is larger than the 25 MB limit -> moved to its own archive NOCT_03_TESTS_BIG_NOCT_motion_demo.zip (archive exceeds the limit)"
+  ],
+  "security_findings": [],
+  "originals_unchanged": true,
+  "status": "PASS_WITH_WARNINGS"
+}
