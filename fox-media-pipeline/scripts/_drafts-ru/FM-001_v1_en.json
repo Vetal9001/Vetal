@@ -1,0 +1,27 @@
+{
+  "id": "FM-001",
+  "series": "CASE FILE",
+  "title": "The Dyatlov Pass Incident",
+  "voice": "am_fenrir",
+  "scenes": [
+    {"key": "9", "text": "Nine hikers cut their way out of their own tent, in the middle of a freezing night."},
+    {"key": "1959", "text": "February 1959. The northern Ural Mountains. Far below zero.", "tts": "February, nineteen fifty-nine. The northern Ural Mountains. Far below zero."},
+    {"key": "TENT", "text": "When searchers found the tent, it had been slashed open from the inside."},
+    {"key": "SOCKS", "text": "Footprints led downhill. Some of them left in socks, or barefoot, into the snow."},
+    {"key": "FRACTURES", "text": "Some bodies were found months later, with skull and chest fractures, but few outer wounds."},
+    {"key": "THEORIES", "text": "For decades, people blamed weapons tests, the military, even something not human."},
+    {"key": "2021", "text": "In 2021, scientists modeled a small slab avalanche that could have hit the tent.", "tts": "In twenty twenty-one, scientists modeled a small slab avalanche that could have hit the tent."},
+    {"key": "?", "text": "Not everyone accepts it. So what made nine people run into the dark?"},
+    {"key": "NEXT", "text": "Follow for the next case."}
+  ],
+  "post": {
+    "caption": "Nine hikers. A tent cut open from the inside. What really happened at Dyatlov Pass?",
+    "hashtags": ["#dyatlovpass", "#mystery", "#unsolved", "#truestory", "#history", "#shorts"],
+    "youtube_title": "Why did 9 hikers cut open their own tent? #shorts"
+  },
+  "sources": [
+    "Britannica: Dyatlov Pass incident (dates, 9 deaths, tent cut from inside, injuries)",
+    "Gaume J., Puzrin A.M. (2021) Mechanisms of slab avalanche release and impact in the Dyatlov Pass incident in 1959. Communications Earth & Environment 2, 10. doi:10.1038/s43247-020-00081-8",
+    "Russian Prosecutor General's Office, 2020: conclusion of avalanche / poor visibility"
+  ]
+}

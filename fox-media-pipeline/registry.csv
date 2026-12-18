@@ -1,0 +1,3 @@
+id,title,niche,lang,status,duration_s,res,fps,video_mbps,audio,lufs,tech_qc,content_score,chatgpt_audit,owner_approval,published_tiktok,published_yt,file
+FM-001,"The Dyatlov Pass Incident (v4, FM-TEST-03)",DARK,EN,awaiting audit,64.97,1080x1920,60.00,15.49,AAC 48kHz 2ch,-15.6,PASS,not self-scored,pending (v3 REVISION 82),pending,no,no,fox-media/videos/FM-001-v4-test03/FM-001.mp4
+FM-002,The Somerton Man (script v2; visuals pending),DARK,EN,IN PRODUCTION,,,,,,,,,REVISION 77 (v1),pending,no,no,

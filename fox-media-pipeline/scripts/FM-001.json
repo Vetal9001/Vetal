@@ -1,0 +1,101 @@
+{
+  "id": "FM-001",
+  "series": "DARK TRACE",
+  "title": "The Dyatlov Pass Incident",
+  "version": "v3 (FM-TEST-03 revision, 2026-12-18)",
+  "voice": "am_michael:0.6+am_fenrir:0.4",
+  "scenes": [
+    {
+      "key": "9",
+      "text": "Nine hikers. One tent. And a decision that makes no sense."
+    },
+    {
+      "key": "1959",
+      "text": "February 1959. Deep in the northern Ural Mountains.",
+      "tts": "February, nineteen fifty-nine. Deep in the northern Ural Mountains."
+    },
+    {
+      "key": "TENT",
+      "text": "Searchers found their tent cut open from the inside."
+    },
+    {
+      "key": "TRACKS",
+      "text": "Footprints led down the mountain. Some hikers had left without proper footwear."
+    },
+    {
+      "key": "WHY?",
+      "text": "But why abandon shelter in freezing temperatures?"
+    },
+    {
+      "key": "INJURIES",
+      "text": "Several victims had severe internal injuries, including major chest fractures and a skull fracture."
+    },
+    {
+      "key": "THEORIES",
+      "text": "For decades, the mystery fueled theories ranging from military experiments to the unexplained."
+    },
+    {
+      "key": "2021",
+      "text": "In 2021, researchers proposed a possible explanation: a delayed slab avalanche.",
+      "tts": "In twenty twenty-one, researchers proposed a possible explanation: a delayed slab avalanche."
+    },
+    {
+      "key": "PARTIAL",
+      "text": "Their model could explain some of the injuries. But it did not turn every unanswered question into an answer."
+    },
+    {
+      "key": "?",
+      "text": "So what really happened on that mountain?"
+    },
+    {
+      "key": "NEXT",
+      "text": "Follow DARK TRACE for the next case."
+    }
+  ],
+  "post": {
+    "caption": "Nine hikers. One tent cut open from the inside. What really happened at Dyatlov Pass in 1959?",
+    "hashtags": [
+      "#dyatlovpass",
+      "#mystery",
+      "#unsolved",
+      "#history",
+      "#darktrace",
+      "#shorts"
+    ],
+    "youtube_title": "Why did 9 hikers leave their tent in the freezing night? #shorts"
+  },
+  "sources": [
+    "Britannica: Dyatlov Pass incident (dates, 9 deaths, tent cut from inside, injuries)",
+    "Gaume J., Puzrin A.M. (2021) Mechanisms of slab avalanche release and impact in the Dyatlov Pass incident in 1959. Communications Earth & Environment 2, 10. doi:10.1038/s43247-020-00081-8",
+    "Russian Prosecutor General's Office, 2020: conclusion of avalanche / poor visibility"
+  ],
+  "header": "DARK TRACE · CASE 001",
+  "speed": 0.97,
+  "style": "INK NOIR v1",
+  "stamp_hits": [
+    [
+      9,
+      0.52
+    ]
+  ],
+  "typing": [
+    [
+      1,
+      0.38,
+      0.85,
+      24
+    ],
+    [
+      5,
+      0.02,
+      0.8,
+      70
+    ],
+    [
+      9,
+      0.0,
+      0.6,
+      34
+    ]
+  ]
+}

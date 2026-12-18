@@ -1,0 +1,27 @@
+{
+  "id": "FM-002",
+  "series": "CASE FILE",
+  "title": "The Somerton Man",
+  "voice": "am_fenrir",
+  "scenes": [
+    {"key": "NO NAME", "text": "A dead man on a beach. No name. And a hidden note that said: it is finished."},
+    {"key": "1948", "text": "December 1st, 1948. Somerton Beach, Adelaide, Australia.", "tts": "December first, nineteen forty-eight. Somerton Beach, Adelaide, Australia."},
+    {"key": "NO ID", "text": "A well-dressed man is found dead against a seawall. No wallet. No ID."},
+    {"key": "TAMÁM SHUD", "text": "In a hidden pocket, police find a scrap of paper with two printed words: Tamám Shud.", "tts": "In a hidden pocket, police find a scrap of paper with two printed words: Tamam Shood."},
+    {"key": "CODE", "text": "It was torn from a book of Persian poetry. Inside that book, someone had written a code."},
+    {"key": "UNSOLVED", "text": "That code has never been cracked. Even the cause of death was never proven."},
+    {"key": "2022", "text": "In 2022, DNA from his hair pointed to a name: Carl Webb, an engineer from Melbourne.", "tts": "In twenty twenty-two, DNA from his hair pointed to a name: Carl Webb, an engineer from Melbourne."},
+    {"key": "?", "text": "But why he came to that beach, and what the code says, is still unknown."},
+    {"key": "NEXT", "text": "Follow for the next case."}
+  ],
+  "post": {
+    "caption": "No name. No ID. Just two words in a hidden pocket: Tamám Shud. The Somerton Man case.",
+    "hashtags": ["#somertonman", "#mystery", "#unsolved", "#truecrime", "#history", "#shorts"],
+    "youtube_title": "A dead man, a secret pocket and a code no one can crack #shorts"
+  },
+  "sources": [
+    "Britannica / South Australia Police: Somerton Man case (found 1 Dec 1948, Somerton Beach, 'Tamám Shud' scrap from the Rubaiyat of Omar Khayyam)",
+    "University of Adelaide, Prof. Derek Abbott, July 2022: identification as Carl 'Charles' Webb via genetic genealogy (not formally confirmed by SA Police / coroner)",
+    "Cause of death: never determined (1949 inquest)"
+  ]
+}

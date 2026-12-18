@@ -1,0 +1,32 @@
+{
+  "id": "FM-002",
+  "series": "DARK TRACE",
+  "title": "The Somerton Man",
+  "version": "v2 (owner-revised script, 2026-12-18)",
+  "voice": "am_fenrir",
+  "scenes": [
+    {"key": "2 WORDS", "text": "A dead man on a beach. No identity. And two words that changed everything."},
+    {"key": "1948", "text": "December 1948. Somerton Beach, Australia.", "tts": "December, nineteen forty-eight. Somerton Beach, Australia."},
+    {"key": "NO ID", "text": "A well-dressed man is found dead. No identification. No clear explanation."},
+    {"key": "POCKET", "text": "In a hidden pocket, investigators discover a tiny piece of paper."},
+    {"key": "TAMÁM SHUD", "text": "Two words: Tamám Shud. Meaning: finished.", "tts": "Two words: Tamam Shood. Meaning: finished."},
+    {"key": "POETRY", "text": "The words are traced to a rare copy of Persian poetry."},
+    {"key": "CODE", "text": "A matching book is later found. Inside: a mysterious sequence of letters."},
+    {"key": "DECADES", "text": "For decades, nobody could explain the message."},
+    {"key": "2022", "text": "Then, in 2022, DNA research pointed to a possible identity: Carl Webb.", "tts": "Then, in twenty twenty-two, DNA research pointed to a possible identity: Carl Webb."},
+    {"key": "UNCONFIRMED", "text": "But the official identification remained unconfirmed."},
+    {"key": "UNSOLVED", "text": "And the code? Still unexplained."},
+    {"key": "?", "text": "Who was the Somerton Man?"},
+    {"key": "NEXT", "text": "Follow DARK TRACE for the next case."}
+  ],
+  "post": {
+    "caption": "No identity. Two words in a hidden pocket: Tamám Shud. Who was the Somerton Man?",
+    "hashtags": ["#somertonman", "#mystery", "#unsolved", "#history", "#darktrace", "#shorts"],
+    "youtube_title": "A dead man, a hidden pocket and a code no one can explain #shorts"
+  },
+  "sources": [
+    "Britannica / South Australia Police: Somerton Man case (found 1 Dec 1948, Somerton Beach, 'Tamám Shud' scrap from the Rubaiyat of Omar Khayyam)",
+    "University of Adelaide, Prof. Derek Abbott, July 2022: identification as Carl 'Charles' Webb via genetic genealogy (not formally confirmed by SA Police / coroner)",
+    "Cause of death: never determined (1949 inquest)"
+  ]
+}
