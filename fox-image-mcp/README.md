@@ -45,9 +45,9 @@ MCP‑сервер для Claude: оригинальные изображени�
 | `GITHUB_TOKEN` | нет | не задавать, пока архив GitHub не нужен |
 
 ## Инструкция владельцу (после разрешения на развёртывание, ≈ 20 минут с iPhone)
-1. **GitHub:** Claude создаёт приватный репозиторий `fox-image-mcp` с этим кодом (нужно ваше «да»).
+1. **Код:** основной репозиторий для деплоя — `Vetal9001/fox-image-mcp` (ветка `main`, корень). Эта папка в `vetal` — зеркало. Секретов в коде нет.
 2. **Cloudflare:** dash.cloudflare.com → регистрация → план **Free**. Карту не вводить. Если где‑то просят карту — остановиться и написать в поток.
-3. Workers & Pages → Create → Import a repository → GitHub → `fox-image-mcp` → Deploy. Будут созданы 2 KV и Durable Object.
+3. Workers & Pages → Create → Import a repository → GitHub → `fox-image-mcp` → Branch `main` → Root directory пустой → Deploy. Будут созданы 2 KV и Durable Object.
 4. Скопировать адрес вида `https://fox-image-mcp.<имя>.workers.dev` и прислать в поток (это не секрет). Сервер сам использует свой адрес; Claude позже пропишет его в `PUBLIC_URL`.
 5. Worker → Settings → Variables and Secrets → добавить секреты из таблицы (тип Secret).
 6. Claude → Настройки → Connectors → Add custom connector → URL `https://fox-image-mcp.<имя>.workers.dev/mcp` → Connect → страница входа → пароль владельца → Allow.
