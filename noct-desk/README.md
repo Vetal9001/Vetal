@@ -3,7 +3,7 @@
 **Status:** v0.1.1 (commit d259a10) is deployed on Cloudflare Workers Free and posts to a private TEST channel (1 live publication, 2026-12-19). v0.1.2 on this branch is NOT deployed: it fixes FM-SYS-001 finding NDX-01 (draft stuck in PUBLISHING after `/resolve pending` + re-approval) and hardens scheduling (NDX-02). Failure behaviour is still tested only in emulation.
 
 ## Changelog
-- 0.1.2 (2026-12-19, FM-SYS-001): `/resolve pending` bumps the draft version; cron inserts the publication row first and moves the draft to PUBLISHING only if that row was created; id collision or orphan PUBLISHING -> UNKNOWN + owner message; `/status` shows drafts being sent. Tests 38 -> 44.
+- 0.1.2 (2026-12-19, FM-SYS-001): `/resolve pending` bumps the draft version; cron inserts the publication row first and moves the draft to PUBLISHING only if that row was created; id collision or orphan PUBLISHING -> UNKNOWN + owner message; `/status` shows drafts being sent; preview/confirm name the target channel (NDX-06, optional var CHANNEL_LABEL); a post Telegram accepted is kept as SENT even if the state batch fails, and cron finishes it (NDX-03). Tests 38 -> 46.
 - 0.1.1: channel id lookup by forwarded post, cron webhook registration in setup mode, no owner messages before OWNER_USER_ID.
 Design: `FM-TG-SECURITY-001 v1.2` (project files, fox-media/telegram/).
 
@@ -23,7 +23,7 @@ Owner commands: `/status`, `/pause`, `/resume`, `/reconcile` (after a D1 restore
 - `src/desk.js` — logic: inbox → atomic D1 batch with marker → outbox (SAFE_REPEAT / ONCE), cron, audit chain, `verifyLog`.
 - `src/index.js` — Worker entry (`/telegram` webhook, `/setup` only while `SETUP_MODE=true`).
 - `schema.sql` — D1 schema. `wrangler.toml` — config template, no secrets.
-- `test/` — harness (node:sqlite emulates D1, fake Telegram client) and 44 tests; last run in `test/RESULTS.txt`.
+- `test/` — harness (node:sqlite emulates D1, fake Telegram client) and 46 tests; last run in `test/RESULTS.txt`.
 
 ## Run tests
 `npm test` (Node 22+, no dependencies).

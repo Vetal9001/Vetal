@@ -56,6 +56,8 @@ function outboxStmt(db, id, method, payload, cls, now, draftId = null, cond = nu
   return db.prepare(base + 'SELECT ?,?,?,?,?,?,?,? WHERE ' + cond).bind(...vals, ...condParams);
 }
 const toOwner = (env, text, extra = {}) => ({ chat_id: owner(env), text, ...extra });
+// Where a post will go, shown on every preview/confirm (FM-SYS-001 NDX-06). CHANNEL_LABEL is an optional plain var.
+const target = (env) => `${env.CHANNEL_LABEL ? env.CHANNEL_LABEL + ' ' : ''}(channel id ${env.CHANNEL_ID})`;
 
 function whoamiText(d) {
   const lines = [`Your Telegram user id: ${d.user_id}`];
@@ -273,7 +275,7 @@ async function planFor(kind, data, uid, c, now) {
       transition = db.prepare("UPDATE drafts SET status='PENDING_CONFIRM', nonce=?, last_update_id=? WHERE id=? AND status='PENDING' AND nonce=? AND created_at >= ?")
         .bind(n2, uid, id, nonce, minCreated);
       okText = 'Confirm to publish';
-      extra.push(outboxStmt(db, `${uid}:confirm`, 'sendMessage', toOwner(env, `Publish draft ${id}?`, {
+      extra.push(outboxStmt(db, `${uid}:confirm`, 'sendMessage', toOwner(env, `Publish draft ${id} to ${target(env)}?\nText only, no media. Publishes within ~1 minute; cannot be cancelled after Confirm.`, {
         reply_markup: { inline_keyboard: [[{ text: 'Confirm publish', callback_data: `c:${id}:${n2}` }, { text: 'Cancel', callback_data: `x:${id}:${n2}` }]] },
       }), SAFE, now, id, mark, mp));
     } else if (op === 'c') {
@@ -305,7 +307,7 @@ async function planFor(kind, data, uid, c, now) {
 }
 
 function previewStmt(db, env, oid, id, nonce, body, now, cond = null, condParams = []) {
-  return outboxStmt(db, oid, 'sendMessage', toOwner(env, `DRAFT ${id}\n\n${body}`, {
+  return outboxStmt(db, oid, 'sendMessage', toOwner(env, `DRAFT ${id} -> ${target(env)}\n\n${body}`, {
     reply_markup: { inline_keyboard: [[{ text: 'Approve', callback_data: `a:${id}:${nonce}` }, { text: 'Reject', callback_data: `r:${id}:${nonce}` }]] },
   }), SAFE, now, id, cond, condParams);
 }
@@ -351,7 +353,14 @@ export async function drainOutbox(c, limit = 20) {
           db.prepare("UPDATE drafts SET status='PUBLISHED', published_msg=? WHERE id=?").bind(res.result && res.result.message_id, r.draft_id),
           auditStmt(db, await auditRow(prev.hash, prev.seq + 1, ts, 'bot', 'published', r.draft_id, { msg: res.result && res.result.message_id })),
         ]);
-      } catch { /* stays SENDING -> UNKNOWN: we cannot prove what happened, so no retry */ }
+      } catch {
+        // FM-SYS-001 NDX-03: Telegram confirmed the post but the 3-statement batch failed (e.g. audit seq race).
+        // Keep the proof with one single-row write; cron step 5a finishes draft + audit. Never resent either way.
+        try {
+          await db.prepare("UPDATE outbox SET status='SENT', result=? WHERE id=? AND status='SENDING'")
+            .bind(String(res.result && res.result.message_id), r.id).run();
+        } catch { /* stays SENDING -> UNKNOWN: we cannot prove what happened, so no retry */ }
+      }
     } else if (res && res.error_code === 429) {
       const wait = 1000 * ((res.parameters && res.parameters.retry_after) || 5);
       await db.prepare("UPDATE outbox SET status='PENDING', not_before=? WHERE id=? AND status='SENDING'").bind(iso(c.now() + wait), r.id).run();
@@ -438,9 +447,22 @@ export async function cron(c) {
   }
   out.unknown = lost.length;
 
+  // 5a. finish publications whose proof (SENT + message_id) was stored but whose draft/audit write failed (NDX-03)
+  const proven = (await db.prepare("SELECT o.id AS oid, o.draft_id AS id, o.result AS msg FROM outbox o JOIN drafts d ON d.id=o.draft_id WHERE o.class='ONCE' AND o.status='SENT' AND d.status='PUBLISHING'").all()).results;
+  for (const p of proven) {
+    const prev = await lastAudit(db);
+    try {
+      await db.batch([
+        db.prepare("UPDATE drafts SET status='PUBLISHED', published_msg=? WHERE id=? AND status='PUBLISHING'").bind(Number(p.msg) || null, p.id),
+        auditStmt(db, await auditRow(prev.hash, prev.seq + 1, iso(now), 'cron', 'published', p.id, { msg: Number(p.msg) || null, late: true })),
+      ]);
+    } catch {}
+  }
+  out.proven = proven.length;
+
   // 5b. invariant guard (FM-SYS-001 NDX-01): PUBLISHING without any PENDING/SENDING publication row can never progress.
   // Surface it as UNKNOWN instead of leaving the owner with a silent "Publishing shortly".
-  const orphan = (await db.prepare("SELECT id FROM drafts WHERE status='PUBLISHING' AND NOT EXISTS (SELECT 1 FROM outbox WHERE draft_id=drafts.id AND class='ONCE' AND status IN ('PENDING','SENDING'))").all()).results;
+  const orphan = (await db.prepare("SELECT id FROM drafts WHERE status='PUBLISHING' AND NOT EXISTS (SELECT 1 FROM outbox WHERE draft_id=drafts.id AND class='ONCE' AND status IN ('PENDING','SENDING','SENT'))").all()).results;
   for (const o of orphan) {
     const prev = await lastAudit(db);
     try {

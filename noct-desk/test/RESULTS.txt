@@ -1,4 +1,4 @@
-NOCT Desk v0.1.2 test run — 2026-12-19T07:28:40Z — node v22.23.5 — EMULATION (node:sqlite for D1, fake Telegram)
+NOCT Desk v0.1.2 test run — 2026-12-19T07:30:00Z — node v22.23.5 — EMULATION (node:sqlite for D1, fake Telegram)
 ok 1 - T01 forged or missing secret header -> 401, nothing stored
 ok 2 - T02 happy path: draft -> approve -> confirm -> one publication
 ok 3 - F1 duplicate delivery of the same update -> one draft, one preview
@@ -43,6 +43,8 @@ ok 41 - X03 orphan PUBLISHING (no publication row) -> UNKNOWN + owner told (NDX-
 ok 42 - X04 two Confirm presses processed concurrently -> one APPROVED transition, one publication
 ok 43 - X05 Telegram answers publication with non-JSON (proxy 502) -> treated as unknown, never resent
 ok 44 - X06 overlapping cron runs -> one "scheduled" audit row, one publication (NDX-02)
-# tests 44
-# pass 44
+ok 45 - X07 preview and confirm name the target channel (NDX-06)
+ok 46 - X08 post accepted by Telegram but state batch fails -> proof kept, PUBLISHED by next cron, never resent (NDX-03)
+# tests 46
+# pass 46
 # fail 0

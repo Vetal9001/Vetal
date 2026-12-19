@@ -505,3 +505,26 @@ test('X06 overlapping cron runs -> one "scheduled" audit row, one publication (N
   assert.equal(t.channelPosts().length, 1);
   assert.equal(t.db.q("SELECT COUNT(*) n FROM audit_log WHERE action='scheduled' AND draft_id=?", id)[0].n, 1);
 });
+
+test('X07 preview and confirm name the target channel (NDX-06)', async () => {
+  const t = makeDesk({ env: makeEnv({ CHANNEL_LABEL: 'NOCT TEST' }) });
+  await t.send(t.ownerText('post seven'));
+  assert.ok(t.toOwner().some((x) => /^DRAFT d\d+ -> NOCT TEST \(channel id -100777\)/.test(x.payload.text)));
+  await t.send(t.press(t.lastButtons()[0]));
+  assert.ok(t.toOwner().some((x) => /to NOCT TEST \(channel id -100777\)\?/.test(x.payload.text) && /cannot be cancelled/.test(x.payload.text)));
+});
+
+test('X08 post accepted by Telegram but state batch fails -> proof kept, PUBLISHED by next cron, never resent (NDX-03)', async () => {
+  const t = makeDesk();
+  const id = await t.approveFlow('post eight');
+  t.db.fail('batch', /status='PUBLISHED'/, 1);
+  await t.cron();
+  assert.equal(t.channelPosts().length, 1);
+  assert.equal(t.db.one("SELECT status FROM outbox WHERE class='ONCE'").status, 'SENT');
+  t.advance(60_000); await t.cron();
+  assert.equal(t.draft(id).status, 'PUBLISHED');
+  assert.ok(t.draft(id).published_msg > 0);
+  for (let i = 0; i < 12; i++) { t.advance(60_000); await t.cron(); }
+  assert.equal(t.channelPosts().length, 1);
+  assert.equal((await verifyLog(t.db)).ok, true);
+});
