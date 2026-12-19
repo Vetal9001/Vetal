@@ -380,11 +380,16 @@ export async function drainOutbox(c, limit = 20) {
     } else {
       const desc = String((res && res.description) || 'error').slice(0, 200);
       try {
+        // R4 (audit R3-C2): publish_failed only for the draft's current version still PUBLISHING. A refusal that arrives
+        // after the row was declared UNKNOWN (or for an older version) is late_failure: it says that THIS attempt was refused,
+        // and it never marks a newer version FAILED. Audit + notice first, state changes last (R2-02 order).
         await db.batch([
-          db.prepare("UPDATE outbox SET status='FAILED', result=? WHERE id=? AND status IN ('SENDING','UNKNOWN')").bind(desc, r.id),
+          auditStmt(db, await auditRow(prev.hash, prev.seq + 1, ts, 'bot', 'publish_failed', r.draft_id, { error: desc }), cur, cp),
+          auditStmt(db, await auditRow(prev.hash, prev.seq + 1, ts, 'bot', 'late_failure', r.draft_id, { error: desc, row: r.id }), 'NOT ' + cur, cp),
+          outboxStmt(db, `fail:${r.id}`, 'sendMessage', toOwner(c.env, `Publication of ${r.draft_id} FAILED: ${desc}`), SAFE, c.now(), r.draft_id, cur, cp),
+          outboxStmt(db, `fail:${r.id}`, 'sendMessage', toOwner(c.env, `Draft ${r.draft_id}: Telegram REFUSED a late send attempt (${r.id}) that had been marked UNKNOWN: ${desc}. That attempt did not publish. The draft's current state is unchanged.`), SAFE, c.now(), r.draft_id, 'NOT ' + cur, cp),
           db.prepare(`UPDATE drafts SET status='FAILED', error=? WHERE id=? AND status='PUBLISHING' AND 'cron:' || id || ':' || version = ?`).bind(desc, r.draft_id, r.id),
-          outboxStmt(db, `fail:${r.id}`, 'sendMessage', toOwner(c.env, `Publication of ${r.draft_id} FAILED: ${desc}`), SAFE, c.now(), r.draft_id),
-          auditStmt(db, await auditRow(prev.hash, prev.seq + 1, ts, 'bot', 'publish_failed', r.draft_id, { error: desc })),
+          db.prepare("UPDATE outbox SET status='FAILED', result=? WHERE id=? AND status IN ('SENDING','UNKNOWN')").bind(desc, r.id),
         ]);
       } catch { /* stays SENDING -> UNKNOWN */ }
     }
@@ -406,6 +411,27 @@ export async function cron(c) {
 
   // 2. expire drafts older than 72 h
   await db.prepare("UPDATE drafts SET status='EXPIRED', nonce=NULL WHERE status IN ('PENDING','PENDING_CONFIRM') AND created_at < ?").bind(iso(now - DRAFT_TTL_MS)).run();
+
+  // 2b. R4 (audit R3-01): Telegram proof (outbox SENT + message id) that no audit row and no owner notice acknowledge.
+  // This happens when Telegram answered OK after the row was declared UNKNOWN and the late-proof batch failed, so only
+  // the single-row fallback (SENT) was stored. Runs BEFORE scheduling, so a re-approved newer version is held before it
+  // can be sent a second time. The owner notice id `late:<row>` is the marker: it is inserted LAST and every statement is
+  // conditioned on it not existing yet, so a second worker writes nothing. Rows that cron step 5a finishes (draft still
+  // PUBLISHING this version) and normal publications (draft PUBLISHED with this message id) are excluded.
+  const unacked = (await db.prepare("SELECT o.id AS oid, o.draft_id AS id, o.result AS msg FROM outbox o JOIN drafts d ON d.id=o.draft_id WHERE o.class='ONCE' AND o.status='SENT' AND NOT EXISTS (SELECT 1 FROM outbox n WHERE n.id = 'late:' || o.id) AND NOT (d.status='PUBLISHING' AND o.id = 'cron:' || d.id || ':' || d.version) AND NOT (d.status='PUBLISHED' AND IFNULL(d.published_msg, -1) = CAST(o.result AS INTEGER)) LIMIT 5").all()).results;
+  for (const u of unacked) {
+    const prev = await lastAudit(db);
+    const fresh = "NOT EXISTS (SELECT 1 FROM outbox WHERE id=?) AND EXISTS (SELECT 1 FROM outbox WHERE id=? AND status='SENT')";
+    const fp = [`late:${u.oid}`, u.oid];
+    try {
+      await db.batch([
+        auditStmt(db, await auditRow(prev.hash, prev.seq + 1, iso(now), 'cron', 'late_proof', u.id, { msg: Number(u.msg) || null, row: u.oid, recovered: true }), fresh, fp),
+        db.prepare(`UPDATE drafts SET status='UNKNOWN', error='late proof of an earlier send' WHERE id=? AND status IN ('APPROVED','PUBLISHING') AND 'cron:' || id || ':' || version != ? AND ${fresh}`).bind(u.id, u.oid, ...fp),
+        outboxStmt(db, `late:${u.oid}`, 'sendMessage', toOwner(env, `Draft ${u.id}: Telegram confirmed a LATE send (${u.oid}, message ${u.msg}) after it was marked UNKNOWN. It is published. Check the channel; a newer approval of this draft is held as UNKNOWN. Then /resolve ${u.id} published or /resolve ${u.id} pending.`), SAFE, now, u.id, fresh, fp),
+      ]);
+    } catch { /* retried next minute */ }
+  }
+  out.late = unacked.length;
 
   // 3. schedule approved drafts (ONCE rows), with daily limit
   if (await publishEnabled(c)) {
@@ -545,7 +571,7 @@ export async function cron(c) {
       }
     } catch {}
   }
-  if (stuck.length || lost.length || orphan.length) await drainOutbox(c);
+  if (stuck.length || unacked.length || lost.length || orphan.length) await drainOutbox(c);
   return out;
 }
 

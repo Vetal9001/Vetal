@@ -19,7 +19,13 @@ async function draftV2(t, label) {
   return id;
 }
 // Publication row of an OLDER version (v1). If it were ever sent, the channel would receive the text "OLD".
-function oldRow(t, id, status) {
+// R4: an old SENT row is ACKNOWLEDGED (its late-proof notice `late:<row>` exists) unless ack=false. Unacknowledged proof
+// is covered by test/r4.test.js (the newer version is then held, audit R3-C1).
+function oldRow(t, id, status, { ack = true } = {}) {
+  if (status === 'SENT' && ack) {
+    t.db.raw.prepare("INSERT INTO outbox (id, method, payload, class, status, attempts, draft_id, created_at) VALUES (?,?,?,?,?,1,?,?)")
+      .run(`late:cron:${id}:1`, 'sendMessage', '{}', 'SAFE_REPEAT', 'SENT', id, '2026-12-20T08:01:00.000Z');
+  }
   const result = status === 'SENT' ? '111' : status === 'FAILED' ? 'Bad Request: old refusal' : null;
   t.db.raw.prepare("INSERT INTO outbox (id, method, payload, class, status, attempts, draft_id, result, created_at, sending_at) VALUES (?,?,?,?,?,?,?,?,?,?)")
     .run(`cron:${id}:1`, 'sendMessage', JSON.stringify({ chat_id: String(CHANNEL), text: 'OLD' }), 'ONCE', status, status === 'PENDING' ? 0 : 1, id, result,
@@ -29,7 +35,7 @@ const oldPosts = (t) => t.channelPosts().filter((x) => x.payload.text === 'OLD')
 const newPosts = (t) => t.channelPosts().filter((x) => x.payload.text.startsWith('NEW')).length;
 async function crons(t, n) { for (let i = 0; i < n; i++) { await t.cron(); t.advance(MIN); } }
 
-test('R2-P1-01 old version ONCE SENT, current version PUBLISHING with no ONCE row -> orphan detected for the current version', async () => {
+test('R2-P1-01 old version ONCE SENT (acknowledged), current version PUBLISHING with no ONCE row -> orphan detected for the current version', async () => {
   const t = makeDesk();
   const id = await draftV2(t, 'p101');
   oldRow(t, id, 'SENT');
@@ -44,9 +50,9 @@ test('R2-P1-01 old version ONCE SENT, current version PUBLISHING with no ONCE ro
   assert.equal((await verifyLog(t.db)).ok, true);
 });
 
-const OLD = ['SENT', 'UNKNOWN', 'FAILED', 'PENDING', 'SENDING'];
+export const OLD_STATES = ['SENT', 'UNKNOWN', 'FAILED', 'PENDING', 'SENDING'];
 
-for (const s of OLD) {
+for (const s of OLD_STATES) {
   test(`R3-A[${s}] old v1 ${s} + current v2 PUBLISHING without ONCE -> v2 orphan -> UNKNOWN, nothing sent, one alarm`, async () => {
     const t = makeDesk();
     const id = await draftV2(t, `a-${s}`);

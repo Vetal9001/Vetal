@@ -25,7 +25,7 @@ export class FakeD1 {
   constructor() {
     this.raw = new DatabaseSync(':memory:');
     this.raw.exec(readFileSync(new URL('../schema.sql', import.meta.url), 'utf8'));
-    this.faults = []; // {op:'run'|'read'|'batch', match:RegExp, times:n}
+    this.faults = []; // {op:'run'|'read'|'batch'|'stmt', match:RegExp, times:n}
   }
   prepare(sql) { return new Stmt(this, sql); }
   fail(op, match = /.*/, times = 1) { this.faults.push({ op, match, times }); }
@@ -46,7 +46,7 @@ export class FakeD1 {
     this._maybeFail('batch', stmts.map((s) => s.sql).join(';'));
     this.raw.exec('BEGIN');
     try {
-      const out = stmts.map((s) => s._exec());
+      const out = stmts.map((s) => { this._maybeFail('stmt', s.sql); return s._exec(); }); // 'stmt': fault mid-batch -> ROLLBACK
       this.raw.exec('COMMIT');
       return out;
     } catch (e) { this.raw.exec('ROLLBACK'); throw e; }
