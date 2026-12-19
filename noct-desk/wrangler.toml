@@ -18,3 +18,4 @@ CHANNEL_ID = "REPLACE"         # TEST channel first, never the main channel duri
 PUBLISH_ENABLED = "false"      # main switch, outside D1 (survives Time Travel restore)
 BOT_ENABLED = "true"
 SETUP_MODE = "true"            # set to "false" right after setup
+WEBHOOK_URL = "REPLACE"        # https://noct-desk.<subdomain>.workers.dev/telegram (cron sets the webhook while SETUP_MODE=true)

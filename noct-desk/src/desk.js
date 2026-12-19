@@ -57,13 +57,46 @@ function outboxStmt(db, id, method, payload, cls, now, draftId = null, cond = nu
 }
 const toOwner = (env, text, extra = {}) => ({ chat_id: owner(env), text, ...extra });
 
+function whoamiText(d) {
+  const lines = [`Your Telegram user id: ${d.user_id}`];
+  if (d.fwd_chat_id !== undefined) lines.push(`Forwarded from chat id: ${d.fwd_chat_id} (${d.fwd_type || 'unknown type'})`);
+  else if (d.fwd_hidden) lines.push(`Forwarded message has no chat id (origin: ${d.fwd_hidden}). Forward a post from the channel itself.`);
+  return lines.join('\n');
+}
+
+// Setup-only: make sure the webhook points at WEBHOOK_URL (used when /setup cannot be called from outside).
+export async function ensureWebhook(c) {
+  const { env, db } = c;
+  if (env.SETUP_MODE !== 'true' || !env.WEBHOOK_URL || !c.tg || !env.BOT_TOKEN) return 'skip';
+  const info = await c.tg('getWebhookInfo', {});
+  if (info && info.ok && info.result && info.result.url === env.WEBHOOK_URL) return 'ok';
+  const res = await c.tg('setWebhook', {
+    url: env.WEBHOOK_URL,
+    secret_token: env.WEBHOOK_SECRET,
+    allowed_updates: ['message', 'callback_query'],
+    max_connections: 5,
+    drop_pending_updates: true,
+  });
+  const v = JSON.stringify({ ok: !!(res && res.ok), description: (res && res.description) || null, at: iso(c.now()) });
+  await db.prepare("INSERT INTO settings (key, value) VALUES ('webhook_setup', ?) ON CONFLICT(key) DO UPDATE SET value=excluded.value").bind(v).run();
+  return res && res.ok ? 'set' : 'failed';
+}
+
 // ---------- W: webhook intake ----------
 export async function extract(upd, env) {
   const own = owner(env);
   const m = upd.message;
   if (m && m.chat && m.chat.type === 'private') {
-    if (env.SETUP_MODE === 'true' && (m.text || '').trim() === '/whoami') {
-      return { kind: 'whoami', data: { chat_id: m.chat.id, user_id: m.from && m.from.id } };
+    if (env.SETUP_MODE === 'true') {
+      // Setup-only id lookup: /whoami gives the sender's user id; a message forwarded from a channel gives that channel's id.
+      const fo = m.forward_origin;
+      const fwd = (fo && fo.type === 'channel' && fo.chat) ? fo.chat : (m.forward_from_chat || null);
+      if ((m.text || '').trim() === '/whoami' || fwd || fo) {
+        const data = { chat_id: m.chat.id, user_id: m.from && m.from.id };
+        if (fwd) { data.fwd_chat_id = fwd.id; data.fwd_type = fwd.type || null; }
+        else if (fo) data.fwd_hidden = fo.type || 'unknown';
+        return { kind: 'whoami', data };
+      }
     }
     if (m.from && m.from.id === own && m.chat.id === own) {
       return { kind: 'owner_msg', data: { text: typeof m.text === 'string' ? m.text : null } };
@@ -142,7 +175,7 @@ async function planFor(kind, data, uid, c, now) {
 
   if (kind === 'whoami') {
     return [
-      outboxStmt(db, `${uid}:whoami`, 'sendMessage', { chat_id: data.chat_id, text: `Your Telegram user id: ${data.user_id}` }, SAFE, now),
+      outboxStmt(db, `${uid}:whoami`, 'sendMessage', { chat_id: data.chat_id, text: whoamiText(data) }, SAFE, now),
       auditStmt(db, await auditRow(prev.hash, seq, ts, 'system', 'whoami', null, null)),
       doneStmt(db, uid, "'applied'"),
     ];
@@ -339,6 +372,8 @@ export async function cron(c) {
   const { db, env } = c;
   const now = c.now();
   const out = {};
+  // 0. setup-only webhook registration
+  try { out.webhook = await ensureWebhook(c); } catch { out.webhook = 'error'; }
   // 1. inbox sweep (lost waitUntil, retries, expired leases)
   const stuck = (await db.prepare("SELECT update_id FROM inbox WHERE status IN ('NEW','RETRY') OR (status='PROCESSING' AND lease_until < ?) ORDER BY update_id LIMIT 20")
     .bind(iso(now)).all()).results;

@@ -363,3 +363,54 @@ test('C01 safeEqual', async () => {
   assert.ok(!(await safeEqual('', '')));
   assert.ok(!(await safeEqual('abc', 'abcd')));
 });
+
+// ---------- setup helpers (v0.1.1) ----------
+test('U01 SETUP_MODE: forwarded channel post -> reply with user id and channel id', async () => {
+  const k = makeDesk({ env: makeEnv({ SETUP_MODE: 'true', OWNER_USER_ID: 'REPLACE' }) });
+  const id = k.nextUid();
+  await k.send({ update_id: id, message: { message_id: 1, date: 0, chat: { id: 4242, type: 'private' }, from: { id: 4242 }, text: 'post',
+    forward_origin: { type: 'channel', chat: { id: -1001234567890, type: 'channel', title: 'NOCT TEST' }, message_id: 7, date: 0 } } });
+  const m = k.calls.find((x) => x.method === 'sendMessage' && x.payload.chat_id === 4242);
+  assert.ok(m, 'reply sent');
+  assert.match(m.payload.text, /user id: 4242/);
+  assert.match(m.payload.text, /chat id: -1001234567890 \(channel\)/);
+  const row = k.db.one('SELECT data FROM inbox WHERE update_id=?', id);
+  assert.ok(!row.data.includes('NOCT TEST'), 'channel title not stored');
+});
+
+test('U02 SETUP_MODE off: forwarded post from owner is a normal draft, no id lookup', async () => {
+  const k = makeDesk();
+  await k.send({ ...k.ownerText('fwd text'), message: { ...k.ownerText('fwd text').message,
+    forward_origin: { type: 'channel', chat: { id: -1009, type: 'channel' }, message_id: 1, date: 0 } } });
+  assert.ok(!k.calls.some((x) => /Forwarded from chat id/.test(x.payload.text || '')));
+  assert.equal(k.db.one('SELECT COUNT(*) AS n FROM drafts').n, 1);
+});
+
+test('U03 SETUP_MODE: cron registers webhook once when URL differs, then leaves it', async () => {
+  let current = '';
+  const k = makeDesk({
+    env: makeEnv({ SETUP_MODE: 'true', WEBHOOK_URL: 'https://noct-desk.x.workers.dev/telegram', BOT_TOKEN: 'x' }),
+    tg: (method, payload) => {
+      if (method === 'getWebhookInfo') return { ok: true, result: { url: current, pending_update_count: 0 } };
+      if (method === 'setWebhook') { current = payload.url; return { ok: true, result: true, description: 'Webhook was set' }; }
+      return { ok: true, result: { message_id: 1 } };
+    },
+  });
+  const r1 = await k.cron();
+  assert.equal(r1.webhook, 'set');
+  const sw = k.calls.find((x) => x.method === 'setWebhook');
+  assert.equal(sw.payload.secret_token, k.env.WEBHOOK_SECRET);
+  assert.deepEqual(sw.payload.allowed_updates, ['message', 'callback_query']);
+  k.advance(60_000);
+  const r2 = await k.cron();
+  assert.equal(r2.webhook, 'ok');
+  assert.equal(k.calls.filter((x) => x.method === 'setWebhook').length, 1);
+  assert.match(k.db.one("SELECT value FROM settings WHERE key='webhook_setup'").value, /"ok":true/);
+});
+
+test('U04 SETUP_MODE off: cron never touches the webhook', async () => {
+  const k = makeDesk({ env: makeEnv({ WEBHOOK_URL: 'https://x/telegram', BOT_TOKEN: 'x' }) });
+  const r = await k.cron();
+  assert.equal(r.webhook, 'skip');
+  assert.ok(!k.calls.some((x) => x.method === 'setWebhook'));
+});

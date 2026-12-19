@@ -1,4 +1,4 @@
-# NOCT Desk (DARK TRACE Telegram) — v0.1.0
+# NOCT Desk (DARK TRACE Telegram) — v0.1.1
 
 **Status: CODE + LOCAL EMULATED TESTS ONLY. Not deployed. Not tested on Cloudflare D1 or the real Telegram Bot API.**
 Design: `FM-TG-SECURITY-001 v1.2` (project files, fox-media/telegram/).
@@ -9,6 +9,11 @@ Approve asks Confirm / Cancel → after Confirm the Cron publishes it to `CHANNE
 without two owner taps. Failures end as a visible omission (UNKNOWN / FAILED / DEAD), never a duplicate.
 
 Owner commands: `/status`, `/pause`, `/resume`, `/reconcile` (after a D1 restore), `/resolve <id> published|pending`.
+
+## Setup helpers (only while `SETUP_MODE=true`)
+- `/whoami` in a private chat with the bot → your Telegram user id.
+- Forward any post from a channel to the bot → the channel id (the title is not stored).
+- With `WEBHOOK_URL` set, the cron calls `getWebhookInfo` each minute and `setWebhook` (with `secret_token`) if the URL differs. Result is kept in `settings.webhook_setup`. `/setup?key=` still works for manual registration.
 
 ## Files
 - `src/desk.js` — logic: inbox → atomic D1 batch with marker → outbox (SAFE_REPEAT / ONCE), cron, audit chain, `verifyLog`.

@@ -1,5 +1,6 @@
 // NOCT Desk — Cloudflare Worker entry. Bindings: DB (D1). Secrets: BOT_TOKEN, WEBHOOK_SECRET, HMAC_KEY.
-// Setup-only secret: SETUP_KEY. Vars: OWNER_USER_ID, CHANNEL_ID, PUBLISH_ENABLED ("true"/"false"), BOT_ENABLED, SETUP_MODE.
+// Setup-only secret: SETUP_KEY. Vars: OWNER_USER_ID, CHANNEL_ID, PUBLISH_ENABLED ("true"/"false"), BOT_ENABLED, SETUP_MODE,
+// WEBHOOK_URL (setup only: the cron registers the webhook itself while SETUP_MODE=true).
 import { handleWebhook, cron, safeEqual } from './desk.js';
 
 function tgClient(env) {
