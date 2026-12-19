@@ -110,7 +110,7 @@ test('R2-04b Telegram confirmed but even the proof write fails -> UNKNOWN after 
   const t = makeDesk();
   const id = await t.approveFlow('r2 four b');
   t.db.fail('batch', /status='PUBLISHED'/, 1);
-  t.db.fail('run', /SET status='SENT', result=\? WHERE id=\? AND status='SENDING'/, 1);
+  t.db.fail('run', /SET status='SENT', result=\? WHERE id=\? AND status( IN \('SENDING','UNKNOWN'\)|='SENDING')/, 1);   // R3: matches old and new SQL
   for (let i = 0; i < 13; i++) { await t.cron(); t.advance(MIN); }
   assert.equal(t.channelPosts().length, 1);
   assert.equal(t.draft(id).status, 'UNKNOWN');

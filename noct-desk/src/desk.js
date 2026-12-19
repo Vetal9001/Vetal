@@ -319,15 +319,19 @@ async function publishEnabled(c) {
   return !p || p.value !== '1';
 }
 
+const CURRENT_ONCE = "EXISTS (SELECT 1 FROM drafts d WHERE d.id=outbox.draft_id AND d.status='PUBLISHING' AND outbox.id = 'cron:' || d.id || ':' || d.version)";
+
 export async function drainOutbox(c, limit = 20) {
   const { db } = c;
   const now = c.now();
-  const rows = (await db.prepare("SELECT * FROM outbox WHERE status='PENDING' AND (not_before IS NULL OR not_before <= ?) ORDER BY created_at, id LIMIT ?")
+  // R3 (R2-P1-03): a ONCE row is sent only while it is the publication row of the draft's CURRENT version and the draft
+  // is PUBLISHING. Rows of older versions are never sent (they are closed by cron step 5c).
+  const rows = (await db.prepare(`SELECT * FROM outbox WHERE status='PENDING' AND (not_before IS NULL OR not_before <= ?) AND (class!='ONCE' OR ${CURRENT_ONCE}) ORDER BY created_at, id LIMIT ?`)
     .bind(iso(now), limit).all()).results;
   const canPublish = await publishEnabled(c);
   for (const r of rows) {
     if (r.class === ONCE && !canPublish) continue;
-    const claim = await db.prepare("UPDATE outbox SET status='SENDING', attempts=attempts+1, sending_at=? WHERE id=? AND status='PENDING'")
+    const claim = await db.prepare(`UPDATE outbox SET status='SENDING', attempts=attempts+1, sending_at=? WHERE id=? AND status='PENDING' AND (class!='ONCE' OR ${CURRENT_ONCE})`)
       .bind(iso(c.now()), r.id).run();
     if (claim.meta.changes === 0) continue;
     let res, thrown = false;
@@ -346,19 +350,28 @@ export async function drainOutbox(c, limit = 20) {
     if (thrown) continue; // stays SENDING -> UNKNOWN sweep
     const prev = await lastAudit(db);
     const ts = iso(c.now());
+    // R3: the draft is changed only if it is still PUBLISHING this same version. If Telegram answers after the row was
+    // declared UNKNOWN (late answer), the proof is kept, the owner is told the message id, and a draft that was already
+    // re-approved for a new version is held as UNKNOWN so the same post does not go out twice.
+    const cur = "EXISTS (SELECT 1 FROM drafts WHERE id=? AND status='PUBLISHING' AND 'cron:' || id || ':' || version = ?)";
+    const cp = [r.draft_id, r.id];
     if (res && res.ok) {
+      const msg = res.result && res.result.message_id;
       try {
         await db.batch([
-          db.prepare("UPDATE outbox SET status='SENT', result=? WHERE id=?").bind(String(res.result && res.result.message_id), r.id),
-          db.prepare("UPDATE drafts SET status='PUBLISHED', published_msg=? WHERE id=?").bind(res.result && res.result.message_id, r.draft_id),
-          auditStmt(db, await auditRow(prev.hash, prev.seq + 1, ts, 'bot', 'published', r.draft_id, { msg: res.result && res.result.message_id })),
+          auditStmt(db, await auditRow(prev.hash, prev.seq + 1, ts, 'bot', 'published', r.draft_id, { msg }), cur, cp),
+          auditStmt(db, await auditRow(prev.hash, prev.seq + 1, ts, 'bot', 'late_proof', r.draft_id, { msg, row: r.id }), 'NOT ' + cur, cp),
+          outboxStmt(db, `late:${r.id}`, 'sendMessage', toOwner(c.env, `Draft ${r.draft_id}: Telegram confirmed a LATE send (${r.id}, message ${msg}) after it was marked UNKNOWN. It is published. Check the channel; a newer approval of this draft is held as UNKNOWN. Then /resolve ${r.draft_id} published or /resolve ${r.draft_id} pending.`), SAFE, c.now(), r.draft_id, 'NOT ' + cur, cp),
+          db.prepare(`UPDATE drafts SET status='UNKNOWN', error='late proof of an earlier send' WHERE id=? AND status IN ('APPROVED','PUBLISHING') AND NOT ${cur}`).bind(r.draft_id, ...cp),
+          db.prepare(`UPDATE drafts SET status='PUBLISHED', published_msg=? WHERE id=? AND status='PUBLISHING' AND 'cron:' || id || ':' || version = ?`).bind(msg, r.draft_id, r.id),
+          db.prepare("UPDATE outbox SET status='SENT', result=? WHERE id=? AND status IN ('SENDING','UNKNOWN')").bind(String(msg), r.id),
         ]);
       } catch {
-        // FM-SYS-001 NDX-03: Telegram confirmed the post but the 3-statement batch failed (e.g. audit seq race).
+        // FM-SYS-001 NDX-03: Telegram confirmed the post but the batch failed (e.g. audit seq race).
         // Keep the proof with one single-row write; cron step 5a finishes draft + audit. Never resent either way.
         try {
-          await db.prepare("UPDATE outbox SET status='SENT', result=? WHERE id=? AND status='SENDING'")
-            .bind(String(res.result && res.result.message_id), r.id).run();
+          await db.prepare("UPDATE outbox SET status='SENT', result=? WHERE id=? AND status IN ('SENDING','UNKNOWN')")
+            .bind(String(msg), r.id).run();
         } catch { /* stays SENDING -> UNKNOWN: we cannot prove what happened, so no retry */ }
       }
     } else if (res && res.error_code === 429) {
@@ -368,8 +381,8 @@ export async function drainOutbox(c, limit = 20) {
       const desc = String((res && res.description) || 'error').slice(0, 200);
       try {
         await db.batch([
-          db.prepare("UPDATE outbox SET status='FAILED', result=? WHERE id=?").bind(desc, r.id),
-          db.prepare("UPDATE drafts SET status='FAILED', error=? WHERE id=?").bind(desc, r.draft_id),
+          db.prepare("UPDATE outbox SET status='FAILED', result=? WHERE id=? AND status IN ('SENDING','UNKNOWN')").bind(desc, r.id),
+          db.prepare(`UPDATE drafts SET status='FAILED', error=? WHERE id=? AND status='PUBLISHING' AND 'cron:' || id || ':' || version = ?`).bind(desc, r.draft_id, r.id),
           outboxStmt(db, `fail:${r.id}`, 'sendMessage', toOwner(c.env, `Publication of ${r.draft_id} FAILED: ${desc}`), SAFE, c.now(), r.draft_id),
           auditStmt(db, await auditRow(prev.hash, prev.seq + 1, ts, 'bot', 'publish_failed', r.draft_id, { error: desc })),
         ]);
@@ -459,8 +472,8 @@ export async function cron(c) {
       const still = "EXISTS (SELECT 1 FROM outbox WHERE id=? AND status='SENDING')";
       await db.batch([
         auditStmt(db, await auditRow(prev.hash, prev.seq + 1, iso(now), 'cron', 'unknown', l.draft_id, null), still, [l.id]),
-        outboxStmt(db, `unknown:${l.id}`, 'sendMessage', toOwner(env, `Draft ${l.draft_id}: publication state UNKNOWN (no answer from Telegram). It may have been published. Check the channel, then send /resolve ${l.draft_id} published or /resolve ${l.draft_id} pending`), SAFE, now, l.draft_id, still, [l.id]),
-        db.prepare(`UPDATE drafts SET status='UNKNOWN' WHERE id=? AND status='PUBLISHING' AND ${still}`).bind(l.draft_id, l.id),
+        outboxStmt(db, `unknown:${l.id}`, 'sendMessage', toOwner(env, `Draft ${l.draft_id}: publication state UNKNOWN for ${l.id} (no answer from Telegram). It may have been published. Check the channel, then send /resolve ${l.draft_id} published or /resolve ${l.draft_id} pending`), SAFE, now, l.draft_id, still, [l.id]),
+        db.prepare(`UPDATE drafts SET status='UNKNOWN' WHERE id=? AND status='PUBLISHING' AND 'cron:' || id || ':' || version = ? AND ${still}`).bind(l.draft_id, l.id, l.id),
         db.prepare("UPDATE outbox SET status='UNKNOWN' WHERE id=? AND status='SENDING'").bind(l.id),
       ]);
     } catch {}
@@ -468,14 +481,14 @@ export async function cron(c) {
   out.unknown = lost.length;
 
   // 5a. finish publications whose proof (SENT + message_id) was stored but whose draft/audit write failed (NDX-03)
-  const proven = (await db.prepare("SELECT o.id AS oid, o.draft_id AS id, o.result AS msg FROM outbox o JOIN drafts d ON d.id=o.draft_id WHERE o.class='ONCE' AND o.status='SENT' AND d.status='PUBLISHING'").all()).results;
+  const proven = (await db.prepare("SELECT o.id AS oid, o.draft_id AS id, o.result AS msg FROM outbox o JOIN drafts d ON o.id = 'cron:' || d.id || ':' || d.version WHERE o.class='ONCE' AND o.status='SENT' AND d.status='PUBLISHING'").all()).results;
   for (const p of proven) {
     const prev = await lastAudit(db);
     try {
-      const open = "EXISTS (SELECT 1 FROM drafts WHERE id=? AND status='PUBLISHING')";
+      const open = "EXISTS (SELECT 1 FROM drafts WHERE id=? AND status='PUBLISHING' AND 'cron:' || id || ':' || version = ?)";
       await db.batch([   // R2-02: audit only if this transaction performs the transition
-        auditStmt(db, await auditRow(prev.hash, prev.seq + 1, iso(now), 'cron', 'published', p.id, { msg: Number(p.msg) || null, late: true }), open, [p.id]),
-        db.prepare("UPDATE drafts SET status='PUBLISHED', published_msg=? WHERE id=? AND status='PUBLISHING'").bind(Number(p.msg) || null, p.id),
+        auditStmt(db, await auditRow(prev.hash, prev.seq + 1, iso(now), 'cron', 'published', p.id, { msg: Number(p.msg) || null, late: true }), open, [p.id, p.oid]),
+        db.prepare("UPDATE drafts SET status='PUBLISHED', published_msg=? WHERE id=? AND status='PUBLISHING' AND 'cron:' || id || ':' || version = ?").bind(Number(p.msg) || null, p.id, p.oid),
       ]);
     } catch {}
   }
@@ -484,7 +497,7 @@ export async function cron(c) {
   // 5b. invariant guard (NDX-01, R2-01): PUBLISHING with no PENDING/SENDING/SENT publication row can never progress.
   // It becomes UNKNOWN. The owner is told what the record of THIS version says; absence of a record is not presented as
   // proof that nothing appeared in the channel, and an UNKNOWN/FAILED record is quoted as such. Never resolved automatically.
-  const orphan = (await db.prepare("SELECT d.id AS id, d.version AS version, o.status AS rec, o.result AS res FROM drafts d LEFT JOIN outbox o ON o.id = 'cron:' || d.id || ':' || d.version WHERE d.status='PUBLISHING' AND NOT EXISTS (SELECT 1 FROM outbox x WHERE x.draft_id=d.id AND x.class='ONCE' AND x.status IN ('PENDING','SENDING','SENT'))").all()).results;
+  const orphan = (await db.prepare("SELECT d.id AS id, d.version AS version, o.status AS rec, o.result AS res FROM drafts d LEFT JOIN outbox o ON o.id = 'cron:' || d.id || ':' || d.version WHERE d.status='PUBLISHING' AND NOT EXISTS (SELECT 1 FROM outbox x WHERE x.id = 'cron:' || d.id || ':' || d.version AND x.class='ONCE' AND x.status IN ('PENDING','SENDING','SENT'))").all()).results;
   for (const o of orphan) {
     const what = !o.rec
       ? `no send attempt is recorded for version ${o.version}. That is not proof that nothing appeared in the channel.`
@@ -502,6 +515,10 @@ export async function cron(c) {
     } catch {}
   }
   out.orphan = orphan.length;
+
+  // 5c. R3: a PENDING publication row of an OLDER version is never sent (see drainOutbox). Close it as FAILED with the
+  // reason, so it does not sit in the queue. PENDING means Telegram never accepted it, so "never sent" is a fact here.
+  await db.prepare(`UPDATE outbox SET status='FAILED', result='stale: not the current version of the draft; never sent' WHERE class='ONCE' AND status='PENDING' AND NOT EXISTS (SELECT 1 FROM drafts d WHERE d.id=outbox.draft_id AND outbox.id = 'cron:' || d.id || ':' || d.version)`).run();
 
   // 6. cleanup inbox older than 3 days (Telegram keeps updates <= 24 h; random update_id only after 7 idle days)
   await db.prepare("DELETE FROM inbox WHERE status IN ('DONE','DEAD') AND received_at < ?").bind(iso(now - INBOX_KEEP_MS)).run();
