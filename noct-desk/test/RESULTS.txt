@@ -1,83 +1,48 @@
-# npm test — 2026-12-19T00:15:49Z — node v22.23.5 — EMULATION ONLY
-# Subtest: T01 forged or missing secret header -> 401, nothing stored
+NOCT Desk v0.1.2 test run — 2026-12-19T07:28:40Z — node v22.23.5 — EMULATION (node:sqlite for D1, fake Telegram)
 ok 1 - T01 forged or missing secret header -> 401, nothing stored
-# Subtest: T02 happy path: draft -> approve -> confirm -> one publication
 ok 2 - T02 happy path: draft -> approve -> confirm -> one publication
-# Subtest: F1 duplicate delivery of the same update -> one draft, one preview
 ok 3 - F1 duplicate delivery of the same update -> one draft, one preview
-# Subtest: F2 D1 write fails at intake -> 500, nothing stored; Telegram retry then succeeds
 ok 4 - F2 D1 write fails at intake -> 500, nothing stored; Telegram retry then succeeds
-# Subtest: F3 waitUntil lost after intake -> cron processes the NEW row
 ok 5 - F3 waitUntil lost after intake -> cron processes the NEW row
-# Subtest: F4 worker dies after claim, before batch -> lease expires, cron reprocesses once
 ok 6 - F4 worker dies after claim, before batch -> lease expires, cron reprocesses once
-# Subtest: F5 processing batch fails -> nothing applied, RETRY, then applied exactly once
 ok 7 - F5 processing batch fails -> nothing applied, RETRY, then applied exactly once
-# Subtest: F5b after 5 failed attempts -> DEAD and owner is told
 ok 8 - F5b after 5 failed attempts -> DEAD and owner is told
-# Subtest: F6 SAFE message send fails (network) -> retried, delivered
 ok 9 - F6 SAFE message send fails (network) -> retried, delivered
-# Subtest: F7 publication call dies (timeout) -> UNKNOWN after 10 min, never resent; /resolve closes it
 ok 10 - F7 publication call dies (timeout) -> UNKNOWN after 10 min, never resent; /resolve closes it
-# Subtest: F8 429 on publication -> waits retry_after, publishes once
 ok 11 - F8 429 on publication -> waits retry_after, publishes once
-# Subtest: F9 update lost by Telegram (never delivered) -> no publication, draft waits
 ok 12 - F9 update lost by Telegram (never delivered) -> no publication, draft waits
-# Subtest: F10 double press on Confirm -> one publication, second gets "Already done"
 ok 13 - F10 double press on Confirm -> one publication, second gets "Already done"
-# Subtest: F11 two concurrent processors on one update -> one applies
 ok 14 - F11 two concurrent processors on one update -> one applies
-# Subtest: F12 inbox rows are removed after 3 days
 ok 15 - F12 inbox rows are removed after 3 days
-# Subtest: S01 stranger DM -> rejected, no draft, raw user id not stored
 ok 16 - S01 stranger DM -> rejected, no draft, raw user id not stored
-# Subtest: S02 non-owner presses a valid button -> no transition
 ok 17 - S02 non-owner presses a valid button -> no transition
-# Subtest: S03 old button after Cancel -> noop
 ok 18 - S03 old button after Cancel -> noop
-# Subtest: S04 button older than 72 h -> noop, draft EXPIRED
 ok 19 - S04 button older than 72 h -> noop, draft EXPIRED
-# Subtest: S05 forged callback_data -> rejected
 ok 20 - S05 forged callback_data -> rejected
-# Subtest: K01 PUBLISH_ENABLED=false -> nothing published; true -> published
 ok 21 - K01 PUBLISH_ENABLED=false -> nothing published; true -> published
-# Subtest: K02 /pause blocks, /resume releases
 ok 22 - K02 /pause blocks, /resume releases
-# Subtest: K03 BOT_ENABLED=false -> webhook does nothing
 ok 23 - K03 BOT_ENABLED=false -> webhook does nothing
-# Subtest: K04 daily limit 10 -> 11th not published, desk paused, owner told
 ok 24 - K04 daily limit 10 -> 11th not published, desk paused, owner told
-# Subtest: R01 restore rolled a published draft back to APPROVED -> /reconcile prevents a second publication
 ok 25 - R01 restore rolled a published draft back to APPROVED -> /reconcile prevents a second publication
-# Subtest: R02 restore WITHOUT the procedure republishes (documents why step 1 + /reconcile are mandatory)
 ok 26 - R02 restore WITHOUT the procedure republishes (documents why step 1 + /reconcile are mandatory)
-# Subtest: L01 audit chain verifies; tampering and checkpoint mismatch are detected
 ok 27 - L01 audit chain verifies; tampering and checkpoint mismatch are detected
-# Subtest: L02 full chain rewrite is NOT detected without an external checkpoint (documented limit)
 ok 28 - L02 full chain rewrite is NOT detected without an external checkpoint (documented limit)
-# Subtest: L03 concurrent processing of two updates -> no fork in the chain
 ok 29 - L03 concurrent processing of two updates -> no fork in the chain
-# Subtest: L04 daily checkpoint is sent once at 00:05 UTC
 ok 30 - L04 daily checkpoint is sent once at 00:05 UTC
-# Subtest: P01 Telegram rejects publication (400) -> FAILED, owner told, no retry
 ok 31 - P01 Telegram rejects publication (400) -> FAILED, owner told, no retry
-# Subtest: D01 group/channel traffic stores no content
 ok 32 - D01 group/channel traffic stores no content
-# Subtest: C01 safeEqual
 ok 33 - C01 safeEqual
-# Subtest: U01 SETUP_MODE: forwarded channel post -> reply with user id and channel id
 ok 34 - U01 SETUP_MODE: forwarded channel post -> reply with user id and channel id
-# Subtest: U02 SETUP_MODE off: forwarded post from owner is a normal draft, no id lookup
 ok 35 - U02 SETUP_MODE off: forwarded post from owner is a normal draft, no id lookup
-# Subtest: U03 SETUP_MODE: cron registers webhook once when URL differs, then leaves it
 ok 36 - U03 SETUP_MODE: cron registers webhook once when URL differs, then leaves it
-# Subtest: U04 SETUP_MODE off: cron never touches the webhook
 ok 37 - U04 SETUP_MODE off: cron never touches the webhook
-# tests 37
-# suites 0
-# pass 37
+ok 38 - U05 OWNER_USER_ID not configured -> no checkpoint/heartbeat rows queued (found live 2026-12-19)
+ok 39 - X01 UNKNOWN -> /resolve pending -> re-approve -> published once with version 2 (NDX-01, was stuck PUBLISHING)
+ok 40 - X02 outbox id collision (legacy data) -> UNKNOWN + owner told, nothing sent
+ok 41 - X03 orphan PUBLISHING (no publication row) -> UNKNOWN + owner told (NDX-01 guard for existing data)
+ok 42 - X04 two Confirm presses processed concurrently -> one APPROVED transition, one publication
+ok 43 - X05 Telegram answers publication with non-JSON (proxy 502) -> treated as unknown, never resent
+ok 44 - X06 overlapping cron runs -> one "scheduled" audit row, one publication (NDX-02)
+# tests 44
+# pass 44
 # fail 0
-# cancelled 0
-# skipped 0
-# todo 0
-# duration_ms 295.803516

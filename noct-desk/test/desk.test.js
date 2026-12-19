@@ -421,3 +421,87 @@ test('U05 OWNER_USER_ID not configured -> no checkpoint/heartbeat rows queued (f
   k.setNow('2026-12-20T08:00:00Z'); await k.cron();
   assert.equal(k.db.one("SELECT COUNT(*) AS n FROM outbox WHERE id LIKE 'cp:%' OR id LIKE 'hb:%'").n, 0);
 });
+
+// ---------- FM-SYS-001 (2026-12-19): regression tests for findings NDX-01..NDX-03 ----------
+test('X01 UNKNOWN -> /resolve pending -> re-approve -> published once with version 2 (NDX-01, was stuck PUBLISHING)', async () => {
+  let fail = true; let n = 700;
+  const t = makeDesk({ tg: (m, p) => {
+    if (m === 'sendMessage' && String(p.chat_id) === String(CHANNEL) && fail) throw new Error('timeout');
+    return { ok: true, result: { message_id: ++n } };
+  } });
+  const id = await t.approveFlow('post one');
+  await t.cron(); t.advance(11 * 60_000); await t.cron();
+  assert.equal(t.draft(id).status, 'UNKNOWN');
+  await t.send(t.ownerText(`/resolve ${id} pending`));
+  assert.equal(t.draft(id).version, 2);
+  fail = false;
+  await t.send(t.press(t.lastButtons()[0]));
+  await t.send(t.press(t.lastButtons()[0]));
+  t.advance(60_000); await t.cron(); t.advance(60_000); await t.cron();
+  assert.equal(t.draft(id).status, 'PUBLISHED');
+  assert.deepEqual(t.db.q("SELECT id, status FROM outbox WHERE class='ONCE' ORDER BY id").map((r) => `${r.id}=${r.status}`),
+    [`cron:${id}:1=UNKNOWN`, `cron:${id}:2=SENT`]);
+  assert.equal((await verifyLog(t.db)).ok, true);
+});
+
+test('X02 outbox id collision (legacy data) -> UNKNOWN + owner told, nothing sent', async () => {
+  const t = makeDesk();
+  t.env.PUBLISH_ENABLED = 'false';
+  const id = await t.approveFlow('post two');
+  t.db.raw.prepare("INSERT INTO outbox (id, method, payload, class, status, attempts, draft_id, created_at) VALUES (?,?,?,?,?,0,?,?)")
+    .run(`cron:${id}:1`, 'sendMessage', '{}', 'ONCE', 'UNKNOWN', id, '2026-12-01T00:00:00.000Z');
+  t.env.PUBLISH_ENABLED = 'true';
+  await t.cron();
+  assert.equal(t.draft(id).status, 'UNKNOWN');
+  assert.equal(t.channelPosts().length, 0);
+  assert.ok(t.toOwner().some((x) => /already exists. Nothing sent/.test(x.payload.text)));
+});
+
+test('X03 orphan PUBLISHING (no publication row) -> UNKNOWN + owner told (NDX-01 guard for existing data)', async () => {
+  const t = makeDesk();
+  t.env.PUBLISH_ENABLED = 'false';
+  const id = await t.approveFlow('post three');
+  t.db.raw.prepare("UPDATE drafts SET status='PUBLISHING' WHERE id=?").run(id);
+  await t.cron();
+  assert.equal(t.draft(id).status, 'UNKNOWN');
+  assert.ok(t.toOwner().some((x) => /stuck before sending/.test(x.payload.text)));
+  assert.equal(t.channelPosts().length, 0);
+  await t.cron();
+  assert.equal(t.toOwner().filter((x) => /stuck before sending/.test(x.payload.text)).length, 1);
+});
+
+test('X04 two Confirm presses processed concurrently -> one APPROVED transition, one publication', async () => {
+  const t = makeDesk();
+  await t.send(t.ownerText('post four'));
+  await t.send(t.press(t.lastButtons()[0]));
+  const confirm = t.lastButtons()[0];
+  t.noBackground();
+  const u1 = t.press(confirm); const u2 = t.press(confirm);
+  await t.send(u1, { flush: false }); await t.send(u2, { flush: false });
+  await Promise.all([t.processUpdate(u1.update_id), t.processUpdate(u2.update_id)]);
+  t.withBackground();
+  await t.cron(); t.advance(60_000); await t.cron();
+  assert.equal(t.channelPosts().length, 1);
+  assert.equal(t.db.q("SELECT COUNT(*) n FROM audit_log WHERE action='approve_confirm'")[0].n, 1);
+});
+
+test('X05 Telegram answers publication with non-JSON (proxy 502) -> treated as unknown, never resent', async () => {
+  const t = makeDesk({ tg: (m, p) => {
+    if (m === 'sendMessage' && String(p.chat_id) === String(CHANNEL)) throw new SyntaxError('Unexpected token <');
+    return { ok: true, result: { message_id: 1 } };
+  } });
+  const id = await t.approveFlow('post five');
+  for (let i = 0; i < 15; i++) { await t.cron(); t.advance(60_000); }
+  assert.equal(t.channelPosts().length, 1);
+  assert.equal(t.draft(id).status, 'UNKNOWN');
+});
+
+test('X06 overlapping cron runs -> one "scheduled" audit row, one publication (NDX-02)', async () => {
+  const t = makeDesk();
+  t.env.PUBLISH_ENABLED = 'false';
+  const id = await t.approveFlow('post six');
+  t.env.PUBLISH_ENABLED = 'true';
+  await Promise.all([t.cron(), t.cron()]);
+  assert.equal(t.channelPosts().length, 1);
+  assert.equal(t.db.q("SELECT COUNT(*) n FROM audit_log WHERE action='scheduled' AND draft_id=?", id)[0].n, 1);
+});

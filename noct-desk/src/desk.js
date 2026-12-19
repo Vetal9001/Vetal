@@ -204,11 +204,11 @@ async function planFor(kind, data, uid, c, now) {
     }
     if (text === '/status') {
       const r = await db.prepare(
-        "SELECT (SELECT COUNT(*) FROM drafts WHERE status IN ('PENDING','PENDING_CONFIRM')) AS waiting, (SELECT COUNT(*) FROM drafts WHERE status='APPROVED') AS approved, (SELECT COUNT(*) FROM drafts WHERE status='UNKNOWN') AS unknown, (SELECT COUNT(*) FROM outbox WHERE status='PENDING') AS outbox, (SELECT value FROM settings WHERE key='paused') AS paused"
+        "SELECT (SELECT COUNT(*) FROM drafts WHERE status IN ('PENDING','PENDING_CONFIRM')) AS waiting, (SELECT COUNT(*) FROM drafts WHERE status='APPROVED') AS approved, (SELECT COUNT(*) FROM drafts WHERE status='PUBLISHING') AS publishing_now, (SELECT COUNT(*) FROM drafts WHERE status='UNKNOWN') AS unknown, (SELECT COUNT(*) FROM outbox WHERE status='PENDING') AS outbox, (SELECT value FROM settings WHERE key='paused') AS paused"
       ).first();
       const enabled = env.PUBLISH_ENABLED === 'true' && r.paused !== '1';
       return [
-        reply(`Desk status\nwaiting: ${r.waiting}\napproved: ${r.approved}\nunknown: ${r.unknown}\noutbox: ${r.outbox}\npublishing: ${enabled ? 'ON' : 'OFF'}`),
+        reply(`Desk status\nwaiting: ${r.waiting}\napproved: ${r.approved}\nsending: ${r.publishing_now}\nunknown: ${r.unknown}\noutbox: ${r.outbox}\npublishing: ${enabled ? 'ON' : 'OFF'}`),
         doneStmt(db, uid, "'applied'"),
       ];
     }
@@ -229,8 +229,10 @@ async function planFor(kind, data, uid, c, now) {
       const nonce = to === 'pending' ? await nonceFor(env, uid, 'resolve') : null;
       const mark = 'EXISTS (SELECT 1 FROM drafts WHERE id=? AND last_update_id=?)';
       const st = [
-        db.prepare("UPDATE drafts SET status=?, nonce=?, created_at=CASE WHEN ?='PENDING' THEN ? ELSE created_at END, last_update_id=? WHERE id=? AND status='UNKNOWN'")
-          .bind(newStatus, nonce, newStatus, ts, uid, id),
+        // pending: version+1, so a later re-approval gets a fresh outbox id (cron:<id>:<version>) instead of colliding
+        // with the old UNKNOWN row and leaving the draft stuck in PUBLISHING (FM-SYS-001 finding NDX-01).
+        db.prepare("UPDATE drafts SET status=?, nonce=?, created_at=CASE WHEN ?='PENDING' THEN ? ELSE created_at END, version=CASE WHEN ?='PENDING' THEN version+1 ELSE version END, last_update_id=? WHERE id=? AND status='UNKNOWN'")
+          .bind(newStatus, nonce, newStatus, ts, newStatus, uid, id),
         auditStmt(db, await auditRow(prev.hash, seq, ts, 'owner', `resolve_${to}`, id, null), mark, [id, uid]),
         outboxStmt(db, `${uid}:reply`, 'sendMessage', toOwner(env, `Draft ${id} marked ${newStatus}.`), SAFE, now, id, mark, [id, uid]),
         outboxStmt(db, `${uid}:reply`, 'sendMessage', toOwner(env, `Draft ${id} is not UNKNOWN. Nothing changed.`), SAFE, now, id, 'NOT ' + mark, [id, uid]),
@@ -398,11 +400,21 @@ export async function cron(c) {
       const prev = await lastAudit(db);
       const body = (await db.prepare('SELECT body FROM drafts WHERE id=?').bind(d.id).first()).body;
       try {
+        // Order matters (FM-SYS-001 NDX-01/NDX-02): the ONCE row is inserted first; the draft moves to PUBLISHING only if
+        // THIS batch created a PENDING row for this version; the audit row is written only if that happened.
+        const oid = `cron:${d.id}:${d.version}`;
+        const created = "EXISTS (SELECT 1 FROM outbox WHERE id=? AND status='PENDING' AND created_at=?)";
+        const collision = "EXISTS (SELECT 1 FROM outbox WHERE id=? AND status!='PENDING')";
         await db.batch([
-          db.prepare("UPDATE drafts SET status='PUBLISHING' WHERE id=? AND status='APPROVED'").bind(d.id),
-          outboxStmt(db, `cron:${d.id}:${d.version}`, 'sendMessage', { chat_id: env.CHANNEL_ID, text: body }, ONCE, now, d.id,
-            "EXISTS (SELECT 1 FROM drafts WHERE id=? AND status='PUBLISHING')", [d.id]),
-          auditStmt(db, await auditRow(prev.hash, prev.seq + 1, iso(now), 'cron', 'scheduled', d.id, null)),
+          outboxStmt(db, oid, 'sendMessage', { chat_id: env.CHANNEL_ID, text: body }, ONCE, now, d.id,
+            "EXISTS (SELECT 1 FROM drafts WHERE id=? AND status='APPROVED' AND version=?)", [d.id, d.version]),
+          db.prepare(`UPDATE drafts SET status='PUBLISHING' WHERE id=? AND status='APPROVED' AND version=? AND ${created}`).bind(d.id, d.version, oid, iso(now)),
+          auditStmt(db, await auditRow(prev.hash, prev.seq + 1, iso(now), 'cron', 'scheduled', d.id, { v: d.version }),
+            `EXISTS (SELECT 1 FROM drafts WHERE id=? AND status='PUBLISHING') AND ${created}`, [d.id, oid, iso(now)]),
+          // An old row with this id already exists (should be impossible after the version bump): never resend, surface it.
+          outboxStmt(db, `collide:${oid}`, 'sendMessage', toOwner(env, `Draft ${d.id}: publication record v${d.version} already exists. Nothing sent. Check the channel, then /resolve ${d.id} published or pending.`), SAFE, now, d.id,
+            `EXISTS (SELECT 1 FROM drafts WHERE id=? AND status='APPROVED') AND ${collision}`, [d.id, oid]),
+          db.prepare(`UPDATE drafts SET status='UNKNOWN', error='outbox id collision' WHERE id=? AND status='APPROVED' AND ${collision}`).bind(d.id, oid),
         ]);
       } catch { /* retried next minute */ }
     }
@@ -425,6 +437,22 @@ export async function cron(c) {
     } catch {}
   }
   out.unknown = lost.length;
+
+  // 5b. invariant guard (FM-SYS-001 NDX-01): PUBLISHING without any PENDING/SENDING publication row can never progress.
+  // Surface it as UNKNOWN instead of leaving the owner with a silent "Publishing shortly".
+  const orphan = (await db.prepare("SELECT id FROM drafts WHERE status='PUBLISHING' AND NOT EXISTS (SELECT 1 FROM outbox WHERE draft_id=drafts.id AND class='ONCE' AND status IN ('PENDING','SENDING'))").all()).results;
+  for (const o of orphan) {
+    const prev = await lastAudit(db);
+    try {
+      await db.batch([
+        db.prepare("UPDATE drafts SET status='UNKNOWN', error='orphan PUBLISHING' WHERE id=? AND status='PUBLISHING'").bind(o.id),
+        outboxStmt(db, `orphan:${o.id}:${iso(now).slice(0, 16)}`, 'sendMessage', toOwner(env, `Draft ${o.id}: stuck before sending (no publication record). Nothing was sent by this step. Check the channel, then /resolve ${o.id} published or pending.`), SAFE, now, o.id,
+          "EXISTS (SELECT 1 FROM drafts WHERE id=? AND status='UNKNOWN' AND error='orphan PUBLISHING')", [o.id]),
+        auditStmt(db, await auditRow(prev.hash, prev.seq + 1, iso(now), 'cron', 'orphan_unknown', o.id, null)),
+      ]);
+    } catch {}
+  }
+  out.orphan = orphan.length;
 
   // 6. cleanup inbox older than 3 days (Telegram keeps updates <= 24 h; random update_id only after 7 idle days)
   await db.prepare("DELETE FROM inbox WHERE status IN ('DONE','DEAD') AND received_at < ?").bind(iso(now - INBOX_KEEP_MS)).run();
@@ -451,7 +479,7 @@ export async function cron(c) {
       }
     } catch {}
   }
-  if (stuck.length || lost.length) await drainOutbox(c);
+  if (stuck.length || lost.length || orphan.length) await drainOutbox(c);
   return out;
 }
 
