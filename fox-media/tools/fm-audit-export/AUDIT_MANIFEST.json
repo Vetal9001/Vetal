@@ -1,0 +1,125 @@
+{
+  "tool": "FM-AUDIT-EXPORT",
+  "tool_version": "1.1.0",
+  "project": "EXAMPLE (synthetic demo package, not a real project)",
+  "project_key": "example",
+  "package_version": "0.0",
+  "export_date_utc": "2026-12-19T07:13:05+00:00",
+  "source_folder": "(custom --source)",
+  "limits": {
+    "max_archive_mb": 25,
+    "oversize_policy": "withhold_review_copy",
+    "unknown_policy": "exclude"
+  },
+  "scan_class_counts": {
+    "TEXT_SCANNED": 4
+  },
+  "archives": [
+    {
+      "archive": "EXAMPLE_01_CODE.zip",
+      "group": "01_CODE",
+      "title": "Source code",
+      "kind": "normal",
+      "delivery": "zip",
+      "present_in_output": true,
+      "size": 153,
+      "sha256": "af8f5cade87dfb02f8bd7a2493142e24e498fddd3e73c1d71e172d3c1bfc22c6",
+      "file_count": 1,
+      "verification": {
+        "crc_test": "PASS",
+        "members_expected": 1,
+        "members_found": 1,
+        "sha256_match": 1,
+        "errors": [],
+        "status": "PASS"
+      }
+    },
+    {
+      "archive": "EXAMPLE_02_DOCS.zip",
+      "group": "02_DOCS",
+      "title": "Documentation",
+      "kind": "normal",
+      "delivery": "zip",
+      "present_in_output": true,
+      "size": 273,
+      "sha256": "879b7c8a98e7af7d21353ce859da128aee31f7869b24b5612a4c9a54f5e83611",
+      "file_count": 2,
+      "verification": {
+        "crc_test": "PASS",
+        "members_expected": 2,
+        "members_found": 2,
+        "sha256_match": 2,
+        "errors": [],
+        "status": "PASS"
+      }
+    },
+    {
+      "archive": "EXAMPLE_03_TESTS.zip",
+      "group": "03_TESTS",
+      "title": "Tests",
+      "kind": "normal",
+      "delivery": "zip",
+      "present_in_output": true,
+      "size": 156,
+      "sha256": "3b1e398683d887f1224bfeba8952e5e47550c5711ce5eb2a39c87df251b2cb6c",
+      "file_count": 1,
+      "verification": {
+        "crc_test": "PASS",
+        "members_expected": 1,
+        "members_found": 1,
+        "sha256_match": 1,
+        "errors": [],
+        "status": "PASS"
+      }
+    }
+  ],
+  "files": [
+    {
+      "path": "docs/EXAMPLE.md",
+      "size": 15,
+      "sha256": "c8b8c831a33eee0889a89ebe8a2b7333d0fb6a0127ff36cc83d338f030d8c5ce",
+      "scan_class": "TEXT_SCANNED",
+      "scan_note": "full content scanned",
+      "group": "02_DOCS",
+      "status": "included",
+      "archive": "EXAMPLE_02_DOCS.zip"
+    },
+    {
+      "path": "package/example.py",
+      "size": 17,
+      "sha256": "33bd629c348b5f698f70eb82f6bd857884464703171175f922980909cd63f584",
+      "scan_class": "TEXT_SCANNED",
+      "scan_note": "full content scanned",
+      "group": "01_CODE",
+      "status": "included",
+      "archive": "EXAMPLE_01_CODE.zip"
+    },
+    {
+      "path": "tests/example_qc.json",
+      "size": 14,
+      "sha256": "bc3721f44593e77fb0af81506baf3eae07a9d9db117b73e303d58ae42b01d3e1",
+      "scan_class": "TEXT_SCANNED",
+      "scan_note": "full content scanned",
+      "group": "03_TESTS",
+      "status": "included",
+      "archive": "EXAMPLE_03_TESTS.zip"
+    },
+    {
+      "path": "tests/times.csv",
+      "size": 20,
+      "sha256": "64e3d24de74ad1bdb1a49f8812f50b6318a9628acbdc1b53316f6db3eda2cd2c",
+      "scan_class": "TEXT_SCANNED",
+      "scan_note": "full content scanned",
+      "group": "02_DOCS",
+      "status": "included",
+      "archive": "EXAMPLE_02_DOCS.zip"
+    }
+  ],
+  "withheld": [],
+  "derived_files": [],
+  "excluded": [],
+  "warnings": [],
+  "security_findings": [],
+  "originals_unchanged": true,
+  "status": "PASS"
+}
