@@ -1,26 +1,156 @@
 {
   "tool": "FM-AUDIT-EXPORT",
-  "tool_version": "1.0.0",
-  "base_dir": "/mnt/project-files/fox-media",
+  "tool_version": "1.1.0",
+  "base_dir": "",
   "output_dir": "audit/exports",
   "max_archive_mb": 25,
-  "oversize_policy": "own_archive",
+  "oversize_policy": "withhold_review_copy",
   "split_chunk_mb": 24,
-  "store_extensions": [".mp4", ".mov", ".png", ".jpg", ".jpeg", ".webp", ".flac", ".mp3", ".m4a", ".zip", ".gz"],
-  "text_extensions": [".py", ".md", ".txt", ".json", ".csv", ".tsv", ".yaml", ".yml", ".toml", ".ini", ".cfg", ".sh", ".js", ".ts", ".html", ".css", ".xml", ".srt", ".vtt", ".ass"],
-  "max_text_scan_mb": 20,
-
-  "exclude": {
-    "dirs": ["__pycache__", ".git", ".ipynb_checkpoints", ".pytest_cache", ".mypy_cache", "node_modules", ".venv", "venv", ".idea", ".vscode", "tmp", ".tmp"],
-    "temp_globs": ["*.pyc", "*.pyo", "*.tmp", "*.temp", "*.bak", "*.swp", "*~", ".DS_Store", "Thumbs.db", "*.log", "*.part", "*.crdownload"],
-    "secret_file_globs": [".env", ".env.*", "*.env", ".dev.vars", "*.pem", "*.key", "*.p12", "*.pfx", "*.keystore", "id_rsa*", "id_ed25519*", "credentials*.json", "secrets*", "*secret*", "*.kdbx", ".npmrc", ".pypirc", ".netrc", "wrangler.toml", "token*", "*_token*", "*password*"]
+  "review_copy": {
+    "video_extensions": [
+      ".mp4",
+      ".mov",
+      ".mkv",
+      ".webm"
+    ],
+    "target_fill": 0.92,
+    "audio_kbps": 128,
+    "min_full_res_kbps": 3000,
+    "fallback_height": 1280,
+    "preset": "veryfast"
   },
-
+  "store_extensions": [
+    ".mp4",
+    ".mov",
+    ".m4a",
+    ".mp3",
+    ".flac",
+    ".png",
+    ".jpg",
+    ".jpeg",
+    ".webp",
+    ".gif",
+    ".zip",
+    ".gz",
+    ".7z"
+  ],
+  "text_extensions": [
+    ".py",
+    ".md",
+    ".txt",
+    ".json",
+    ".csv",
+    ".tsv",
+    ".yaml",
+    ".yml",
+    ".toml",
+    ".ini",
+    ".cfg",
+    ".sh",
+    ".js",
+    ".ts",
+    ".html",
+    ".css",
+    ".xml",
+    ".srt",
+    ".vtt",
+    ".ass"
+  ],
+  "scan": {
+    "unknown_policy": "exclude",
+    "unverified_allowlist": [],
+    "sniff_max_mb": 20,
+    "ffprobe_extensions": [
+      ".mp4",
+      ".mov",
+      ".m4a",
+      ".mp3",
+      ".flac",
+      ".wav",
+      ".mkv",
+      ".webm",
+      ".ogg",
+      ".aac"
+    ],
+    "meta_unchecked_extensions": [
+      ".jpg",
+      ".jpeg",
+      ".webp",
+      ".gif",
+      ".tif",
+      ".tiff",
+      ".heic",
+      ".bmp"
+    ],
+    "nested_archive_extensions": [
+      ".zip",
+      ".gz",
+      ".tgz",
+      ".7z",
+      ".rar",
+      ".tar",
+      ".bz2",
+      ".xz"
+    ]
+  },
+  "exclude": {
+    "dirs": [
+      "__pycache__",
+      ".git",
+      ".ipynb_checkpoints",
+      ".pytest_cache",
+      ".mypy_cache",
+      "node_modules",
+      ".venv",
+      "venv",
+      ".idea",
+      ".vscode",
+      "tmp",
+      ".tmp"
+    ],
+    "temp_globs": [
+      "*.pyc",
+      "*.pyo",
+      "*.tmp",
+      "*.temp",
+      "*.bak",
+      "*.swp",
+      "*~",
+      ".DS_Store",
+      "Thumbs.db",
+      "*.log",
+      "*.part",
+      "*.crdownload"
+    ],
+    "secret_file_globs": [
+      ".env",
+      ".env.*",
+      "*.env",
+      ".dev.vars",
+      "*.pem",
+      "*.key",
+      "*.p12",
+      "*.pfx",
+      "*.keystore",
+      "id_rsa*",
+      "id_ed25519*",
+      "credentials*.json",
+      "secrets*",
+      "*secret*",
+      "*.kdbx",
+      ".npmrc",
+      ".pypirc",
+      ".netrc",
+      "wrangler.toml",
+      "token*",
+      "*_token*",
+      "*password*"
+    ]
+  },
   "secret_scan": {
     "stop_on_finding": true,
     "allowlist": []
   },
-
   "projects": {
     "noct": {
       "name": "NOCT (FM-CHAR-006, DARK TRACE main character)",
@@ -31,17 +161,28 @@
         {
           "id": "01_CODE",
           "title": "Source code",
-          "include": ["package/**/*.py", "package/README.md"]
+          "include": [
+            "package/**/*.py",
+            "package/README.md"
+          ]
         },
         {
           "id": "02_DOCS",
           "title": "Documentation, reports, tables, character sheets",
-          "include": ["*.md", "docs/**/*", "sheets/**/*", "**/*.csv", "**/*.xlsx"]
+          "include": [
+            "*.md",
+            "docs/**/*",
+            "sheets/**/*",
+            "**/*.csv",
+            "**/*.xlsx"
+          ]
         },
         {
           "id": "03_TESTS",
           "title": "Tests, metrics, QC and videos",
-          "include": ["tests/**/*"]
+          "include": [
+            "tests/**/*"
+          ]
         }
       ]
     }
