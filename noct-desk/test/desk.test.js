@@ -414,3 +414,10 @@ test('U04 SETUP_MODE off: cron never touches the webhook', async () => {
   assert.equal(r.webhook, 'skip');
   assert.ok(!k.calls.some((x) => x.method === 'setWebhook'));
 });
+
+test('U05 OWNER_USER_ID not configured -> no checkpoint/heartbeat rows queued (found live 2026-12-19)', async () => {
+  const k = makeDesk({ env: makeEnv({ OWNER_USER_ID: 'REPLACE', SETUP_MODE: 'true' }) });
+  k.setNow('2026-12-20T00:30:00Z'); await k.cron();
+  k.setNow('2026-12-20T08:00:00Z'); await k.cron();
+  assert.equal(k.db.one("SELECT COUNT(*) AS n FROM outbox WHERE id LIKE 'cp:%' OR id LIKE 'hb:%'").n, 0);
+});

@@ -432,11 +432,12 @@ export async function cron(c) {
   // 7. checkpoint (00:05 UTC) and heartbeat (08:00 UTC = 09:00 Prague in winter); daily ids make them once per day
   const d = new Date(now);
   const day = iso(now).slice(0, 10);
-  if (d.getUTCHours() === 0 && d.getUTCMinutes() >= 5) {
+  const ownerSet = Number.isSafeInteger(owner(env)) && owner(env) > 0; // no owner messages before OWNER_USER_ID is configured
+  if (ownerSet && d.getUTCHours() === 0 && d.getUTCMinutes() >= 5) {
     const a = await lastAudit(db);
     await outboxStmt(db, `cp:${day}`, 'sendMessage', toOwner(env, `LOG CHECKPOINT ${day} seq=${a.seq} hash=${a.hash.slice(0, 16)}`), SAFE, now).run();
   }
-  if (d.getUTCHours() === 8) {
+  if (ownerSet && d.getUTCHours() === 8) {
     const r = await db.prepare("SELECT (SELECT COUNT(*) FROM inbox WHERE status!='DONE') AS i, (SELECT COUNT(*) FROM outbox WHERE status='PENDING') AS o, (SELECT COUNT(*) FROM drafts WHERE status='UNKNOWN') AS u").first();
     await outboxStmt(db, `hb:${day}`, 'sendMessage', toOwner(env, `Desk alive: inbox ${r.i}, outbox ${r.o}, UNKNOWN ${r.u}`), SAFE, now).run();
   }
