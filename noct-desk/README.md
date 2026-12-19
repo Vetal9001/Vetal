@@ -1,8 +1,9 @@
-# NOCT Desk (DARK TRACE Telegram) — v0.1.2 (branch only, NOT deployed)
+# NOCT Desk (DARK TRACE Telegram) — v0.1.3 (branch only, NOT deployed)
 
-**Status:** v0.1.1 (commit d259a10) is deployed on Cloudflare Workers Free and posts to a private TEST channel (1 live publication, 2026-12-19). v0.1.2 on this branch is NOT deployed: it fixes FM-SYS-001 finding NDX-01 (draft stuck in PUBLISHING after `/resolve pending` + re-approval) and hardens scheduling (NDX-02). Failure behaviour is still tested only in emulation.
+**Status:** v0.1.1 (commit d259a10) is deployed on Cloudflare Workers Free and posts to a private TEST channel (1 live publication, 2026-12-19). v0.1.2/v0.1.3 on this branch are NOT deployed: it fixes FM-SYS-001 finding NDX-01 (draft stuck in PUBLISHING after `/resolve pending` + re-approval) and hardens scheduling (NDX-02). Failure behaviour is still tested only in emulation.
 
 ## Changelog
+- 0.1.3 (2026-12-19, FM-SYS-001-R2, independent audit findings): an orphan PUBLISHING draft is classified by the record of its current version (none / UNKNOWN / FAILED) and the owner message never claims that nothing was sent (R2-01); recovery, UNKNOWN sweep and orphan guard write audit rows and owner notices only if the same transaction performs the transition, so two concurrent crons cannot duplicate them (R2-02, also fixes a pre-existing duplicate-audit race in the UNKNOWN sweep of d259a10); an id collision quotes what the existing record says (SENT with message id / UNKNOWN / FAILED) and never resends (R2-03); repeated recovery failures are retried until PUBLISHED, without resend or false alarms (R2-04). Tests 46 -> 59 (test/r2.test.js); harness gained `interleave` / `interleaveRead` to force worst-case ordering of two workers.
 - 0.1.2 (2026-12-19, FM-SYS-001): `/resolve pending` bumps the draft version; cron inserts the publication row first and moves the draft to PUBLISHING only if that row was created; id collision or orphan PUBLISHING -> UNKNOWN + owner message; `/status` shows drafts being sent; preview/confirm name the target channel (NDX-06, optional var CHANNEL_LABEL); a post Telegram accepted is kept as SENT even if the state batch fails, and cron finishes it (NDX-03). Tests 38 -> 46.
 - 0.1.1: channel id lookup by forwarded post, cron webhook registration in setup mode, no owner messages before OWNER_USER_ID.
 Design: `FM-TG-SECURITY-001 v1.2` (project files, fox-media/telegram/).
@@ -23,7 +24,7 @@ Owner commands: `/status`, `/pause`, `/resume`, `/reconcile` (after a D1 restore
 - `src/desk.js` — logic: inbox → atomic D1 batch with marker → outbox (SAFE_REPEAT / ONCE), cron, audit chain, `verifyLog`.
 - `src/index.js` — Worker entry (`/telegram` webhook, `/setup` only while `SETUP_MODE=true`).
 - `schema.sql` — D1 schema. `wrangler.toml` — config template, no secrets.
-- `test/` — harness (node:sqlite emulates D1, fake Telegram client) and 46 tests; last run in `test/RESULTS.txt`.
+- `test/` — harness (node:sqlite emulates D1, fake Telegram client) and 59 tests (desk.test.js + r2.test.js); last run in `test/RESULTS.txt`.
 
 ## Run tests
 `npm test` (Node 22+, no dependencies).

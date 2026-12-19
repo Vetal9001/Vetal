@@ -454,7 +454,7 @@ test('X02 outbox id collision (legacy data) -> UNKNOWN + owner told, nothing sen
   await t.cron();
   assert.equal(t.draft(id).status, 'UNKNOWN');
   assert.equal(t.channelPosts().length, 0);
-  assert.ok(t.toOwner().some((x) => /already exists. Nothing sent/.test(x.payload.text)));
+  assert.ok(t.toOwner().some((x) => /UNKNOWN result: it may have been published\. Nothing new was sent now/.test(x.payload.text))); // wording changed by R2-03
 });
 
 test('X03 orphan PUBLISHING (no publication row) -> UNKNOWN + owner told (NDX-01 guard for existing data)', async () => {
@@ -464,10 +464,10 @@ test('X03 orphan PUBLISHING (no publication row) -> UNKNOWN + owner told (NDX-01
   t.db.raw.prepare("UPDATE drafts SET status='PUBLISHING' WHERE id=?").run(id);
   await t.cron();
   assert.equal(t.draft(id).status, 'UNKNOWN');
-  assert.ok(t.toOwner().some((x) => /stuck before sending/.test(x.payload.text)));
+  assert.ok(t.toOwner().some((x) => /no send attempt is recorded/.test(x.payload.text))); // wording changed by R2-01
   assert.equal(t.channelPosts().length, 0);
   await t.cron();
-  assert.equal(t.toOwner().filter((x) => /stuck before sending/.test(x.payload.text)).length, 1);
+  assert.equal(t.toOwner().filter((x) => /no send attempt is recorded/.test(x.payload.text)).length, 1);
 });
 
 test('X04 two Confirm presses processed concurrently -> one APPROVED transition, one publication', async () => {

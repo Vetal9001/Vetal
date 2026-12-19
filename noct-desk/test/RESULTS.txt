@@ -1,4 +1,4 @@
-NOCT Desk v0.1.2 test run — 2026-12-19T07:30:00Z — node v22.23.5 — EMULATION (node:sqlite for D1, fake Telegram)
+NOCT Desk v0.1.3 test run — 2026-12-19T09:07:51Z — node v22.23.5 — EMULATION (node:sqlite for D1, fake Telegram). Not evidence of real Cloudflare D1 / Telegram behaviour.
 ok 1 - T01 forged or missing secret header -> 401, nothing stored
 ok 2 - T02 happy path: draft -> approve -> confirm -> one publication
 ok 3 - F1 duplicate delivery of the same update -> one draft, one preview
@@ -45,6 +45,19 @@ ok 43 - X05 Telegram answers publication with non-JSON (proxy 502) -> treated as
 ok 44 - X06 overlapping cron runs -> one "scheduled" audit row, one publication (NDX-02)
 ok 45 - X07 preview and confirm name the target channel (NDX-06)
 ok 46 - X08 post accepted by Telegram but state batch fails -> proof kept, PUBLISHED by next cron, never resent (NDX-03)
-# tests 46
-# pass 46
+ok 47 - R2-01a PUBLISHING + outbox UNKNOWN -> draft UNKNOWN, owner told it MAY have been published, never "not sent"
+ok 48 - R2-01b PUBLISHING + outbox FAILED (Telegram refused) -> UNKNOWN with the refusal quoted, no resend
+ok 49 - R2-01c PUBLISHING with no publication record at all -> wording says no send attempt is recorded (not a proof of absence)
+ok 50 - R2-02 SENT + PUBLISHING, two crons interleaved -> one "published" audit, chain intact, no resend
+ok 51 - R2-03a collision with an existing UNKNOWN record -> no send, owner told it MAY have been published
+ok 52 - R2-03b collision with an existing SENT record -> no send, owner told Telegram confirmed message N
+ok 53 - R2-04a Telegram confirmed, outbox SENT, recovery batch fails 6 times -> eventually PUBLISHED once, never resent
+ok 54 - R2-04b Telegram confirmed but even the proof write fails -> UNKNOWN after 10 min, never resent
+ok 55 - R2-06 orphan handled by two interleaved crons -> one audit row, one owner message
+ok 56 - R2-07 UNKNOWN sweep by two interleaved crons -> one "unknown" audit row, one owner message, no resend
+ok 57 - R2-02b SENT + PUBLISHING, other cron commits before our audit read -> still one "published" audit
+ok 58 - R2-06b orphan, other cron commits before our audit read -> one audit row
+ok 59 - R2-07b UNKNOWN sweep, other cron commits before our audit read -> one "unknown" audit row, one message
+# tests 59
+# pass 59
 # fail 0
