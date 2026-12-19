@@ -13,7 +13,11 @@ class Stmt {
     return { meta: { changes: Number(r.changes) } };
   }
   async run() { return this._exec(); }
-  async first() { this.d1._maybeFail('read', this.sql); return this.d1.raw.prepare(this.sql).get(...this.params) ?? null; }
+  async first() {
+    const h = (this.d1.readHooks || []).find((x) => x.match.test(this.sql));
+    if (h) { this.d1.readHooks = this.d1.readHooks.filter((x) => x !== h); await h.fn(); }
+    this.d1._maybeFail('read', this.sql); return this.d1.raw.prepare(this.sql).get(...this.params) ?? null;
+  }
   async all() { this.d1._maybeFail('read', this.sql); return { results: this.d1.raw.prepare(this.sql).all(...this.params) }; }
 }
 
@@ -21,7 +25,7 @@ export class FakeD1 {
   constructor() {
     this.raw = new DatabaseSync(':memory:');
     this.raw.exec(readFileSync(new URL('../schema.sql', import.meta.url), 'utf8'));
-    this.faults = []; // {op:'run'|'read'|'batch', match:RegExp, times:n}
+    this.faults = []; // {op:'run'|'read'|'batch'|'stmt', match:RegExp, times:n}
   }
   prepare(sql) { return new Stmt(this, sql); }
   fail(op, match = /.*/, times = 1) { this.faults.push({ op, match, times }); }
@@ -29,11 +33,20 @@ export class FakeD1 {
     const f = this.faults.find((x) => x.op === op && x.times > 0 && x.match.test(sql));
     if (f) { f.times--; throw new Error(`injected ${op} fault`); }
   }
+  // Test hook: run `fn` (e.g. a whole second cron) right before the next matching batch commits. This forces the
+  // worst interleaving of two concurrent workers: both have read the same state, the other one commits first.
+  // Same, but right before the next matching single-row read (e.g. the audit tail read): the other worker commits
+  // between this worker's state SELECT and its audit-seq read, so no PRIMARY KEY conflict can mask a duplicate.
+  interleaveRead(match, fn) { this.readHooks = [...(this.readHooks || []), { match, fn }]; }
+  interleave(match, fn) { this.hooks = [...(this.hooks || []), { match, fn }]; }
   async batch(stmts) {
+    const sql = stmts.map((s) => s.sql).join(';');
+    const h = (this.hooks || []).find((x) => x.match.test(sql));
+    if (h) { this.hooks = this.hooks.filter((x) => x !== h); await h.fn(); }
     this._maybeFail('batch', stmts.map((s) => s.sql).join(';'));
     this.raw.exec('BEGIN');
     try {
-      const out = stmts.map((s) => s._exec());
+      const out = stmts.map((s) => { this._maybeFail('stmt', s.sql); return s._exec(); }); // 'stmt': fault mid-batch -> ROLLBACK
       this.raw.exec('COMMIT');
       return out;
     } catch (e) { this.raw.exec('ROLLBACK'); throw e; }
