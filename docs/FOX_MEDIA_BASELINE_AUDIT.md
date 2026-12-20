@@ -464,3 +464,65 @@ Do not optimize only for pixel-level technical metrics. Record, per Reel, averag
 **Speed comes from parallel work, caching, previews, reproducible templates and automated checks. Quality comes from approved source assets, deterministic final rendering, factual/editorial review and mandatory export QC. Neither side may bypass the other.**
 
 This is an owner priority clarification, not approval to deploy, publish, spend, change the existing 60 FPS target or relax any approval gate.
+
+
+## 13. Owner decision: maximize Blender integration under the zero-cost rule (2026-12-20)
+
+The owner wants Blender included as extensively as is practical provided the complete workflow remains free. Treat Blender as a first-class production component to evaluate and integrate, not merely an optional experiment. This is not authorization for paid compute, paid add-ons, paid assets, subscriptions, credits, or cloud upgrades. It is not approval to deploy, publish, merge, or alter credentials.
+
+### Verified current repository state
+
+- The current fox_ink_render.py is a native Python/Pillow frame renderer with FFmpeg output; its imports and documented workflow do not show Blender integration.
+- The current fox_render.py is also a native Python/Pillow procedural renderer with FFmpeg output; its documented workflow does not show Blender integration.
+- The inspected setup.sh installs Python dependencies and downloads Kokoro model files; it does not install or pin Blender.
+- fm001_scenes.py currently builds layered 2D illustrated scenes and camera/parallax animation. It is a useful source for scene/story timing and art direction, but is not a Blender scene.
+- Therefore Blender integration is a proposed new capability; it must not be described as already installed, used, benchmarked, or production-ready.
+
+### Target Blender role
+
+Use Blender wherever it provides measurable value without degrading the approved INK NOIR — RED ACCENT art direction:
+
+1. Scene construction and reusable sets: archive rooms, corridors, evidence desks, interiors, exterior environments, reusable props and lighting rigs.
+2. NOCT animation support: camera blocking, rig/pose animation, hand/object interaction and secondary motion. Preserve NOCT's approved illustrated identity; use stylized NPR materials, linework, compositing and 2.5D techniques rather than default photorealistic 3D.
+3. Camera and motion: dolly, crane, orbit, focus changes, parallax, controlled depth of field, particles, environmental motion and repeatable camera paths.
+4. Procedural production: Python-driven scene generation, Geometry Nodes where justified, reusable scene templates, deterministic parameters and batch rendering.
+5. Compositing and finishing: render passes, masks, shadows, atmospheric layers, color management and compositing. Keep FFmpeg available for reliable final assembly, encoding, audio, captions and packaging unless a tested Blender-native path is demonstrably better.
+6. Asset reuse: build a versioned library of approved .blend scene templates, rigs, materials and props. Cache outputs and invalidate them when source, references, approvals, rights or render settings change.
+
+### Cost and runtime policy
+
+- Blender itself is free/open-source under GPL; use official Blender distributions and built-in features first.
+- Do not depend on paid add-ons, commercial asset packs, paid render farms, cloud GPU upgrades, free trials that convert to paid plans, or services requiring payment details.
+- A free software licence does not make GPU/CPU compute free. Before selecting a runtime, verify actual quotas, hardware, persistence, execution timeouts, storage and commercial-use terms. Do not assume GitHub Actions or any free cloud tier provides a suitable GPU or unrestricted long renders.
+- User's current operating setup is iPhone-first. Do not assume local Blender desktop installation or local rendering is available. Prefer a reproducible headless Linux workflow that Claude/automation can invoke only if an actually available free execution environment is verified.
+- Keep a CPU-compatible fallback for preview and small scenes. If only paid GPU resources can meet the target quality/time, report that constraint instead of silently incurring cost.
+- Treat external .blend files and embedded scripts as untrusted. Do not enable automatic script execution on arbitrary downloaded files; use reviewed project-owned scripts and controlled asset sources.
+
+### Proposed hybrid pipeline
+
+A. Script/storyboard defines shot IDs, timing, camera intent, character/prop references and visual requirements.
+B. Blender Python builds or updates only the affected shots from approved templates.
+C. EEVEE is the first benchmark candidate for stylized real-time rendering; Cycles is reserved for shots where its lighting advantage justifies the measured render cost.
+D. Blender renders preview frames first. Preview output is never accepted as final QC evidence.
+E. Final shot outputs are rendered deterministically with explicit resolution, frame rate, color management, alpha/bit-depth policy and asset manifest.
+F. Existing FFmpeg-based pipeline assembles shots with narration, audio, captions and final Instagram encoding, unless controlled benchmarks justify replacing a specific stage.
+G. Existing FOX QC checks the final MP4; add Blender-specific scene validation and render-integrity tests. Human review still checks visual consistency, NOCT identity, motion, factual/editorial fit and audio.
+
+### Integration gates and benchmarks
+
+Do not replace either existing renderer immediately. First build one controlled Blender proof-of-capability for a short DARK TRACE shot containing a reusable archive set, a camera move, a stylized NOCT placeholder/approved character asset, one interacting prop and atmospheric motion.
+
+Benchmark against the existing renderer on:
+- wall-clock setup time and render time per second of finished video;
+- CPU/RAM/GPU requirements and whether the target free runtime actually provides them;
+- frame-to-frame stability, motion smoothness and absence of stalls;
+- image quality at the same final output resolution and compression;
+- consistency with INK NOIR — RED ACCENT and NOCT's approved design;
+- cache hit/reuse rate and reproducibility;
+- end-to-end time to a QC-passing MP4.
+
+Integrate each Blender capability that passes both quality and zero-cost/runtime gates. Retain the current renderer as a fallback until Blender passes the real MP4 benchmark and integration tests. No production launch claim until an actual export has been inspected.
+
+### Operating principle
+
+Maximize Blender's contribution; do not maximize complexity for its own sake. Use it for reusable environments, animation, camera, lighting, procedural assets and compositing wherever it improves the finished Reel. Keep the pipeline hybrid where FFmpeg/Python remains faster, lighter or more reliable. No paid compute and no quality-gate bypass.
