@@ -1,0 +1,343 @@
+# FOX MEDIA — Baseline Audit
+
+**Audit date:** 2026-12-20  
+**Repository:** Vetal9001/Vetal  
+**Audit branch:** fox-media/consolidated-update-spec-2026-12-20  
+**Scope:** all visible branches, all eight open pull requests, current default branch, GitHub Actions evidence, render pipeline, NOCT Desk, Claude Skills, distribution gate, image MCP branch, and current DARK TRACE content package.  
+**Method:** read-only GitHub inspection and static review; selected upstream Cloudflare documentation checked. No merge, deploy, publish, credential change, paid resource, or production request was performed.
+
+## Executive verdict
+
+**FOX MEDIA is not launch-ready for public video publication.** The repository contains useful scripts, documentation, tests, and draft content, but there is no independently verified current MP4 export that passes the approved production gates. The active project documentation and most newer subsystems remain in unmerged branches.
+
+The immediate objective for the 2026-12-21 sprint must be one reproducible, technically verified, editorially accepted production export—not additional architecture.
+
+### Current state by evidence
+
+| Area | Evidence-based status | What is actually established |
+|---|---|---|
+| Default branch | BACKUP / INCOMPLETE | master contains 15 tracked pipeline files; no current project context, Skills, NOCT character documentation, distribution package, or image MCP |
+| Render pipeline | PARTIAL / UNKNOWN E2E | Two renderers and scripts exist; active entry point is ambiguous; no current export was available for independent inspection |
+| FM-001 | REVISION / QC UNKNOWN | Registry records editorial 82/100 and owner approval pending; referenced MP4 is not tracked at its stated path |
+| FM-002 | REVISION | Editorial 77/100; visuals pending; no owner approval or publication |
+| Mary Celeste DT-001 | DRAFT | Research dossier, platform-native scripts, and shot list exist in PR #8; no rendered media or asset provenance records |
+| NOCT character system | DOCUMENTED / NOT PRODUCED | Character bible and production rules exist in PR #6; no approved production-ready turnaround/animation asset in the repository |
+| NOCT Desk | TESTED_IN_EMULATION | 108/108 Node tests recorded on PR #2 branch; real D1 and Telegram integration are not verified |
+| Image MCP | BRANCH ONLY / NOT DEPLOY-READY | 103/103 local stub tests recorded; real model, account, iPhone connector and deployment are unverified |
+| Claude Skills | PACKAGE BUILT / NOT INSTALLED | PR #6 CI produced a ZIP artifact; no evidence of manual import or successful trigger in Claude iPhone |
+| Distribution | METADATA-ONLY | PR #8 validates release metadata; it does not upload, schedule, or publish |
+| Monetization | NOT READY | No public content performance or verified platform eligibility evidence |
+| FOX WATCHDOG / TREND RADAR / PRODUCTION LINE | PLANNED | Specifications and Skills exist; no verified autonomous production services or scheduler |
+| FOX PERFORMANCE LAB | CORRECTLY DEFERRED | No usable published-channel analytics yet |
+| FOX MEMORY | EXCLUDED | Remains deferred by owner decision |
+
+## 1. Repository and branch map
+
+The default branch is master at bfd2190a8c38929659dddf5ce7ee9c995f55f80f. GitHub reports the master branch as unprotected. The branch-protection endpoint was not readable by this integration, so no additional rules are assumed.
+
+All 8 pull requests are open and unmerged. No standalone GitHub Issues were returned by the open-issues query; the visible open work is represented by PRs.
+
+| Branch | Current purpose / finding |
+|---|---|
+| master | Backup render pipeline only |
+| claude/project-thread-6iyoas | PR #1, FM-AUDIT-EXPORT |
+| claude/project-thread-lom67q | PR #2, NOCT Desk v0.1.5 implementation branch |
+| claude/project-thread-ttifrv | PR #2 base; older NOCT Desk v0.1.1 line |
+| claude/project-thread-t520r4 | Unassociated branch containing an older pipeline + NOCT Desk snapshot; no PR |
+| fox-image-mcp | Unassociated image-generation MCP branch; no PR |
+| fox-media/consolidated-update-spec-2026-12-20 | PR #3, backlog and FOX Technical Manager specification |
+| fox-media/qc-hardening-2026-12-20 | PR #4, media QC hardening |
+| fox-media/one-day-launch-sprint-2026-12-21 | PR #5, sprint specification |
+| fox-media/skills-design-context-2026-12-20 | PR #6, Skills, design system, project context, NOCT documentation and decision inventory |
+| fox-media/skill-deployer-2026-12-20 | PR #7, Skill packaging/deployer; targets PR #6 branch |
+| fox-media/minimal-monetization-architecture-2026-12-20 | PR #8, distribution architecture, release gate and Mary Celeste content |
+
+### Pull request state
+
+| PR | State | Base | Audit note |
+|---|---|---|---|
+| #1 FM-AUDIT-EXPORT | Open, not draft | master | No CI workflow or review submission found |
+| #2 NOCT Desk | Open, draft | claude/project-thread-ttifrv | Not based on master; no CI workflow; 108 tests are emulation |
+| #3 consolidated update queue | Open, draft | master | Documentation only |
+| #4 QC hardening | Open | master | CI passed; unit tests only, no real MP4 integration test |
+| #5 one-day sprint | Open, draft | master | Documentation only |
+| #6 Skills/design/context | Open | master | CI passed; artifact built, not installed into Claude |
+| #7 Skill deployer | Open, draft | PR #6 branch | CI passed on an older PR #6 base commit; overlapping packaging workflow |
+| #8 distribution/release gate | Open, draft | master | CI passed; metadata validator only, no publishing |
+
+PR links:
+- https://github.com/Vetal9001/Vetal/pull/1
+- https://github.com/Vetal9001/Vetal/pull/2
+- https://github.com/Vetal9001/Vetal/pull/3
+- https://github.com/Vetal9001/Vetal/pull/4
+- https://github.com/Vetal9001/Vetal/pull/5
+- https://github.com/Vetal9001/Vetal/pull/6
+- https://github.com/Vetal9001/Vetal/pull/7
+- https://github.com/Vetal9001/Vetal/pull/8
+
+PR #2's title says v0.1.4, while package.json, README and changelog in its head branch say v0.1.5. This is a PR-title metadata mismatch, not evidence that the branch code is v0.1.4. PR #2 targets claude/project-thread-ttifrv rather than master; merging it would not itself integrate NOCT Desk into master.
+
+PR #7 targets PR #6 but its recorded base SHA cb79ed83c18c4bfaa05d2df26aa5a4e39ddc314d is older than the current PR #6 head 9b5812dd27bfe9f6104003d0e6f3a458cb1c7e96. Re-run validation against the current combined tree before considering it.
+
+## 2. CI and test evidence
+
+Latest observed successful workflows:
+- PR #4 QC tests: run 50670325556 — success.
+- PR #6 Skills validation: run 50689085617 — success; produced fox-media-skills artifact.
+- PR #7 Skill Deployer: run 50676786500 — success; produced fox-media-skills-release artifact.
+- PR #7 Skills validation: run 50676786489 — success.
+- PR #8 distribution gate: run 50678922432 — success.
+
+Interpretation:
+- PR #4's passing workflow proves the unit tests pass; it does not prove a rendered video passes QC.
+- PR #6 proves Skill frontmatter validation and ZIP packaging; it does not prove Claude mobile imported or invoked the Skills.
+- PR #7 proves the packager/deployer tests and release-bundle creation; it does not install Skills into the user's account.
+- PR #8 proves the metadata validator's test cases; it does not prove source files, rights, factual claims, owner identity, or a platform publication.
+- PR #1 and PR #2 have no GitHub Actions validation workflow in their respective branches.
+- PR #3 and PR #5 are documentation proposals, not executable implementations.
+
+PR #6 and PR #7 both build and upload Skill packages with 30-day retention. The repository currently has many duplicate artifacts from repeated pushes. Consolidate to one release workflow and avoid generating a new release artifact for every documentation push.
+
+## 3. P0/P1 production blockers
+
+### P0 — no current independently verifiable production MP4
+
+master's registry.csv lists FM-001 as 1080x1920, 60 FPS, 15.49 Mbps, AAC 48 kHz, -15.6 LUFS and technical QC PASS, pointing to:
+
+fox-media/videos/FM-001-v4-test03/FM-001.mp4
+
+That MP4 is not present in the tracked master tree or the inspected PR trees. The registry row also says the editorial score is not self-scored, ChatGPT audit is pending at REVISION 82, owner approval is pending, and publication is no/no. Therefore the historical QC claim cannot be independently rechecked from the current repository. For this audit, the export status is UNKNOWN until the actual file and its QC report are supplied.
+
+FM-001's current script file is v3, while the registry path names v4-test03. Reconcile the exact script-to-export version before using the registry row as evidence.
+
+FM-002 is script v2 with REVISION 77 and visuals pending. It is not release-ready.
+
+### P0 — renderer entry point and dependency mismatch
+
+master contains both fox_render.py and fox_ink_render.py. They are not equivalent:
+- fox_ink_render.py uses the INK NOIR scene renderer and voice timing/forced alignment path.
+- fox_render.py estimates word timing from text length and scene duration.
+- README directs the user to fox_ink_render.py, while master setup.sh comments direct execution of fox_render.py.
+- fox_voice.py imports PocketSphinx inside the forced-alignment path, but master setup.sh installs kokoro-onnx, soundfile, pillow, numpy, pycairo and onnx—not PocketSphinx.
+
+PR #6 proposes the missing dependency/documentation correction, but it is not merged. Select one canonical renderer, align setup and README, pin dependencies, and verify a clean environment from scratch.
+
+The model download in master setup.sh has no checksum verification, and pip dependencies are not pinned. Add reproducibility/integrity checks before treating setup as production-safe.
+
+### P1 — QC does not yet prove the user's no-stutter requirement
+
+PR #4 adds useful fail-closed checks for dimensions, H.264, frame cadence, bitrate, AAC 48 kHz, A/V duration, freezes, loudness and peak. However:
+- the 60 FPS gate uses mpdecimate's retained-frame ratio as a proxy for unique frames; legitimate static holds or deliberately held illustration frames may be flagged;
+- freezedetect is configured for freezes over 1 second, so sub-second stalls can pass;
+- unit tests validate helper logic and synthetic metrics, not a real rendered export;
+- no actual video fixture exercises the complete ffprobe/ffmpeg path.
+
+Add short-stutter detection and real synthetic MP4 fixtures. Then run the complete QC on the actual production export. Do not weaken the 60 FPS owner target or convert missing media into PASS.
+
+### P1 — no proven iPhone-to-render workflow
+
+The pipeline is CLI-based. The repository does not establish a working cloud render environment, a verified invocation path from Claude on iPhone, or an end-to-end workflow that returns a real MP4. The image MCP branch is not deployed. Until this is solved, scripts and storyboards are not production output.
+
+## 4. NOCT Desk — PR #2
+
+The head branch package.json and README say v0.1.5. Its test/RESULTS.txt records 108/108 passing tests. The tests use node:sqlite emulation and fake Telegram responses.
+
+The branch includes a proposed real-D1 harness, but:
+- the harness is explicitly marked NOT DEPLOYED;
+- its smoke tests run the harness logic against FakeD1 / node:sqlite, not Cloudflare D1;
+- the harness's Telegram client is a stub;
+- scenarios D6 (double Confirm through webhook) and D7 (old-version matrix) remain emulation-only;
+- no real isolated D1 integration run or real Telegram API result is in the repository;
+- the PR is draft and has no GitHub Actions workflow.
+
+The repository README claims v0.1.1 was deployed to a private TEST channel and records one live test publication. This claim was not independently checked against the Cloudflare account in this audit. Treat v0.1.2–v0.1.5 as branch-only and not deployed.
+
+Required next verification, only with separate owner approval: separate test Worker, separate test D1, no production D1 binding, fake/no Telegram send, concurrency, retries, UNKNOWN recovery, audit rollback, Worker interruption and duplicate-send invariants. Never run the harness against production resources.
+
+## 5. FM-AUDIT-EXPORT — PR #1
+
+The exporter has useful controls: text secret/PII scans, SHA-256 inventory, ZIP CRC/member verification, oversize handling, source unchanged checks, and default exclusion of unknown binary files. The PR reports 12/12 synthetic tests and a manual copy run of PASS_WITH_WARNINGS.
+
+Limitations:
+- no GitHub Actions workflow or independent review submission was found;
+- the default configured source path character/FM-CHAR-006-noct is not present in the inspected PR #1 branch tree, so the default run is not reproducible from that branch as checked;
+- JPEG/JPG/HEIC and several other image types are classified MEDIA_META_UNCHECKED and included with a warning; EXIF/GPS metadata is not inspected;
+- video metadata scanning does not inspect the visual frames or audio content for personal information;
+- a PASS_WITH_WARNINGS export is not a clean privacy/security PASS.
+
+Use only a curated project copy. Do not include owner reference media or personal files in an audit archive without explicit approval. Do not describe the exporter as a complete privacy scanner.
+
+## 6. Claude Skills and continuity — PRs #6 and #7
+
+PR #6 contains four project Skills, CLAUDE.md, FOX_MEDIA_PROJECT_CONTEXT.md, FOX_MEDIA_DESIGN.md, NOCT character documentation, and the historical decision inventory. Its latest CI run built a ZIP artifact.
+
+This is a good durable project handoff, but it is not installed in Claude mobile. The owner must manually import the ZIP through Claude's Skills interface and test each Skill. GitHub cannot silently install or activate Skills in the personal Claude account.
+
+PR #7 adds a packaging/release manifest and checksums, but duplicates PR #6's ZIP workflow. Consolidate the workflows and revalidate on the latest PR #6 tree before any merge decision.
+
+FOX PROOF OF PROGRESS and LIMIT SAVER are not evidenced as implemented services in the inspected repository. Progress reporting is described in documentation; no automated weekly before/after report or context-saving monitor is verified.
+
+## 7. FOX image MCP — unassociated branch fox-image-mcp
+
+This branch contains a substantial Cloudflare Workers AI image MCP implementation. It is not a PR, not in master, and has no GitHub Actions workflow. The recorded 103/103 tests use a fake AI model in local Wrangler/workerd tests; results.json explicitly says this does not prove real Cloudflare inference, Neuron cost, CPU limits, Claude iPhone connector, or Network secrets.
+
+Positive findings:
+- the model ID @cf/black-forest-labs/flux-2-klein-4b exists in Cloudflare Workers AI;
+- current Cloudflare documentation lists a 10,000-Neuron daily no-charge allocation on Workers Free, with operations failing above that limit unless the account is on a paid plan;
+- the branch's 7,000 production budget and 8,000 hard cap are below that free allocation;
+- SQLite-backed Durable Objects are available on Workers Free;
+- model multipart form-data usage and four-reference-image limit match Cloudflare's published integration guide.
+
+Deployment blocker:
+- wrangler.jsonc and wrangler.test.jsonc declare IMAGES_KV and OAUTH_KV bindings without namespace IDs. Current Wrangler documentation marks the KV namespace id as required. The README's claim that Wrangler automatically provisions these bindings is not supported by the current Wrangler configuration documentation. Create separate namespaces and supply their IDs before attempting a deployment. No deployment was attempted.
+
+Security/authority items to fix before live use:
+1. get_image_link returns a signed link for any known image ID without requiring approved=true. This allows an unapproved draft to be shared externally (for example, to Canva).
+2. approve_image is callable as an ordinary authenticated MCP tool. The Worker cannot distinguish a human owner confirmation from an autonomous agent tool call. Add a genuine owner confirmation mechanism or keep the tool unavailable to autonomous workflows.
+3. archive_image describes a private GitHub archive but does not verify that GITHUB_REPO is private. If configured against a public repository, generated images can become public. Keep GITHUB_TOKEN/GITHUB_REPO unset until a privacy check is implemented and approved.
+4. If GitHub fetch throws a network exception after claimArchive, the archive claim is not released; the image can remain stuck as claimed. Add a try/finally or recoverable state.
+5. The branch commits fox-image-mcp/tools/__pycache__/fox_pull_images.cpython-313.pyc. Add __pycache__/ and *.py[cod] to .gitignore and remove the binary from source control.
+6. No live Cloudflare model call, real quota measurement, OAuth connection from Claude iPhone, or approved-image export to the render container has been demonstrated.
+
+Do not deploy this branch until the KV configuration and approval/privacy issues are corrected and reviewed. No paid plan, trial, credit purchase, or billing upgrade is permitted.
+
+Cloudflare references checked:
+- Workers AI pricing and free allocation: https://developers.cloudflare.com/workers-ai/platform/pricing/
+- FLUX.2 klein 4B model: https://developers.cloudflare.com/workers-ai/models/flux-2-klein-4b/
+- Model multipart/reference-image guide: https://developers.cloudflare.com/changelog/post/2026-01-15-flux-2-klein-4b-workers-ai/
+- Workers Free Durable Objects: https://developers.cloudflare.com/workers/platform/pricing/
+- Wrangler KV namespace binding requirements: https://developers.cloudflare.com/kv/concepts/kv-namespaces/
+
+## 8. Distribution gate — PR #8
+
+The gate is metadata-only and correctly states that it does not upload or publish. It checks declared platform, title/caption/source dossier fields, QC/rights/factual status fields, and a digest bound to the manifest's release contents and platform list.
+
+It does not:
+- verify that the referenced file actually exists or matches a checksum; file_exists is only a Boolean supplied by the manifest;
+- independently establish factual, rights or QC PASS; these are asserted fields;
+- authenticate approved_by; any non-empty string can be supplied, so the approval record is not proof of the owner's identity or action;
+- publish, schedule, or upload anything.
+
+Before another system relies on this as an owner approval gate, verify actual file bytes and hashes, and use an authenticated owner-approval mechanism bound to the exact digest and exact platform set. Until then it is a useful metadata validator, not a secure publication authorization service.
+
+## 9. DARK TRACE content and factual review
+
+### FM-001 — Dyatlov Pass
+- Script in master is v3.
+- Registry records editorial REVISION 82, below the approved 85 threshold.
+- Registry points to a v4-test03 MP4 not present in the tracked repository.
+- Owner approval and publication are pending.
+- Script voice field uses am_michael:0.6 + am_fenrir:0.4, while the documented baseline voice is am_fenrir. Treat the blend as unapproved until the owner accepts it.
+
+### FM-002 — Somerton Man
+- Script v2; registry says REVISION 77 and visuals pending.
+- No owner approval or publication.
+- Do not use the script as release-ready.
+
+### DT-001 — Mary Celeste
+PR #8 contains a research dossier, separate platform-native scripts for YouTube Shorts, TikTok, Instagram Reels and Telegram, plus a shot list. The scripts are meaningfully adapted rather than identical reposts. The release state is DRAFT and the asset ledger says no media export is attached.
+
+Factual/source fixes before production:
+- The dossier's HISTORY.com URL currently redirects to an unrelated HistoryTV Denmark homepage; replace it with an accessible historical source.
+- The Historical Association article says the Dei Gratia found the ship on 4 December 1872 and that some sails remained set; Smithsonian reports 5 December and approximately 400 miles east of the Azores. The date difference reflects sea-time/civil-date reporting in historical accounts. Phrase the date carefully and document the convention.
+- Change “The sails were still up” to “Some sails were still set” and cite the source.
+- Preserve the distinction between verified facts and the pump/weather/chronometer hypothesis. Do not turn the proposed evacuation scenario into a confirmed reconstruction.
+- Complete final editorial review, pronunciation check, asset provenance and actual-media QC before owner approval.
+
+Sources checked:
+- Smithsonian Magazine: https://www.smithsonianmag.com/history/abandoned-ship-the-mary-celeste-174488104/
+- Historical Association: https://www.history.org.uk/publications/categories/301/resource/10590/the-mary-celeste-the-history-of-a-mystery
+
+## 10. NOCT character and production assets
+
+PR #6 documents NOCT's identity, INK NOIR — RED ACCENT art direction, T1 VELVET base / T2 PLUSH close-up texture, acting grammar, and the owner's recurring dexterity object.
+
+The actual object-handling vocabulary remains intentionally incomplete until the owner supplies the demonstration video. Do not invent specific tricks, grip transitions or rhythm.
+
+No production-ready character turnaround, approved reference-image set, animation rig, scene asset library, or rendered NOCT sequence is evidenced in the inspected branches. The character system is documented, not yet production-proven.
+
+## 11. Governance and security
+
+- master is reported unprotected; enable required checks/review only after owner approval of repository settings.
+- No PR is merged. Do not merge any PR as part of this audit.
+- No real Cloudflare account verification was available in this read-only GitHub audit.
+- Do not expose secrets, private channel identifiers, personal reference media, or credentials in GitHub.
+- Keep the 0 EUR limit. No paid plan, subscription, API, model credit, GPU, trial or auto-renewal.
+- Keep publishing, production deployment, merging, credential changes, private-media uploads, destructive operations and material character/voice changes owner-gated.
+- Keep FOX MEMORY excluded.
+- Keep FOX PERFORMANCE LAB deferred until real publications and usable analytics exist.
+- Treat missing evidence as UNKNOWN, never PASS.
+
+## 12. Deadline plan — 21 December 2026
+
+The sprint document sets the start at **11:00 Europe/Prague** and requires a verified launch-ready state or first production batch within one working day. For planning, use 19:00 Europe/Prague on 21 December as the proposed end of an eight-hour work window unless the owner specifies otherwise.
+
+### Before 11:00
+1. Freeze scope: no new architecture modules.
+2. Select the canonical renderer and reconcile its setup instructions/dependencies.
+3. Identify the exact source script/version for the first export.
+4. Confirm a free, reproducible render environment can actually be invoked from the available workflow.
+5. Keep all content DRAFT; no publishing.
+
+### 11:00–13:00 — P0 technical proof
+1. Start the selected renderer in a clean environment.
+2. Fix only blocking setup/dependency issues.
+3. Produce one actual MP4.
+4. Preserve the actual file and exact script/renderer/model versions.
+5. Run the full QC on that MP4 and inspect it visually and audibly.
+
+If no free render environment is available, stop pretending the pipeline is ready. Record the precise blocker and pivot to completing the first production package without claiming an export PASS.
+
+### 13:00–16:00 — P0 editorial proof
+1. Choose one story, not several simultaneous pilots.
+2. Complete factual ledger and final English script.
+3. Verify pronunciation, timing, hook, pacing and ending.
+4. Integrate NOCT as an active participant in the scene.
+5. Score editorial quality; minimum 85/100.
+
+### 16:00–19:00 — P1 release preparation
+1. Create platform-native versions and Telegram discussion material.
+2. Record asset provenance and rights status.
+3. Re-run technical and editorial gates on the exact final assets.
+4. Produce a concise before/after evidence report.
+5. Leave every destination in DRAFT until separate owner approval.
+
+### Sprint acceptance
+Either:
+- A — launch-ready: reproducible pipeline, one real export passes technical QC, editorial score >=85, factual/legal/rights checks pass, and a first platform-native batch is prepared; or
+- B — production underway: a complete, verified story package and platform-native drafts exist, with the exact render blocker documented.
+
+Do not report success based only on code, documentation, a storyboard, a ZIP artifact, a unit-test pass, or a manifest.
+
+## 13. Ordered remediation backlog
+
+**P0 — before production claims**
+1. Resolve renderer entry point and PocketSphinx setup; verify a clean install.
+2. Produce and inspect a real MP4; reconcile registry path/version and replace unverified QC PASS with UNKNOWN until evidence exists.
+3. Fix QC's sub-second stutter coverage and test the complete tool against real media.
+4. Raise the selected story to >=85/100 and complete fact/pronunciation/rights checks.
+
+**P1 — before enabling integrations**
+5. Fix PR #8 file/hash verification and authenticated owner approval.
+6. Fix fox-image-mcp KV namespace IDs, unapproved-link access, human approval gate, private-repository check, and archive retry recovery.
+7. Run isolated real D1 tests for NOCT Desk only after separate owner approval.
+8. Complete independent privacy/security review of FM-AUDIT-EXPORT; make the default source path reproducible.
+
+**P2 — repository hygiene and efficiency**
+9. Rebase PR #7 on the latest PR #6 head and consolidate duplicate artifact workflows.
+10. Remove committed Python bytecode and update .gitignore.
+11. Pin Python dependencies and verify downloaded model checksums.
+12. Add branch protection only with owner approval.
+
+**P3 — after first verified production batch**
+13. Implement FOX WATCHDOG.
+14. Implement FOX TREND RADAR.
+15. Implement FOX PRODUCTION LINE.
+16. Defer FOX PERFORMANCE LAB until channel analytics exist.
+17. Keep FOX MEMORY excluded.
+
+## Final audit conclusion
+
+The project has made meaningful progress in documentation, tests, content research and workflow design. However, the production bottleneck is still the absence of a current, reproducible, independently verified MP4 and a proven iPhone-accessible render workflow.
+
+The next sprint should be judged by one real output and its evidence. Do not merge or deploy any proposal merely to make the repository look complete.
