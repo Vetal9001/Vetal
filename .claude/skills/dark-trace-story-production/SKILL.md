@@ -1,20 +1,49 @@
 ---
 name: dark-trace-story-production
-description: Turn an approved DARK TRACE research dossier into an English short-form script, NOCT-led illustrated scene plan, narration cues, and distinct platform-native packages. Use when producing a story after research and factual review are available.
+description: Turn a rough story seed in Russian or another language plus an approved research dossier into a verified English master script, requested localized versions, a NOCT-led illustrated scene plan, narration cues, and distinct platform-native packages.
 ---
 
 # DARK TRACE story production
 
-## Inputs required
-Use an approved research dossier with a claim ledger. If no verified dossier exists, request or perform research first; do not fabricate factual detail.
+## Input contract
+The owner may provide only a few rough phrases in Russian. Do not ask the owner to write a polished brief. Infer the likely subject, emotional promise and central question, then create a concise internal brief. If the seed is ambiguous in a way that changes the subject or factual claim, ask one focused clarification; otherwise proceed with clearly stated assumptions.
+
+A seed is an idea, not evidence. Never convert an owner's phrasing, rumour, dramatic framing or proposed explanation into a factual claim without verification.
+
+## Research and canonical fact base
+1. Identify every checkable claim and research the story before writing factual narration.
+2. Build or use an approved research dossier with a claim ledger: claim, evidence/source, confidence, wording allowed, unresolved uncertainty.
+3. Keep confirmed facts, disputed accounts, hypotheses and unknowns visibly distinct.
+4. If no verified dossier exists, request or perform research first; do not fabricate factual detail.
+5. Establish one canonical story outline and a language-independent chronology/claim ledger. All language variants must map back to it.
+
+## Language strategy
+1. Default DARK TRACE master publishing language is English.
+2. Accept Russian as the owner's normal source/brief language. Do not force the owner to translate their idea.
+3. Produce only the output languages requested in the release brief. If none are specified, produce the English master and ask once which additional publication languages are wanted before generating a large batch.
+4. Localize, do not translate literally. Rebuild the hook, sentence rhythm, idiom, rhetorical questions, cultural references, CTA and platform conventions for each language while preserving the same facts, chronology, uncertainty and editorial position.
+5. Write natural spoken language suitable for narration, not formal written translation. Avoid calques and machine-like syntax.
+6. Maintain a localization sheet for names, places, dates, specialist terms, pronunciation and any phrase that cannot be translated directly.
+7. For every language, deliver: localized script, subtitle text/SRT-ready segments, title, description/caption, on-screen text, CTA and pronunciation/TTS notes.
+8. Keep one shared research dossier and link each localized script to the same claim IDs. If a localization needs a new factual detail, research it and add it to the canonical dossier before use.
+9. Automated language checks are not proof of native fluency. Flag uncertain idioms, culturally sensitive phrasing and pronunciation for human/native review; never claim native-speaker approval without it.
+10. Voice generation must be language-appropriate. Do not assume one voice model handles all languages well; verify language support, pronunciation, commercial licence and cost. Budget is 0 EUR. Do not upload owner voice samples without explicit approval of the provider and data handling.
 
 ## Script
-1. Write natural spoken English with clear pronunciation and short, concrete sentences.
+1. Write natural spoken language with clear pronunciation and short, concrete sentences.
 2. Open with a strong but factually supportable hook; avoid misleading questions or false certainty.
-3. Build tension through evidence, chronology, contradiction, and revelation—not invented dialogue or motives.
-4. Give each paragraph one narrative job. Remove repetition, filler, generic intros, and unsupported adjectives.
-5. Mark pronunciation risks and provide phonetic guidance for names and places.
+3. Build tension through evidence, chronology, contradiction, character action and revelation—not invented dialogue or motives.
+4. Give each paragraph one narrative job. Remove repetition, filler, generic intros and unsupported adjectives.
+5. Mark pronunciation risks and provide phonetic guidance for names and places in every language.
 6. End with a meaningful conclusion or open question grounded in the evidence.
+7. Preserve the same editorial promise and factual meaning across languages, but allow different wording, pacing and scene emphasis.
+
+## NOCT-led storytelling
+NOCT is a recurring fictional investigator with his own motive, flaw, moral code and unresolved personal case. Use the character bible as the source of truth. Give him a meaningful action or decision in each story where appropriate; do not make him a generic presenter or force him into scenes where his presence weakens factual clarity.
+- NOCT may observe, inspect, compare, question and explain evidence.
+- Never portray him as a real historical witness or claim he knows events that the evidence cannot establish.
+- Do not invent historical dialogue, private thoughts or actions for real people.
+- Let his personal arc appear in small, restrained details across episodes; the case being investigated remains the episode's main subject.
 
 ## Visual storyboard
 For every beat specify: narration, on-screen text, location/environment, NOCT action, object/evidence interaction, camera framing/movement, lighting, transition, sound cue, and approximate duration.
@@ -22,13 +51,12 @@ Apply `FOX_MEDIA_DESIGN.md`. NOCT must participate in the event or investigation
 Use original, generated, public-domain, or properly licensed assets only. Track provenance and license. Never assume a search result is cleared for reuse.
 
 ## Platform-native adaptation
-Create meaningfully different packages for YouTube Shorts, TikTok, Instagram Reels, and Telegram where requested. Adapt hook, structure, pacing, runtime, captions, visual sequence, CTA, title and metadata. A crop or caption change alone is not native adaptation.
-Keep a single verified fact base; never change facts to suit a platform.
+Create meaningfully different packages for YouTube Shorts, TikTok, Instagram Reels, and Telegram where requested, in each requested language. Adapt hook, structure, pacing, runtime, captions, visual sequence, CTA, title and metadata. A crop or caption change alone is not native adaptation. Keep one verified fact base; never change facts to suit a platform.
 
 ## Output gates
-- English narration and natural pronunciation.
-- Claim ledger remains linked to the script.
-- No dead air, unnecessary static shots, or visual repetition.
+- Canonical claim ledger linked to every language variant.
+- Natural spoken language; pronunciation risks and TTS notes included.
+- Language QA status explicit; do not claim native review without evidence.
 - NOCT identity and art direction remain consistent.
 - Rights/factual/privacy checks are explicit.
 - Editorial score target ≥85/100; below threshold means REVISION.
