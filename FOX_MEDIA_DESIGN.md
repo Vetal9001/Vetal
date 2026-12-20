@@ -97,3 +97,10 @@ A single owner-supplied 29-second vertical clip has been reviewed as a one-time 
 Translate only the observable performance mechanics into NOCT's animated staging: varied blocking, purposeful gestures, selective direct-to-viewer looks, and motivated changes in camera distance. Keep these movements restrained and consistent with NOCT's established calm investigator persona; do not turn them into exaggerated influencer mannerisms.
 
 This source does not establish the owner's stable personality, humour, values, social habits or vocal style. No such traits are to be inferred. The clip's human appearance, clothing, room, and incidental objects are not approved NOCT visual references. This is a provisional performance note, not authorization for new permanent character design elements.
+
+
+## NOCT screen-persona development — first owner reference
+
+The first owner-supplied clip has now informed NOCT's working character performance, not merely a neutral observation log. NOCT should have a self-possessed physical presence: he occupies the scene naturally, communicates through deliberate gestures and posture, alternates controlled stillness with decisive movement, and occasionally closes the distance for direct viewer engagement. His changes in orientation and camera distance should guide attention or mark a reveal.
+
+Apply these cues with restraint. NOCT remains a calm, precise investigator rather than an influencer or theatrical presenter. Movement must be motivated by evidence, a question, a realization or a shift in narrative focus. This does not authorize copying the owner's appearance, clothing, environment, voice or incidental objects, nor does it establish unobserved personality traits such as humour or values.
