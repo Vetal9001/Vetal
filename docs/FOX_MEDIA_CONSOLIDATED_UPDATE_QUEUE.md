@@ -442,3 +442,16 @@ Then implement only the first safe, non-production phase: repository baseline do
 After that, proceed sequentially through the backlog, opening separate PRs and reporting evidence. Stop whenever owner approval, credentials, voice recordings, paid resources, or production access are required.
 
 **Definition of success:** a measurable, reliable FOX MEDIA ecosystem—not a set of disconnected prototypes or documentation-only claims.
+
+
+---
+
+## 12. FOX TECHNICAL MANAGER (FOX TM)
+
+Add **FOX TECHNICAL MANAGER** as the cross-agent operational supervisor. Its full role contract, authority boundaries, recovery policy, status model, owner escalation format, reporting rules, and acceptance tests are specified in `docs/FOX_TECHNICAL_MANAGER_SPEC.md`.
+
+FOX TM must supervise agents and technical subsystems using verifiable evidence (task state, commits/PRs, CI, logs, test output, artefacts, and timestamps). It may autonomously resolve only low-risk, reversible Class A faults within the approved 0 EUR budget. Material architectural ambiguity, production/security/data changes, paid resources, legal/copyright/privacy concerns, and all irreversible or owner-reserved actions must be escalated to the owner with a concise recommendation and a direct question.
+
+Implement FOX TM incrementally: read-only supervisor first, then an allowlisted Class A recovery mechanism, then owner escalation, tests, and agent integrations. Do not claim continuous monitoring until a real scheduler/event source is connected and tested. Do not merge, deploy, publish, or change production without separate owner approval.
+
+Acceptance tests are defined in `docs/FOX_TECHNICAL_MANAGER_SPEC.md` Section 11.
