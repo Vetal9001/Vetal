@@ -70,3 +70,25 @@ When the owner supplies the promised demonstration video, review only that suppl
 ## Historical decision inventory — 2026-12-20
 
 A cross-reference inventory of durable decisions, project constraints, architecture, roadmap, platform strategy, pilot status, open audit items and current PR states is maintained in [`docs/FOX_MEDIA_DECISION_INVENTORY.md`](./FOX_MEDIA_DECISION_INVENTORY.md). Treat it as a navigation and handoff document; each subsystem's detailed source-of-truth remains in its focused specification. The inventory explicitly distinguishes proposal, implementation, tests, end-to-end verification and owner approval.
+
+
+## Full baseline audit checkpoint — 2026-12-20 23:40 Europe/Prague
+
+**Audit report:** [FOX MEDIA Baseline Audit](https://github.com/Vetal9001/Vetal/blob/fox-media/consolidated-update-spec-2026-12-20/docs/FOX_MEDIA_BASELINE_AUDIT.md)  
+**Audit branch:** fox-media/consolidated-update-spec-2026-12-20  
+**Audit report commit:** b4b30cf4e19172abcfda426e1640cb453c29bb04  
+**PR:** [#3](https://github.com/Vetal9001/Vetal/pull/3) — open, draft, unmerged.
+
+### Verified conclusions
+
+- All eight PRs remain open and unmerged. master is an incomplete backup pipeline branch, not the current integrated FOX MEDIA system.
+- No current MP4 export could be independently verified from the tracked repository. FM-001's registry row references an MP4 absent from the inspected trees; its editorial score is 82, below the 85 threshold. FM-002 is 77 and visuals are pending.
+- The two renderers are not equivalent; the active entry point remains ambiguous, and master setup.sh omits PocketSphinx required by the forced-alignment path.
+- PR #2 NOCT Desk records 108/108 emulated tests; real D1 and Telegram integration remain unverified. Its PR title says v0.1.4 while branch files say v0.1.5; it targets a non-master branch.
+- PR #4 QC unit tests, PR #6 Skills packaging, PR #7 deployer tests, and PR #8 distribution-gate tests passed, but none proves an end-to-end video export or live publication.
+- fox-image-mcp is an unassociated branch, not a PR or deployment. Its local 103-test suite uses a fake model. Wrangler KV namespace IDs and approval/privacy controls require fixes before any deployment.
+- DT-001 Mary Celeste is a text/shot-list draft with no rendered media. Its source list needs correction for the inaccessible HISTORY.com link and the 4/5 December sea-time date distinction.
+
+### Session boundaries
+
+This was a read-only audit plus documentation commits only. No PR was merged; no deployment, publication, paid resource, credential change, production D1 test, or private-media upload occurred. The audit report records P0/P1 remediation and the 2026-12-21 sprint plan. Treat all unverified production claims as UNKNOWN until the exact artifact and test evidence are available.
