@@ -78,3 +78,6 @@ The owner has approved adding a recurring object to NOCT's character profile, ba
 The object should be frequently available in the visual world but is **not always being used**. It may rest near documents or evidence, sit on an archive desk, or be held without active manipulation. Use is occasional and motivated; avoid repetitive idle animation.
 
 The owner selected the visual direction with elongated weighted ends and rounded plates. Exact colour, finish, individual plate dimensions, line colour and engraving style have not yet been specified. Do not guess these details as final canon.
+
+### Owner direction — skilled handling
+The owner has clarified that NOCT should be proficient at manipulating the ebonite finger-dexterity object. This is a character capability, not a requirement to use it constantly. Exact tricks, grip transitions, timing and movement patterns are intentionally pending a demonstration video the owner plans to provide later. Do not infer or fabricate a detailed trick repertoire before that reference arrives.
