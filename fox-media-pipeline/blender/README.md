@@ -41,3 +41,24 @@ Preview output is never final QC evidence. No launch, publication or renderer re
 ## Cost policy
 
 Use only official free Blender builds and built-in features. A free CPU/GPU runtime must be verified for actual hardware, quota, persistence, execution timeout, storage and commercial-use terms before production use. Never enter payment details or enable paid upgrades.
+
+
+## Free runtime assessment (2026-12-20)
+
+No single free service is yet verified as an unattended, persistent, production-grade Blender render worker.
+
+| Candidate | What is free | Limitation for FOX MEDIA | Current decision |
+|---|---|---|---|
+| Kaggle Notebooks | Official docs describe free NVIDIA GPU access, subject to availability; GPU quota is limited (commonly up to 30 hours/week) and sessions are time-limited. | Interactive notebook workflow, queue/availability limits and weekly quota make it unsuitable as a guaranteed always-on production worker. GPU rendering compatibility and automated invocation still need a real test. | Best candidate for a manually started GPU proof-of-capability, if account terms and runtime remain free. |
+| Google Colab Free | Free notebooks and occasional GPU access. | Google states resource limits and hardware are dynamic and not guaranteed. Its free managed runtime restricts remote-control/background-worker style use and may terminate content-generation workloads that bypass interactive notebook use. | Do not use as an unattended production render service. |
+| Oracle Cloud Always Free Ampere A1 | Official Always Free allowance is up to 2 OCPUs and 12 GB RAM on ARM, subject to region capacity. | CPU-only shape; no free GPU is included in this allowance. CPU render speed may be inadequate for fast 60 FPS scene production. | Possible persistent CPU fallback only after account/cost controls and ARM Blender compatibility are checked. |
+| GitHub-hosted Actions | Public-repository standard runners are free; typical Linux runner is 4 CPU / 16 GB RAM. | No GPU on standard runners; not a suitable EEVEE render farm. | Keep for syntax, wrapper tests and lightweight CPU-only validation, not production rendering. |
+
+Official references:
+- Google Colab FAQ: https://research.google.com/colaboratory/faq.html
+- Kaggle GPU usage: https://www.kaggle.com/docs/efficient-gpu-usage
+- Kaggle Notebooks: https://www.kaggle.com/docs/notebooks
+- Oracle Always Free resources: https://docs.oracle.com/en-us/iaas/Content/FreeTier/freetier_topic-Always_Free_Resources.htm
+- GitHub-hosted runner specifications: https://docs.github.com/en/actions/reference/runners/github-hosted-runners
+
+Do not add a runtime integration until it has been checked for free-tier eligibility, commercial-use terms, hardware, session limits, storage, output persistence, automation policy and account billing safeguards. Never select a free trial or a plan that can silently roll into paid usage.
