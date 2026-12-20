@@ -10,7 +10,7 @@ The current scene deliberately does not invent a NOCT 3D model or handling chore
 
 ## Requirements
 
-- Official Blender desktop/headless distribution, installed separately on a machine or runtime with sufficient CPU/RAM/GPU.
+- Official Blender 4.2 LTS or later desktop/headless distribution, installed separately on a machine or runtime with sufficient CPU/RAM/GPU. The scene uses the modern Principled BSDF emission inputs and EEVEE Next where available.
 - Python 3.10+ for the wrapper and tests.
 - FFmpeg from the existing FOX MEDIA pipeline for later image-sequence/video and audio assembly.
 - No paid add-ons, asset packs, render farms, credits or cloud upgrades.
