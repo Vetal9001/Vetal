@@ -65,3 +65,8 @@ The owner has confirmed to proceed with preserving material FOX MEDIA discussion
 
 ### Next resume action
 When the owner supplies the promised demonstration video, review only that supplied file and update the dexterity-object handling specification with observed mechanics. Until then, keep animation brief, controlled and physically plausible; do not invent named tricks.
+
+
+## Historical decision inventory — 2026-12-20
+
+A cross-reference inventory of durable decisions, project constraints, architecture, roadmap, platform strategy, pilot status, open audit items and current PR states is maintained in [`docs/FOX_MEDIA_DECISION_INVENTORY.md`](./FOX_MEDIA_DECISION_INVENTORY.md). Treat it as a navigation and handoff document; each subsystem's detailed source-of-truth remains in its focused specification. The inventory explicitly distinguishes proposal, implementation, tests, end-to-end verification and owner approval.
