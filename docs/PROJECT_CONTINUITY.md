@@ -76,7 +76,7 @@ A cross-reference inventory of durable decisions, project constraints, architect
 
 **Audit report:** [FOX MEDIA Baseline Audit](https://github.com/Vetal9001/Vetal/blob/fox-media/consolidated-update-spec-2026-12-20/docs/FOX_MEDIA_BASELINE_AUDIT.md)  
 **Audit branch:** fox-media/consolidated-update-spec-2026-12-20  
-**Audit report commit:** b4b30cf4e19172abcfda426e1640cb453c29bb04  
+**Audit report commit:** d8adbe15cbbe3cc0f5ec90c14b78da1e16ba6f01  
 **PR:** [#3](https://github.com/Vetal9001/Vetal/pull/3) — open, draft, unmerged.
 
 ### Verified conclusions
@@ -92,3 +92,10 @@ A cross-reference inventory of durable decisions, project constraints, architect
 ### Session boundaries
 
 This was a read-only audit plus documentation commits only. No PR was merged; no deployment, publication, paid resource, credential change, production D1 test, or private-media upload occurred. The audit report records P0/P1 remediation and the 2026-12-21 sprint plan. Treat all unverified production claims as UNKNOWN until the exact artifact and test evidence are available.
+
+
+### Library asset review addendum
+
+- Targeted Library search did not surface the FM-001 MP4 referenced by registry.csv.
+- Candidate NOCT character-sheet and dexterity-object illustrations exist in the Library but are not in GitHub and are not confirmed as canonical. The sheet includes unapproved candidate details (red scarf, ear notch, red vertical pupils, PHANTOM variant); the object illustration does not prove the real fishing-line construction or handling technique.
+- Do not use or commit these candidate images as production references until the owner explicitly approves them. Preserve the owner-confirmed character bible and physical reference as the source of truth.
