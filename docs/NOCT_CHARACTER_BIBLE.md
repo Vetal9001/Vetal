@@ -142,3 +142,6 @@ NOCT has a personal tactile object based on the owner's described *murchalki* (a
 
 ### Design boundary
 This description records the owner's supplied construction and the selected rounded-link / elongated-weighted-end form. Exact dimensions of individual links, colour, finish, line colour and engraving style remain unspecified; do not invent them as permanent canon until the owner confirms them. Do not attach the object permanently to NOCT's clothing or body without a separate decision.
+
+### Dexterity and proficiency
+NOCT is genuinely skilled at handling this object. When he chooses to use it, he can manipulate the weighted ends and rounded links with deliberate, controlled finger/paw coordination rather than merely rolling it nervously. His handling should read as practiced and confident: clean transfers, controlled momentum, accurate catches and deliberate resets, with no fumbling unless a story beat explicitly calls for it. Do not invent a specific trick sequence yet. The owner will provide a demonstration video later; use that future reference to define the exact techniques, grip changes, rhythm and safe physical limits. Until then, show only restrained, plausible signs of proficiency and preserve the object's real flexible-line and weighted mechanics.
