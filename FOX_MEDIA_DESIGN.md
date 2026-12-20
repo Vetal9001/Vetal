@@ -88,3 +88,12 @@ Each scene needs a narrative purpose and visible change. Use motivated camera mo
 10. Does the episode remain about its main case rather than overusing NOCT's personal mystery?
 
 This design file records approved direction, not a final character reference pack. Owner approval is still required for final NOCT reference images and material identity decisions.
+
+
+## Owner-reference performance study — provisional
+
+A single owner-supplied 29-second vertical clip has been reviewed as a one-time creative reference. It shows a varied physical presentation: changing from front-facing to side/back orientations, using hand and arm gestures, shifting stance, moving closer to the camera, and alternating deliberate poses with casual transitions. The subject also makes direct visual engagement with the lens.
+
+Translate only the observable performance mechanics into NOCT's animated staging: varied blocking, purposeful gestures, selective direct-to-viewer looks, and motivated changes in camera distance. Keep these movements restrained and consistent with NOCT's established calm investigator persona; do not turn them into exaggerated influencer mannerisms.
+
+This source does not establish the owner's stable personality, humour, values, social habits or vocal style. No such traits are to be inferred. The clip's human appearance, clothing, room, and incidental objects are not approved NOCT visual references. This is a provisional performance note, not authorization for new permanent character design elements.
