@@ -427,3 +427,40 @@ For the 2026-12-21 11:00 Europe/Prague checkpoint, prioritize only:
 Do not spend the remaining checkpoint window adding new architecture at the expense of the first real export. If the MP4 cannot be produced and inspected by the checkpoint, report that honestly as a blocked pilot—not as a launch or QC pass.
 
 **No merge, deploy, publish, paid usage, credential change, account connection or destructive action was performed during this refreshed audit.**
+
+
+## 12. Owner priority clarification — speed AND quality (2026-12-20)
+
+The owner explicitly clarified that FOX MEDIA must optimize for BOTH production speed and maximum achievable output quality. Do not frame this as a trade-off or solve schedule pressure by weakening quality gates.
+
+### Required production-line design
+
+1. Parallelize independent work after the script/story structure is approved: scene planning and asset preparation can proceed alongside voice generation, pronunciation review and sound design.
+2. Reuse cached, approved assets, character references, scene templates and validated render settings. Never reuse an asset if its provenance, rights or approval status is unknown.
+3. Use a lightweight preview/proxy render for timing, composition, captions and pacing. Preview renders are not final deliverables and must never be treated as QC evidence.
+4. Perform one deterministic final render from the approved timeline and approved assets. Avoid repeated full-resolution renders when only metadata, captions or a minor edit needs checking.
+5. Automate objective checks (container, codec, dimensions, frame rate, bitrate, audio sample rate, clipping/peaks, black frames, freeze heuristics, subtitle bounds, file integrity); reserve human review for story, factual accuracy, pronunciation, visual coherence, character consistency and perceptual smoothness.
+6. Run independent QC stages in parallel where safe, but require every mandatory gate to pass before marking the export READY.
+7. Keep a reusable per-episode manifest and cache keys so unchanged assets are not regenerated. Cache invalidation must occur when source prompt, reference, approval, rights status or relevant generation settings change.
+8. Track production lead time and quality separately. A faster render is not a quality improvement if it introduces defects; a high score does not justify missing the delivery deadline without an explicit owner decision.
+
+### Instagram delivery profile — provisional, validate with an actual upload
+
+- Vertical 9:16, 1080×1920 master for the organic Reels workflow.
+- Target 60 FPS where source animation and motion genuinely support it; never use frame duplication or poor interpolation merely to reach 60 FPS. If a sequence is naturally 30 FPS, document it and do not silently downgrade the project-wide target.
+- H.264 High Profile, progressive, 4:2:0, MP4; VBR target up to the current Meta publishing path's accepted limits. Keep bitrate high enough to protect fine illustrated linework and gradients, but do not assume higher bitrate survives platform transcoding.
+- AAC stereo, 48 kHz; controlled loudness and true-peak ceiling to be established in the audio QC specification.
+- SDR Rec.709 as the predictable default for INK NOIR — RED ACCENT; HDR is not enabled without a tested color-management path and an actual-device review.
+- Keep critical titles, captions, NOCT's face and important props inside conservative UI-safe areas; check cover crop separately from the full-screen video.
+
+Instagram's public Help Center minimums and Meta's API publishing constraints are not interchangeable. The actual upload route (manual app upload versus API/scheduler) must be recorded in the release manifest. Validate the first pilot after Instagram processing on a real device; do not claim that a pre-upload MP4 proves post-transcode quality.
+
+### Quality and distribution feedback loop
+
+Do not optimize only for pixel-level technical metrics. Record, per Reel, average watch time, likes per reach and sends/shares per reach, alongside first-second/early retention where available. Treat these as observed outcomes, not guaranteed ranking formulas. Preserve original storytelling and native platform adaptation; do not rely on recycled clips or superficial caption changes.
+
+### Operating rule
+
+**Speed comes from parallel work, caching, previews, reproducible templates and automated checks. Quality comes from approved source assets, deterministic final rendering, factual/editorial review and mandatory export QC. Neither side may bypass the other.**
+
+This is an owner priority clarification, not approval to deploy, publish, spend, change the existing 60 FPS target or relax any approval gate.
