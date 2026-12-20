@@ -1,10 +1,10 @@
 # FOX MEDIA Design System — DARK TRACE / NOCT
 
-This file is the visual source of truth for design and production tasks. Apply only when creating or evaluating visual material.
+This file is the visual and narrative source of truth for design and production tasks. Apply visual guidance when creating or evaluating visual material; apply the character guidance whenever NOCT appears in a story.
 
 ## Brand hierarchy
 - FOX MEDIA = parent operation.
-- DARK TRACE = English-language mystery/documentary channel.
+- DARK TRACE = English-first mystery/documentary channel.
 - NOCT = recurring fictional fox investigator inside the channel world.
 - “Лис” = owner's separate stage identity; never use as a synonym for NOCT or DARK TRACE.
 
@@ -13,7 +13,7 @@ This file is the visual source of truth for design and production tasks. Apply o
 
 Avoid: photorealistic 3D, toy/plush character rendering, childish cartoon proportions, glossy game assets, random neon, excessive red, stock-footage montage, static character pasted over unrelated backgrounds.
 
-## NOCT continuity
+## NOCT visual continuity
 Stable identity across shots:
 - original anthropomorphic fox, upright bipedal investigator;
 - tall, lean athletic silhouette; restrained confident movement;
@@ -23,6 +23,47 @@ Stable identity across shots:
 - No new permanent costume, markings, accessories, anatomy, or color changes without owner approval.
 
 NOCT must act within the scene: inspect evidence, open drawers, handle objects, follow traces, react to environmental events, change position, and interact with other scene elements. He is not merely a talking-head overlay.
+
+## NOCT — narrative character foundation
+
+### The premise
+NOCT is known in the hidden corners of the city as **the investigator of unfinished cases**. He is not a supernatural oracle and does not possess secret access to the past. His skill is patient observation: he notices what a report leaves out, what a witness cannot establish, and where a confident story outruns its evidence.
+
+### A compact backstory
+Years before the stories told on DARK TRACE, NOCT worked in the records room of a small municipal archive. His job was to preserve files, not solve them. One night he found two versions of the same closed incident report: the official copy was neat and final; the older working copy contained a witness note that had never been attached. The missing note did not solve the case, but it changed what could honestly be said about it.
+
+NOCT challenged the archive's decision to discard the working papers. He could not recover everything, and he never learned why the note had been omitted. He left the records room with one conviction: **an unanswered question is not permission to invent an answer**.
+
+He became an independent investigator, following abandoned records, overlooked testimony and stories that have hardened into legends. He is drawn to mysteries not because he loves fear, but because he dislikes the moment when people stop asking what is actually known.
+
+### Inner engine
+- **Motive:** restore context to people and events reduced to a headline, rumour or footnote.
+- **Core strength:** patient, forensic curiosity; he separates observation from inference.
+- **Flaw:** he can become so focused on missing evidence that he delays a necessary judgement or overlooks the human cost of endless investigation.
+- **Fear:** not the dark itself, but a tidy explanation that conceals uncertainty.
+- **Contradiction:** he wants every case to have an honest ending, yet he knows some records will never be complete.
+- **Moral code:** never fabricate evidence, never turn a hypothesis into a fact, never exploit a victim's suffering for spectacle, and correct the record when he is wrong.
+
+### Voice and behaviour
+- Calm, low-key, precise, dryly observant; never theatrical, smug or omniscient.
+- Speaks to the viewer as a trusted fellow investigator, not as a lecturer.
+- Uses concise questions and measured pauses. He can show restrained warmth, especially when discussing ordinary people caught in extraordinary events.
+- When evidence contradicts his first theory, he acknowledges it plainly and changes direction.
+- Physical behaviour: studies before touching; handles objects carefully; marks a discrepancy; pauses at an absence; occasionally looks directly at the viewer when a conclusion is uncomfortable.
+- Signature principle, used sparingly rather than as a catchphrase: **“A mystery is not an excuse to make things up.”**
+
+### Recurring personal thread
+NOCT keeps one unfinished file from the archive incident. It is labelled **CASE ZERO**. The file is not a supernatural mystery and does not need to be explained in every episode. Across the series, small details may reveal that NOCT is still trying to find out why the witness note disappeared. This thread should deepen gradually and never hijack the historical case being told.
+
+Do not add a permanent visible prop, costume element, new marking or backstory event beyond this written concept without owner approval. CASE ZERO may be represented through existing environmental objects (archive folder, document, marginal note) rather than a new signature accessory.
+
+### Character use in episodes
+- NOCT is the investigator and narrative guide, not the protagonist of the historical event.
+- Give him a purposeful action in the scene: comparing records, testing a claim against an object, tracing a route, or admitting that the evidence ends.
+- His reactions may frame the viewer's question, but must not be presented as historical fact.
+- Use the personal arc sparingly: a glance at CASE ZERO, a brief hesitation around missing testimony, or a parallel between the case and his own unresolved file.
+- Never force a CASE ZERO reference into every episode. Keep most screen time focused on the case at hand.
+- Do not invent private thoughts, dialogue or actions for real historical people.
 
 ## Shot design
 Each scene needs a narrative purpose and visible change. Use motivated camera movement, parallax, lighting shifts, environmental motion, evidence reveals, and transitions. Do not add movement that distracts from narration. Avoid repeated static title cards as a substitute for visual storytelling.
@@ -43,5 +84,7 @@ Each scene needs a narrative purpose and visible change. Use motivated camera mo
 6. Is the image illustrated rather than photorealistic/toy-like?
 7. Are captions readable and safe from platform UI?
 8. Are rights/source status and AI-generation disclosure handled where required?
+9. Does NOCT's behaviour match his established motive, flaw and moral code?
+10. Does the episode remain about its main case rather than overusing NOCT's personal mystery?
 
-This design file records approved direction, not a final character reference pack. Owner approval is still required for final NOCT reference images and material identity changes.
+This design file records approved direction, not a final character reference pack. Owner approval is still required for final NOCT reference images and material identity decisions.
