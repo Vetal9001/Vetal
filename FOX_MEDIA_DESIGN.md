@@ -136,3 +136,16 @@ Treat NOCT as an active participant in the investigation. Every movement must ha
 
 ### Required storyboard fields for NOCT shots
 In addition to the normal beat fields, specify: starting orientation, gaze target, primary body action, hand/paw action, movement path, end pose, whether there is direct viewer contact, and the reason for the movement. If NOCT is static, state why stillness is narratively stronger.
+
+
+## NOCT gesture motif — open-palm presentation
+
+A recurring owner-reference gesture has been adopted as a subtle acting motif: a relaxed open palm presented slightly upward or toward the viewer, with softly curved fingers and a small wrist rotation.
+
+Use it selectively when NOCT:
+- introduces or offers a piece of evidence;
+- invites the audience to consider an explanation;
+- signals “look here” without pointing aggressively;
+- presents an unresolved possibility rather than asserting certainty.
+
+Keep the gesture human-readable and anatomically natural for NOCT. The hand should not be rigid, fingers should not be splayed theatrically, and the motion should not loop. It is an expressive communication tool, not a psychological diagnosis, permanent pose, signature prop, or mandatory action in every scene.
