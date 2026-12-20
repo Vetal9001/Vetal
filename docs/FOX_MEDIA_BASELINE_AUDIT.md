@@ -346,3 +346,84 @@ Do not report success based only on code, documentation, a storyboard, a ZIP art
 The project has made meaningful progress in documentation, tests, content research and workflow design. However, the production bottleneck is still the absence of a current, reproducible, independently verified MP4 and a proven iPhone-accessible render workflow.
 
 The next sprint should be judged by one real output and its evidence. Do not merge or deploy any proposal merely to make the repository look complete.
+
+
+---
+
+## 11. Refreshed audit addendum — 2026-12-20 (after latest branch updates)
+
+This addendum supersedes earlier snapshot values where branch heads or PR counts changed. It is a read-only static review of repository state and GitHub Actions evidence. It does not claim a live Cloudflare/Telegram verification or a real media export.
+
+### Updated repository / PR snapshot
+
+There are now **9 open, unmerged PRs** (#1–#9). The default branch remains `master` at `bfd2190a8c38929659dddf5ce7ee9c995f55f80f`. No PR was merged and no deployment/publication was performed by this audit.
+
+| PR | Current state | Latest relevant evidence / blocker |
+|---|---|---|
+| #1 FM-AUDIT-EXPORT | Open, not draft; based on master | No check-runs / CI workflow on its head. Static review only. |
+| #2 NOCT Desk | Open, draft; based on `claude/project-thread-ttifrv`, not master | Branch says v0.1.5; PR title says v0.1.4. No CI check-runs. README claims v0.1.1 was deployed to Workers Free and made one post to a private TEST channel on 2026-12-19; this claim was not independently verified against Cloudflare/Telegram. v0.1.2–v0.1.5 and the real-D1 harness are explicitly not deployed. |
+| #3 consolidated update queue / this audit | Open, draft; based on master | Documentation only. |
+| #4 QC hardening | Open, not draft; based on master | Two successful check runs exist on exact head `8fa2213006126489e702b4c80ffa1e3cd7e51fab`. They run unit tests and compile the module; no real MP4 integration test. |
+| #5 one-day sprint | Open, draft; based on master | Documentation only. |
+| #6 Skills / design / context | Open, not draft; based on master | Current head `a9fdf3dd5647c4a1f5779bc1a298dfd3e6c6c77e` has successful Skills validation check-runs. ZIP packaging and artifact upload are verified; Claude mobile import/activation is not. |
+| #7 Skill Deployer | Open, draft; targets PR #6 branch at stale base `cb79ed83c18c4bfaa05d2df26aa5a4e39ddc314d` | Its own head CI passed. It is not validated against current PR #6 head `a9fdf3d`; rebase/retest required. It packages and verifies a ZIP; it does not install Skills into Claude. |
+| #8 distribution / monetization | Open, draft; based on master | Two successful check-runs on exact head `d80dcac3abcff68923762710a7a931489e880f21`. Metadata validator only; important artifact-binding gap below. |
+| #9 historical origin archive | Open, draft; targets PR #6 branch at base `9b5812dd27bfe9f6104003d0e6f3a458cb1c7e96` | One documentation commit; base is behind current PR #6 head `a9fdf3d`. Rebase/retarget and revalidate before merge. This remains a partial reconstruction, not a verbatim transcript archive. |
+
+### Additional verified findings
+
+#### P1 — release approval is not bound to the actual media bytes (PR #8)
+
+`tools/distribution_gate.py` hashes the JSON manifest, not the referenced MP4 bytes. It accepts `file_exists: true` as a user-supplied Boolean and does not open the path, calculate an asset SHA-256, or compare the file to an approved hash. The approval digest therefore remains valid if a different file is substituted at the same path after approval. The field `approved_by` accepts any non-empty string and does not authenticate the owner.
+
+**Required fix before relying on this as a release gate:** each asset must carry a SHA-256 of the actual exported file; the validator must safely resolve the path inside the release root, verify the file exists and recompute its hash; approval must be authenticated and bound to the exact asset hashes and exact platform set. Until then, this is a metadata consistency checker, not a secure owner-approval control.
+
+#### P1 — QC's A/V check measures duration parity, not synchronization (PR #4)
+
+The check labelled `A/V sync (<=50 ms length diff)` compares the audio and video stream durations. It does not compare stream start timestamps or packet/frame presentation timestamps. Equal durations do not prove that the audio is aligned with the picture. Rename this to duration parity or add a real timestamp-offset/synchronization check.
+
+The freeze detector only flags freezes longer than one second; short visible stalls can pass. The `mpdecimate` retained-frame ratio is a heuristic, not a perceptual proof of smooth motion. The tests exercise parsers and synthetic metric dictionaries, not the complete FFmpeg pipeline against controlled MP4 fixtures. No current production MP4 was available, so the real export status remains UNKNOWN.
+
+#### P1 — NOCT Desk is not production-verified at its current branch version (PR #2)
+
+The branch README explicitly states that v0.1.1 is the only version deployed to a private test channel, with one live test publication; v0.1.2–v0.1.5 are branch-only. It also explicitly says the real-D1 harness is NOT DEPLOYED and that its smoke tests run against FakeD1/node:sqlite, not Cloudflare D1. The Telegram client in the harness is a stub. Scenarios D6 and D7 remain emulation-only. The README lists real D1 behaviour, real Telegram responses, Workers Free CPU time and concurrency as unverified.
+
+The recorded 88-test result is useful regression evidence, but it is not a real-provider integration result. Keep the current branch out of production until an isolated test Worker + separate test D1 validation is explicitly approved and completed. Never bind the harness to production D1 or send real channel messages during fault tests.
+
+#### P1 — FM-AUDIT-EXPORT is a useful filter, not a complete privacy scanner (PR #1)
+
+The current configuration treats files with unverified binary content as excluded by default, which is a good fail-closed default. However, formats classified as `MEDIA_META_UNCHECKED` (including common JPEG/JPG image files under the configured rules) are included with a warning. EXIF/GPS metadata is not inspected for those formats, and video/audio frames are not scanned for visible or audible personal information. The branch also has no CI check-run. Use a curated copy, do not export owner reference media without separate approval, and treat `PASS_WITH_WARNINGS` as a warning-bearing package rather than a clean privacy pass.
+
+#### P1 — FOX image MCP remains an unassociated, non-deployable branch
+
+The current `fox-image-mcp` tree still has no PR or CI workflow and includes a committed Python bytecode file under `tools/__pycache__/`. Its recorded 103/103 tests explicitly use a fake Workers AI model; they are not evidence of live inference or real free-quota behaviour.
+
+Static review reconfirms:
+- `wrangler.jsonc` declares `IMAGES_KV` and `OAUTH_KV` without namespace IDs while its comment claims Wrangler provisions them automatically; verify/fix this against the current Wrangler requirements before any deployment.
+- `get_image_link` returns a signed link for any known image ID without requiring `approved=true`; a draft can therefore be shared externally before approval.
+- `approve_image` is exposed as an ordinary authenticated MCP tool; the service cannot distinguish a human owner's deliberate approval from an autonomous agent calling the tool.
+- `archiveImage` reserves an archive claim before the GitHub request and releases it on an HTTP error, but a thrown network exception is not caught and can leave the image stuck as claimed.
+- The archive code calls the destination a private GitHub archive but does not itself verify that the configured repository is private.
+
+Do not deploy or connect this MCP until the binding, approval, link-sharing, archive-recovery, repository-privacy and bytecode issues are fixed and reviewed. No live model call or paid-resource action was performed.
+
+### Renderer / runtime readiness
+
+The default branch and the image-MCP branch both retain two non-equivalent renderers. The setup script still installs unpinned Python dependencies and downloads the Kokoro model files without a checksum verification step. The earlier mismatch between the documented `fox_ink_render.py` path and setup comments pointing to `fox_render.py` remains a reproducibility concern. PocketSphinx is required by the forced-alignment path; verify the corrected Skills branch setup in a clean environment rather than assuming it is already present in master.
+
+### Launch decision and sprint priority
+
+**Public launch remains NO-GO.** No independently inspected production MP4, full end-to-end render/QC proof, completed Claude iPhone Skill import, or approved release package is present. Mary Celeste remains DRAFT. The repository's one-test Telegram publication claim is not a public launch.
+
+For the 2026-12-21 11:00 Europe/Prague checkpoint, prioritize only:
+1. Freeze the current scope and select one canonical renderer; reconcile setup dependencies and pin/checksum model assets.
+2. Produce one actual DARK TRACE pilot export from the current approved script/storyboard.
+3. Run QC on that exact MP4, add manual visual/audio review, and retain the output plus machine-readable report as evidence.
+4. Correct the distribution gate so approval binds to actual file hashes.
+5. Keep NOCT Desk at test-only status until isolated real-D1 verification is separately approved and completed.
+6. Rebase PR #7 and PR #9 onto the current PR #6 head and rerun their workflows.
+7. Keep every content asset DRAFT until the owner approves the exact files and exact platforms.
+
+Do not spend the remaining checkpoint window adding new architecture at the expense of the first real export. If the MP4 cannot be produced and inspected by the checkpoint, report that honestly as a blocked pilot—not as a launch or QC pass.
+
+**No merge, deploy, publish, paid usage, credential change, account connection or destructive action was performed during this refreshed audit.**
