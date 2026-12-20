@@ -255,7 +255,11 @@ PR #6 documents NOCT's identity, INK NOIR — RED ACCENT art direction, T1 VELVE
 
 The actual object-handling vocabulary remains intentionally incomplete until the owner supplies the demonstration video. Do not invent specific tricks, grip transitions or rhythm.
 
-No production-ready character turnaround, approved reference-image set, animation rig, scene asset library, or rendered NOCT sequence is evidenced in the inspected branches. The character system is documented, not yet production-proven.
+A targeted Library search for the registry's FM-001 export did not surface an MP4; it returned image assets instead. The referenced export therefore remains unlocated outside GitHub as well.
+
+The Library contains candidate NOCT artwork, including a composite character-sheet image and a separate dexterity-object scene. These files are not in GitHub and have not been confirmed as canonical production references. The character sheet introduces candidate details such as a red scarf, left-ear notch, red vertical pupils and “PHANTOM · Variant 05”; do not promote these details to canon without owner approval. The object scene is an illustration, not a photograph of the physical item: it does not clearly establish the fishing-line construction or demonstrate handling technique. Keep the owner-confirmed character bible and physical reference as the source of truth.
+
+No approved production-ready turnaround, animation rig, scene asset library, or rendered NOCT sequence is evidenced in the inspected branches. The character system is documented and has candidate artwork, but is not yet production-proven.
 
 ## 11. Governance and security
 
