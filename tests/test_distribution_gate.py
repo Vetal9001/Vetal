@@ -1,5 +1,7 @@
 import importlib.util
 import json
+import subprocess
+import sys
 import tempfile
 import unittest
 from pathlib import Path
@@ -82,7 +84,7 @@ class DistributionGateTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             path = Path(tmp) / "bad.json"
             path.write_text("{", encoding="utf-8")
-            self.assertEqual(gate.main.__name__, "main")
+            result = subprocess.run([sys.executable, str(ROOT / "tools" / "distribution_gate.py"), str(path)], capture_output=True, text=True)\n            self.assertEqual(result.returncode, 2)\n            self.assertIn("BLOCKED", result.stderr)
 
 
 if __name__ == "__main__":
