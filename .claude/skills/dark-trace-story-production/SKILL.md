@@ -89,3 +89,6 @@ The Character Bible includes an owner-approved approximately 17 cm finger-dexter
 
 ### Object-handling proficiency
 Portray NOCT as skilled and controlled when he actively manipulates his ebonite object. Avoid nervous fumbling or generic idle fidgeting. Do not invent specific tricks or complex combinations before the owner's planned demonstration video is reviewed; exact technique, grip transitions, rhythm and motion limits remain pending that reference. Until then, use only brief, physically plausible handling that respects the weighted ends, flexible line and rounded links.
+
+## Project continuity requirement
+Before starting or resuming FOX MEDIA work, read `docs/PROJECT_CONTINUITY.md` and the relevant source-of-truth documents. Record every material project decision, requirement, constraint, approval boundary and implementation result in the appropriate GitHub document during the same working session where practical. Do not copy raw chat transcripts or unrelated personal/sensitive information. If a material decision cannot be written to GitHub, explicitly flag it as not yet recorded and include it in the handoff. Never claim repository updates or verification that did not occur.
