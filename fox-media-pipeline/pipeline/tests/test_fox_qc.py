@@ -47,7 +47,7 @@ class ParserTests(unittest.TestCase):
             parse_timestamps("0.000000\n")
 
     def test_loudness_and_peak_are_parsed(self):
-        text = "Integrated loudness:\nI: -14.2 LUFS\nTrue peak:\\nPeak: -1.8 dBFS"
+        text = "Integrated loudness:\nI: -14.2 LUFS\nTrue peak:\nPeak: -1.8 dBFS"
         self.assertEqual(parse_loudness(text), (-14.2, -1.8))
 
     def test_missing_loudness_is_unknown(self):
