@@ -6,6 +6,7 @@ on:
       - "tools/distribution_gate.py"
       - "tests/test_distribution_gate.py"
       - "docs/FOX_MEDIA_MINIMAL_DISTRIBUTION_ARCHITECTURE.md"
+      - "docs/FOX_MEDIA_TELEGRAM_OPERATING_PLAN.md"
       - ".github/workflows/fox-media-distribution-gate.yml"
   push:
     branches:
