@@ -47,3 +47,11 @@ FOX MEMORY is excluded/deferred.
 - Both `fox_ink_render.py` and `fox_render.py` exist. The former attempts forced alignment against final audio; the latter estimates word timings. Prefer the former for evaluation, not as production-verified.
 - Existing setup omits PocketSphinx although `fox_voice.py` imports it for forced alignment.
 - PR #3 (architecture/docs), PR #4 (QC hardening/tests), and PR #5 (execution sprint) are separate, unmerged proposals as of this context snapshot. Re-check live GitHub state before acting.
+
+
+## One-time NOCT owner-reference process
+- Owner-supplied personal media is used only when explicitly provided for NOCT development. It is not a continuous Google Photos/iCloud integration, recurring sync, background scan, or standing permission to access a cloud library.
+- Current approved source for this stage: the single owner-uploaded clip `IMG_7227.mp4`. Use only that clip until the owner supplies more material.
+- Record observable cues separately from interpretations. Do not infer stable personality, values, humour, social behaviour or vocal traits from insufficient evidence.
+- Do not copy the owner's identity, face, voice, clothing, room, or private details into NOCT. Do not turn incidental scene details into permanent character props without explicit approval.
+- Once the owner-reference phase is complete, preserve only the approved written character profile and production guidance in the repository. Do not revisit cloud photos or request ongoing access unless the owner explicitly asks.
