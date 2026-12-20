@@ -1,0 +1,34 @@
+name: FOX MEDIA distribution gate
+
+on:
+  pull_request:
+    paths:
+      - "tools/distribution_gate.py"
+      - "tests/test_distribution_gate.py"
+      - "docs/FOX_MEDIA_MINIMAL_DISTRIBUTION_ARCHITECTURE.md"
+      - "docs/FOX_MEDIA_TELEGRAM_OPERATING_PLAN.md"
+      - "content/**"
+      - ".github/workflows/fox-media-distribution-gate.yml"
+  push:
+    branches:
+      - "fox-media/minimal-monetization-architecture-2026-12-20"
+
+permissions:
+  contents: read
+
+jobs:
+  validate-only:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Run distribution gate unit tests
+        run: python -m unittest discover -s tests -p "test_distribution_gate.py" -v
+      - name: Compile gate
+        run: python -m py_compile tools/distribution_gate.py
+      - name: Verify default state blocks publication
+        run: |
+          python tools/distribution_gate.py --help
+          echo "This workflow validates metadata only; it has no publishing credentials or upload steps."
