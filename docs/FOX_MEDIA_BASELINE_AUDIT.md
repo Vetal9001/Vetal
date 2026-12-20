@@ -526,3 +526,25 @@ Integrate each Blender capability that passes both quality and zero-cost/runtime
 ### Operating principle
 
 Maximize Blender's contribution; do not maximize complexity for its own sake. Use it for reusable environments, animation, camera, lighting, procedural assets and compositing wherever it improves the finished Reel. Keep the pipeline hybrid where FFmpeg/Python remains faster, lighter or more reliable. No paid compute and no quality-gate bypass.
+
+
+## 14. FOX BLENDER MODULE bootstrap (2026-12-20)
+
+A dedicated Blender module has been added on branch fox-media/blender-module-bootstrap-2026-12-20. It is a proposed proof-of-capability, not a production-ready or executed renderer.
+
+Files added:
+- fox-media-pipeline/blender/render_shot.py: headless wrapper, strict config validation, explicit preview/final modes, manifest output; does not install Blender or provision compute.
+- fox-media-pipeline/blender/blender_scene.py: procedural archive room, evidence desk/file, crimson evidence thread, camera push-in, restrained cold/warm/red lighting; renders numbered PNG frames and saves a .blend scene.
+- fox-media-pipeline/blender/configs/archive_evidence_shot.json: 4-second portrait 1080x1920, 60 FPS EEVEE starter configuration.
+- fox-media-pipeline/blender/tests/test_render_shot.py: unit tests for config validation and command construction.
+- fox-media-pipeline/blender/README.md: usage, cost limits and required visual/QC gates.
+- .github/workflows/blender-module-tests.yml: Python syntax and wrapper unit tests; intentionally does not install Blender or claim to test actual Blender rendering.
+
+Important limitations:
+- Blender binary is not installed or verified in the user's iPhone-first environment. No free remote render runtime has yet been confirmed.
+- No Blender render, PNG sequence, .blend output or final MP4 has been produced or visually inspected in this work.
+- NOCT has not been modelled; this first scene intentionally avoids inventing his approved design or object-handling choreography.
+- This branch does not alter setup.sh, either existing renderer, publication controls or deployment configuration.
+- Preview is 25% resolution and is never final QC evidence. The final image sequence must be assembled with FFmpeg and pass FOX QC plus human review.
+
+Next validation sequence: allow the wrapper-only CI to run; resolve any failures; then locate a genuinely free, policy-compliant headless Blender runtime with sufficient storage/time/hardware. Render the preview, inspect frames, then render final only after preview approval. Benchmark against the existing renderer for time per finished second, image quality, smoothness and total QC-passing delivery time.
