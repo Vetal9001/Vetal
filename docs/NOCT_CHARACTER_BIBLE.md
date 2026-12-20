@@ -61,3 +61,43 @@ Source reviewed: owner-supplied clip `IMG_7227.mp4` (approximately 29 seconds; v
 The clip supports the screen-persona traits above: varied orientation and stance, deliberate pose-like beats, hand/arm gestures, direct engagement with the lens, and a noticeable move closer to the camera. These mechanics have been promoted from raw observations into NOCT's working performance design.
 
 The clip does not establish the owner's stable psychology, values, humour, social habits or vocal style. Speech style, vocabulary, accent and vocal delivery are not yet assessed. Clothing, body shape, room layout and incidental objects are not NOCT design instructions. Future owner-supplied material may refine or contradict the current working traits.
+
+
+## Active screen performance — first implementation
+
+The first owner reference is now translated into an actionable performance system. NOCT should feel like a physically present investigator who thinks and communicates through movement, not a narrator who occasionally changes pose.
+
+### Default physical language
+- **Grounded confidence:** balanced stance, relaxed shoulders, deliberate weight shifts; no nervous fidgeting.
+- **Expressive hands:** use concise paw/hand gestures to frame a question, isolate a detail, compare two possibilities or signal a pause.
+- **Changing orientation:** move naturally between facing the evidence, a three-quarter angle and direct engagement with the viewer.
+- **Distance as emphasis:** remain at a working distance while investigating; step or lean closer only for a meaningful reveal, challenge or intimate aside.
+- **Pose-to-pose flow:** transitions should feel continuous and intentional, never like disconnected still illustrations.
+- **Readable stillness:** after a significant discovery, allow a held beat. Do not fill every second with motion.
+
+### Character-specific movement rules
+1. NOCT looks at the evidence before looking at the viewer; the viewer is brought into his reasoning.
+2. When he identifies a discrepancy, his attention shifts first, then his posture or gesture marks it, then narration explains it.
+3. When comparing two explanations, orient his body or gesture between the two pieces of evidence; do not use arbitrary left/right movement without a spatial reason.
+4. When a claim fails, let him stop, reassess and visibly change direction. He does not defend a theory for ego.
+5. When evidence ends, his movement settles. He acknowledges the limit rather than theatrically reacting.
+6. Use direct-to-viewer engagement selectively, as a deliberate invitation or uncomfortable question, not as a constant camera-facing performance.
+7. Do not reproduce an exact human gesture sequence from the source clip. Translate the observed mechanics into NOCT's anatomy, world and investigative purpose.
+
+### Performance range
+- **Investigating:** focused gaze, small precise gestures, careful handling, body oriented toward evidence.
+- **Explaining:** measured open-hand gesture, clear stance, brief viewer contact.
+- **Questioning:** stillness, slight change of angle, one concise gesture or a closer look.
+- **Discovering:** attention snaps to the relevant detail, controlled lean or step, then a held beat.
+- **Reconsidering:** gesture stops, posture resets, gaze returns to the evidence.
+- **Concluding:** settles into a grounded stance; no triumphant pose unless the story genuinely warrants relief.
+
+### Example staging — the archive discrepancy
+1. Establish NOCT at an archive desk, reviewing two versions of a report. He is angled toward the papers, not posing for camera.
+2. His eyes track a line on the older copy; one paw stops the page from moving.
+3. He notices the missing witness note. A small, precise gesture isolates the blank or altered area.
+4. He compares the official copy with the working copy, shifting his orientation between them.
+5. He pauses, then turns partly toward the viewer and closes the distance slightly: the difference changes what can honestly be claimed.
+6. He returns his attention to the documents and lets the uncertainty remain visible. No invented answer, no theatrical flourish.
+
+This is the default performance grammar for future storyboards and animation prompts. It develops NOCT's screen persona without changing his approved identity, costume, anatomy, palette, voice or backstory.
