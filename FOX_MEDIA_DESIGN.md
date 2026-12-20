@@ -149,3 +149,16 @@ Use it selectively when NOCT:
 - presents an unresolved possibility rather than asserting certainty.
 
 Keep the gesture human-readable and anatomically natural for NOCT. The hand should not be rigid, fingers should not be splayed theatrically, and the motion should not loop. It is an expressive communication tool, not a psychological diagnosis, permanent pose, signature prop, or mandatory action in every scene.
+
+
+## NOCT recurring personal object — ebonite finger-dexterity beads
+
+An owner-approved personal object may recur in NOCT's scenes: a compact approximately **17 cm** flexible-line finger-dexterity / flip-bead object (the owner's “murchalki”). Its current design specification is:
+- two sides connected by fishing line;
+- rounded ebonite plates / links passing between the sides;
+- elongated weighted pieces at both ends;
+- a decorative carved **“L”** on the lower part of one weighted end.
+
+The object is a recurring piece of scene dressing and personal character language, not a mandatory prop in every shot. It may be visible on a desk or near case materials even when NOCT is not using it. Show active manipulation selectively and with believable weight, line tension and hand contact. Do not turn it into a permanent costume attachment, logo, or constant fidget animation.
+
+The rounded plate profile and elongated weighted ends are approved. Individual link dimensions, colour, surface finish, line colour and engraving treatment are still unspecified and must remain visually conservative until confirmed. Preserve the carved **L** as a small physical detail; do not invent additional symbols or text.
