@@ -81,3 +81,6 @@ The owner selected the visual direction with elongated weighted ends and rounded
 
 ### Owner direction — skilled handling
 The owner has clarified that NOCT should be proficient at manipulating the ebonite finger-dexterity object. This is a character capability, not a requirement to use it constantly. Exact tricks, grip transitions, timing and movement patterns are intentionally pending a demonstration video the owner plans to provide later. Do not infer or fabricate a detailed trick repertoire before that reference arrives.
+
+## Owner decision — GitHub continuity rule
+The owner has requested that material project discussions and decisions be preserved in GitHub so ongoing work can resume without reconstructing prior context from chat. Apply `docs/PROJECT_CONTINUITY.md`: store durable project requirements, decisions, rationale, constraints, approval boundaries, status and implementation references; do not dump raw chat transcripts or unrelated private conversation. This is an approved operating rule for FOX MEDIA project work.
