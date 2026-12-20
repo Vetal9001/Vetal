@@ -61,3 +61,20 @@ Create meaningfully different packages for YouTube Shorts, TikTok, Instagram Ree
 - Rights/factual/privacy checks are explicit.
 - Editorial score target ≥85/100; below threshold means REVISION.
 - Never claim final-video PASS until an actual export has been inspected by the QC Skill.
+
+
+## NOCT performance choreography
+Apply the active screen-performance system in `docs/NOCT_CHARACTER_BIBLE.md` and `FOX_MEDIA_DESIGN.md` to every NOCT-led storyboard.
+
+For each NOCT shot, specify:
+- starting body orientation and gaze target;
+- primary action and hand/paw gesture;
+- movement path or deliberate stillness;
+- object/evidence interaction;
+- camera framing and movement motivated by the action;
+- end pose and whether he addresses the viewer;
+- narrative reason for the movement.
+
+Use the sequence **attention → physical reaction → explanation/reveal** where appropriate. NOCT should inspect evidence before turning to the viewer; use direct camera engagement sparingly. Compare theories through meaningful spatial blocking, show reconsideration when evidence contradicts him, and allow stillness when the record ends.
+
+Do not turn the owner reference into copied human choreography or generic presenter mannerisms. Translate its broad performance mechanics into NOCT's established anatomy, investigative role and restrained personality. If a shot does not need movement, explain why stillness is stronger. Maintain model continuity and the project's motion/QC standards.
