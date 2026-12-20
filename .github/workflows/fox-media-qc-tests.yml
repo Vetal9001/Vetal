@@ -1,0 +1,32 @@
+name: FOX MEDIA QC tests
+
+on:
+  pull_request:
+    branches: [master]
+    paths:
+      - "fox-media-pipeline/pipeline/fox_qc.py"
+      - "fox-media-pipeline/pipeline/tests/**"
+      - ".github/workflows/fox-media-qc-tests.yml"
+  push:
+    branches:
+      - "fox-media/qc-hardening-2026-12-20"
+
+permissions:
+  contents: read
+
+jobs:
+  qc-unit-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Run FOX QC unit tests
+        working-directory: fox-media-pipeline/pipeline
+        run: python -m unittest discover -s tests -v
+      - name: Compile QC module
+        working-directory: fox-media-pipeline/pipeline
+        run: python -m py_compile fox_qc.py
