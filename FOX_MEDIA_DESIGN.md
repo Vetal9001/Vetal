@@ -104,3 +104,35 @@ This source does not establish the owner's stable personality, humour, values, s
 The first owner-supplied clip has now informed NOCT's working character performance, not merely a neutral observation log. NOCT should have a self-possessed physical presence: he occupies the scene naturally, communicates through deliberate gestures and posture, alternates controlled stillness with decisive movement, and occasionally closes the distance for direct viewer engagement. His changes in orientation and camera distance should guide attention or mark a reveal.
 
 Apply these cues with restraint. NOCT remains a calm, precise investigator rather than an influencer or theatrical presenter. Movement must be motivated by evidence, a question, a realization or a shift in narrative focus. This does not authorize copying the owner's appearance, clothing, environment, voice or incidental objects, nor does it establish unobserved personality traits such as humour or values.
+
+
+## NOCT performance direction — production standard
+
+Treat NOCT as an active participant in the investigation. Every movement must have a readable dramatic purpose: orient attention, inspect evidence, compare claims, invite the viewer into a question, register a correction, or acknowledge uncertainty.
+
+### Movement grammar
+- Establish his attention before moving his body: gaze → gesture/posture → narration or reveal.
+- Use balanced stance, measured weight shifts and deliberate orientation changes. Avoid idle pacing and nervous fidgeting.
+- Use concise hand/paw gestures as visual punctuation, not continuous gesticulation.
+- Use distance intentionally: working distance for investigation; a measured lean or step closer for a key reveal or direct question.
+- Alternate active investigation with held stillness. A meaningful pause is a performance beat, not dead air.
+- Let him turn back to evidence after addressing the viewer. He is an investigator, not a presenter permanently facing camera.
+- Transitions between poses must be animated as coherent movement with anticipation, follow-through and natural settling; avoid pose popping, jitter and mechanical loops.
+
+### Behaviour-to-shot mapping
+- Evidence inspection: three-quarter or side orientation, gaze tracking the object, careful contact.
+- Discrepancy: gaze shift first, then a small isolating gesture and a motivated camera push or insert.
+- Competing explanations: body/gesture relates the two evidence points spatially; camera clarifies their relationship.
+- Viewer invitation: brief direct look and optional small approach; return to evidence after the point lands.
+- Failed hypothesis: movement settles, posture resets, attention returns to the record; no defensive or exaggerated reaction.
+- Unknown / unresolved: hold stillness and preserve negative space; do not invent a visual answer.
+
+### Animation quality controls
+- Preserve character model, silhouette, facial geometry, outfit, markings and palette across all shots.
+- Keep gesture arcs readable at mobile size; avoid tiny rapid hand movements.
+- No constant idle animation, repeated signature pose, influencer-style pointing, exaggerated shrugging or comedy mugging unless a specific story beat justifies it.
+- Camera movement must support character action rather than compete with it.
+- Avoid stutter: use coherent motion curves, stable framing and clean pose continuity. Meet the project's technical frame-rate gate; do not silently downgrade the 60 FPS target.
+
+### Required storyboard fields for NOCT shots
+In addition to the normal beat fields, specify: starting orientation, gaze target, primary body action, hand/paw action, movement path, end pose, whether there is direct viewer contact, and the reason for the movement. If NOCT is static, state why stillness is narratively stronger.
