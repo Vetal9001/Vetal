@@ -86,3 +86,6 @@ NOCT may use the relaxed open-palm presentation gesture described in the Charact
 
 ### NOCT recurring ebonite object
 The Character Bible includes an owner-approved approximately 17 cm finger-dexterity / flip-bead object: two sides connected by fishing line, rounded ebonite plates between the sides, elongated weighted ends, and a small carved **L** on the lower part of one weight. Treat it as recurring scene dressing that may often be visible without being actively handled. Use it selectively; do not animate constant fidgeting. Preserve the rounded plates and weighted-end construction. Colour, finish, exact link dimensions and line colour remain unspecified; do not invent them as fixed canon.
+
+### Object-handling proficiency
+Portray NOCT as skilled and controlled when he actively manipulates his ebonite object. Avoid nervous fumbling or generic idle fidgeting. Do not invent specific tricks or complex combinations before the owner's planned demonstration video is reviewed; exact technique, grip transitions, rhythm and motion limits remain pending that reference. Until then, use only brief, physically plausible handling that respects the weighted ends, flexible line and rounded links.
