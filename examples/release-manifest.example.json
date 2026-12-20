@@ -1,0 +1,17 @@
+{
+  "release_id": "DT-PILOT-001",
+  "status": "AWAITING_OWNER_APPROVAL",
+  "assets": [
+    {
+      "platform": "youtube_shorts",
+      "file": "exports/youtube-short.mp4",
+      "caption": "A verified mystery. Follow the evidence.",
+      "title": "The Mystery That Left One Question",
+      "source_dossier": "DT-RESEARCH-001",
+      "file_exists": false,
+      "qc_status": "UNKNOWN",
+      "rights_status": "UNKNOWN",
+      "factual_status": "UNKNOWN"
+    }
+  ]
+}
