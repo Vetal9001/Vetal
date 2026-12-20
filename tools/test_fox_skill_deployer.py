@@ -8,7 +8,7 @@ import zipfile
 from pathlib import Path
 from unittest.mock import patch
 
-import fox_skill_deployer as deployer
+from tools import fox_skill_deployer as deployer
 
 
 class SkillDeployerTests(unittest.TestCase):
