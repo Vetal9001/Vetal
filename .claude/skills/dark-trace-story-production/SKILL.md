@@ -78,3 +78,7 @@ For each NOCT shot, specify:
 Use the sequence **attention → physical reaction → explanation/reveal** where appropriate. NOCT should inspect evidence before turning to the viewer; use direct camera engagement sparingly. Compare theories through meaningful spatial blocking, show reconsideration when evidence contradicts him, and allow stillness when the record ends.
 
 Do not turn the owner reference into copied human choreography or generic presenter mannerisms. Translate its broad performance mechanics into NOCT's established anatomy, investigative role and restrained personality. If a shot does not need movement, explain why stillness is stronger. Maintain model continuity and the project's motion/QC standards.
+
+
+### Open-palm gesture cue
+NOCT may use the relaxed open-palm presentation gesture described in the Character Bible when introducing evidence, offering a possibility or inviting the viewer to inspect a detail. Keep fingers softly curved and wrist rotation subtle. Use it only when motivated by the beat; do not repeat it mechanically or treat it as a fixed signature pose. Do not infer psychological traits from the owner's gesture.
