@@ -40,3 +40,28 @@ Documentation of a request is not authorization to execute unrelated actions. Pr
 ## Continuity rule for assistants and agents
 
 At the start of work, read this document and the relevant design, character, production and decision records. At the end, write back every new durable project decision and implementation result. If context is incomplete, report the gap rather than inventing prior decisions. Keep documents concise, internally consistent and actionable.
+
+## Session checkpoint — 2026-12-20
+
+**Repository:** `Vetal9001/Vetal`  
+**Working branch:** `fox-media/skills-design-context-2026-12-20`  
+**Active pull request:** [PR #6](https://github.com/Vetal9001/Vetal/pull/6) — remains open and unmerged; documentation work is not approval to merge.
+
+### Current NOCT documentation state
+The following source-of-truth documents were re-read on this checkpoint:
+- `docs/NOCT_CHARACTER_BIBLE.md` — canonical character and performance grammar, including the open-palm presentation gesture and skilled handling of the personal dexterity object.
+- `FOX_MEDIA_DESIGN.md` — production-facing staging, movement, animation quality controls and object-handling direction.
+- `docs/NOCT_OWNER_REFERENCE_NOTES.md` — owner-reference observations, interpretation boundaries, approved object details and pending inputs.
+- `docs/PROJECT_CONTINUITY.md` — operating policy for durable project records.
+
+### Reference and pending input
+- The only owner-supplied personal reference currently authorized for this phase is `IMG_7227.mp4`; use only project-relevant observable performance cues from it.
+- No Google Photos or iCloud access, scanning, synchronization or ongoing cloud connection is authorized.
+- NOCT's dexterity object is an approved recurring character detail. He is skilled with it, but exact tricks, grip transitions, timing and movement vocabulary remain pending the owner's demonstration video.
+- Do not infer further personality or psychological traits from the short clip. Current adopted traits are limited to observable screen-performance mechanics already documented in the character files.
+
+### Operating instruction reaffirmed
+The owner has confirmed to proceed with preserving material FOX MEDIA discussions and decisions in GitHub. Continue recording durable project requirements, approvals, constraints, implementation state and next inputs in the relevant source-of-truth documents during each substantial work session. Do not store raw chat transcripts or unrelated personal details. If a material decision cannot be committed, explicitly mark it as not yet recorded in GitHub.
+
+### Next resume action
+When the owner supplies the promised demonstration video, review only that supplied file and update the dexterity-object handling specification with observed mechanics. Until then, keep animation brief, controlled and physically plausible; do not invent named tricks.
