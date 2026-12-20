@@ -1,0 +1,50 @@
+name: FOX MEDIA Skill Deployer
+
+on:
+  pull_request:
+    paths:
+      - ".claude/skills/**"
+      - "tools/package_claude_skills.py"
+      - "tools/fox_skill_deployer.py"
+      - "tools/test_package_claude_skills.py"
+      - "tools/test_fox_skill_deployer.py"
+      - ".github/workflows/fox-media-skill-deployer.yml"
+  push:
+    branches:
+      - "fox-media/skill-deployer-2026-12-20"
+    paths:
+      - ".claude/skills/**"
+      - "tools/**"
+      - ".github/workflows/fox-media-skill-deployer.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: fox-media-skill-deployer-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  package-and-verify:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Run package and deployer tests
+        run: |
+          python -m unittest tools.test_package_claude_skills tools.test_fox_skill_deployer -v
+          python tools/package_claude_skills.py --validate
+      - name: Build and verify release bundle
+        run: python tools/fox_skill_deployer.py --output-dir dist/fox-skill-release
+      - name: Upload release bundle
+        uses: actions/upload-artifact@v4
+        with:
+          name: fox-media-skills-release
+          path: dist/fox-skill-release/
+          if-no-files-found: error
+          retention-days: 30
