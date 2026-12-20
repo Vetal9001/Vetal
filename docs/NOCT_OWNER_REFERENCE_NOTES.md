@@ -60,3 +60,12 @@ The initial observations have now been converted into a practical acting system 
 **Production status:** these are active working traits for NOCT's screen persona and must be applied to new storyboards and animation prompts. They remain revisable as additional owner-approved videos arrive.
 
 **Important distinction:** the source supports selected physical presentation mechanics. It does not justify claims about the owner's stable personality, values, humour, relationships or voice. Those aspects remain unfilled rather than guessed.
+
+
+## Specific hand-gesture observation
+
+A recurring gesture is visible at several points in the clip: one hand comes forward around waist/torso height, palm open and angled upward or toward the camera, fingers relaxed and slightly curved, with a subtle wrist turn. It appears to accompany direct engagement and explanatory presentation.
+
+**Working interpretation for NOCT:** adapt this as an open-palm “offering / presenting / inviting attention” gesture. It can introduce evidence, offer a possibility, or invite the viewer to inspect a detail.
+
+**Confidence boundary:** the physical shape and recurrence are observable; any claim about the owner's inner state, confidence, honesty, dominance or personality would be speculative. The gesture is adopted as a creative performance reference, not a psychological conclusion.
