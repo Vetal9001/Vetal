@@ -82,3 +82,7 @@ Do not turn the owner reference into copied human choreography or generic presen
 
 ### Open-palm gesture cue
 NOCT may use the relaxed open-palm presentation gesture described in the Character Bible when introducing evidence, offering a possibility or inviting the viewer to inspect a detail. Keep fingers softly curved and wrist rotation subtle. Use it only when motivated by the beat; do not repeat it mechanically or treat it as a fixed signature pose. Do not infer psychological traits from the owner's gesture.
+
+
+### NOCT recurring ebonite object
+The Character Bible includes an owner-approved approximately 17 cm finger-dexterity / flip-bead object: two sides connected by fishing line, rounded ebonite plates between the sides, elongated weighted ends, and a small carved **L** on the lower part of one weight. Treat it as recurring scene dressing that may often be visible without being actively handled. Use it selectively; do not animate constant fidgeting. Preserve the rounded plates and weighted-end construction. Colour, finish, exact link dimensions and line colour remain unspecified; do not invent them as fixed canon.
