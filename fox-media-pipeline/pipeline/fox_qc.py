@@ -55,8 +55,8 @@ def count_irregular_intervals(timestamps, target_fps=60, tolerance=0.002):
 
 def parse_loudness(output):
     """Extract integrated loudness and sample peak from ffmpeg ebur128 output."""
-    loudness = re.findall(r"I:\\s+(-?[\\d.]+) LUFS", output)
-    peaks = re.findall(r"Peak:\\s+(-?[\\d.]+) dBFS", output)
+    loudness = re.findall(r"I:\s+(-?[\d.]+) LUFS", output)
+    peaks = re.findall(r"Peak:\s+(-?[\d.]+) dBFS", output)
     if not loudness or not peaks:
         raise QCError("ffmpeg ebur128 output did not contain both integrated loudness and peak")
     return float(loudness[-1]), float(peaks[-1])
@@ -167,7 +167,7 @@ def main(path):
         "ffmpeg", "-v", "info", "-i", path, "-vf",
         "mpdecimate=hi=64:lo=32:frac=0.33,showinfo", "-an", "-f", "null", "-"
     ])
-    kept_frames = len(re.findall(r"\] n:\\s*\d+", duplicate_output))
+    kept_frames = len(re.findall(r"\] n:\s*\d+", duplicate_output))
     freeze_output = _checked_run([
         "ffmpeg", "-i", path, "-vf", "freezedetect=n=0.0005:d=1",
         "-map", "0:v", "-f", "null", "-"
