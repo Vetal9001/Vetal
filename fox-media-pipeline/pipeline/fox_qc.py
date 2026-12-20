@@ -98,7 +98,10 @@ def evaluate_checks(metrics):
 
 
 def _checked_run(command):
-    result = subprocess.run(command, capture_output=True, text=True)
+    try:
+        result = subprocess.run(command, capture_output=True, text=True)
+    except OSError as exc:
+        raise QCError(f"Unable to execute {command[0]}: {exc}") from exc
     if result.returncode != 0:
         detail = (result.stderr or result.stdout or "no diagnostic output").strip()
         raise QCError(f"Command failed ({result.returncode}): {command[0]}: {detail[-1200:]}")
@@ -129,11 +132,14 @@ def _frame_count(stream):
 
 
 def main(path):
-    probe = subprocess.run(
-        ["ffprobe", "-v", "error", "-show_streams", "-show_format",
-         "-count_frames", "-of", "json", path],
-        capture_output=True, text=True
-    )
+    try:
+        probe = subprocess.run(
+            ["ffprobe", "-v", "error", "-show_streams", "-show_format",
+             "-count_frames", "-of", "json", path],
+            capture_output=True, text=True
+        )
+    except OSError as exc:
+        raise QCError(f"Unable to execute ffprobe: {exc}") from exc
     if probe.returncode != 0:
         raise QCError(f"ffprobe failed: {(probe.stderr or probe.stdout)[-1200:]}")
     try:
