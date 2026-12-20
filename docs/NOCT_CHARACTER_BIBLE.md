@@ -101,3 +101,22 @@ The first owner reference is now translated into an actionable performance syste
 6. He returns his attention to the documents and lets the uncertainty remain visible. No invented answer, no theatrical flourish.
 
 This is the default performance grammar for future storyboards and animation prompts. It develops NOCT's screen persona without changing his approved identity, costume, anatomy, palette, voice or backstory.
+
+
+## Signature hand gesture — open-palm presentation
+
+The first owner reference contains a recurring open-palm gesture that is now part of NOCT's working performance vocabulary.
+
+**Observed mechanics:** one hand moves forward around waist-to-torso height; the palm is open and angled upward or toward the viewer; fingers remain relaxed and softly curved; the wrist subtly rotates as the gesture is held or released. It appears more than once across the clip.
+
+**NOCT interpretation:** this becomes a restrained *offering / presenting / inviting-attention* gesture. It can communicate “look at this”, “consider this”, or “here is the detail” without literal on-screen text.
+
+**Acting rules:**
+- Use it when introducing a piece of evidence, offering a possibility, or inviting the viewer to examine a detail.
+- Keep the palm relaxed, fingers naturally curved, wrist movement subtle.
+- Let the gesture begin with attention shifting to the evidence or viewer; do not make the hand move without a communicative reason.
+- It may finish with the hand settling, turning toward the evidence, or returning naturally to rest.
+- Vary the amplitude and angle; do not repeat it as a fixed loop or use it as a catchphrase.
+- It is not a sign of a definitive psychological trait. Treat it as an observed expressive habit adapted into NOCT's fictional acting language.
+
+This gesture joins NOCT's default performance vocabulary but does not become a permanent pose or visual identity feature.
