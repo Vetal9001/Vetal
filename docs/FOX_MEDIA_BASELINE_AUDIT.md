@@ -239,14 +239,15 @@ PR #8 contains a research dossier, separate platform-native scripts for YouTube 
 
 Factual/source fixes before production:
 - The dossier's HISTORY.com URL currently redirects to an unrelated HistoryTV Denmark homepage; replace it with an accessible historical source.
-- The Historical Association article says the Dei Gratia found the ship on 4 December 1872 and that some sails remained set; Smithsonian reports 5 December and approximately 400 miles east of the Azores. The date difference reflects sea-time/civil-date reporting in historical accounts. Phrase the date carefully and document the convention.
-- Change “The sails were still up” to “Some sails were still set” and cite the source.
+- The Historical Association article says the Dei Gratia found the ship on 4 December 1872 and that some sails remained set; Smithsonian reports 5 December and approximately 400 miles east of the Azores. A specialist reference based on Charles Fay's 1942 work and citing the 1872 Vice-Admiralty testimony explains the discrepancy: the vessel was found on 4 December civil time, while the Dei Gratia log entry was dated 5 December sea-time. Phrase the date carefully and document the convention.
+- Change “The sails were still up” to “Some sails were still set”; the specialist reference identifies the lower topsail, jib and fore-topmast staysail as set, with other sails furled or missing. Cite the source.
 - Preserve the distinction between verified facts and the pump/weather/chronometer hypothesis. Do not turn the proposed evacuation scenario into a confirmed reconstruction.
 - Complete final editorial review, pronunciation check, asset provenance and actual-media QC before owner approval.
 
 Sources checked:
 - Smithsonian Magazine: https://www.smithsonianmag.com/history/abandoned-ship-the-mary-celeste-174488104/
 - Historical Association: https://www.history.org.uk/publications/categories/301/resource/10590/the-mary-celeste-the-history-of-a-mystery
+- Specialist reference summarizing Charles Fay (1942) and citing 1872 testimony/correspondence: https://www.maryceleste.net/facts.htm
 
 ## 10. NOCT character and production assets
 
