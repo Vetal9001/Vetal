@@ -41,3 +41,22 @@ These are working character-performance traits for NOCT, not a complete assessme
 
 ## Next update rule
 Append observations only when the owner explicitly supplies another clip. Compare repeated cues against the current working traits, preserve contradictions, and refine NOCT's canonical Character Bible rather than creating a new character each time.
+
+
+## Implemented character development — performance grammar
+
+The initial observations have now been converted into a practical acting system for NOCT rather than remaining a passive reference log.
+
+**Adopted traits:** grounded confidence, deliberate use of space, expressive but concise gestures, meaningful changes of orientation and distance, direct engagement used selectively, and natural transitions between stillness and movement.
+
+**How they appear in NOCT:**
+- He turns toward evidence before addressing the viewer.
+- He uses a small gesture to isolate a discrepancy rather than broad theatrical movements.
+- He shifts position to compare records or competing explanations.
+- He may close the distance for a consequential question, then return to the investigation.
+- He allows a held pause when evidence is incomplete.
+- He visibly reconsiders when a theory is contradicted.
+
+**Production status:** these are active working traits for NOCT's screen persona and must be applied to new storyboards and animation prompts. They remain revisable as additional owner-approved videos arrive.
+
+**Important distinction:** the source supports selected physical presentation mechanics. It does not justify claims about the owner's stable personality, values, humour, relationships or voice. Those aspects remain unfilled rather than guessed.
