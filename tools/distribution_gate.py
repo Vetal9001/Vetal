@@ -13,7 +13,10 @@ import re
 import sys
 from pathlib import Path
 
-PLATFORMS = {"youtube_shorts", "youtube_longform", "tiktok", "instagram_reels"}
+PLATFORMS = {
+    "youtube_shorts", "youtube_longform", "tiktok", "instagram_reels",
+    "telegram_channel", "telegram_group",
+}
 STATUSES = {"DRAFT", "VALIDATED", "QC_PASSED", "AWAITING_OWNER_APPROVAL",
             "APPROVED_FOR_MANUAL_PUBLISH"}
 SHA256_RE = re.compile(r"^[0-9a-f]{64}$")
