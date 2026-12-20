@@ -35,3 +35,28 @@ NOCT keeps an unfinished file from the archive incident, labelled **CASE ZERO**.
 5. Never invent dialogue, thoughts or actions for real people.
 6. Maintain approved visual identity. This bible does not authorize new permanent costume, markings, props, anatomy or palette changes.
 7. Keep his performance consistent across all language versions. Localize the words, not his values or personality.
+
+
+## Owner-reference performance notes — provisional
+
+Source reviewed: owner-supplied clip `IMG_7227.mp4` (approximately 29 seconds; vertical H.264 video, 30 fps, with a mono AAC audio track). These notes describe only visible behaviour in this single clip; they are not a complete personality assessment.
+
+Observed performance cues:
+- Uses varied full-body poses rather than remaining fixed in one stance.
+- Changes orientation, including front-facing, side-facing and turned-away positions.
+- Uses visible hand and arm gestures while presenting.
+- Varies distance to the camera, including moving noticeably closer to the lens.
+- Makes direct visual engagement with the camera and uses expressive facial presentation.
+- Combines deliberate, pose-like beats with more casual transitions between them.
+
+Adaptation guidance for NOCT:
+- Prefer purposeful, varied blocking over a permanently static narrator pose.
+- Let gestures support the point being made; avoid copying any exact human gesture as a signature tic until it is observed repeatedly and approved.
+- Use controlled changes in camera distance and angle when they serve a reveal, emphasis or direct address.
+- Preserve NOCT's established calm, precise investigator identity. The clip does not justify changing his core temperament, moral code, backstory or voice.
+
+Evidence limits:
+- Do not infer stable personality traits, confidence, humour, social behaviour or emotional baseline from this short staged visual clip.
+- Speech style, vocabulary, accent and vocal delivery are not yet assessed in this character update.
+- Clothing, hairstyle, body shape, room layout and visible objects are source-scene details, not NOCT design instructions. Do not copy them into his permanent appearance or props.
+- Treat every point above as a provisional performance reference, not a locked character trait. Future owner-supplied clips may refine or contradict it.
