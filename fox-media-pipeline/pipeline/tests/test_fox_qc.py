@@ -1,4 +1,5 @@
 import unittest
+from unittest.mock import patch
 
 from fox_qc import (
     QCError,
@@ -7,6 +8,7 @@ from fox_qc import (
     parse_loudness,
     parse_rate,
     parse_timestamps,
+    main,
 )
 
 
@@ -32,6 +34,13 @@ class FrameRateTests(unittest.TestCase):
     def test_invalid_target_rate_is_rejected(self):
         with self.assertRaises(ValueError):
             count_irregular_intervals([0.0, 1.0], target_fps=0)
+
+
+class ProcessFailureTests(unittest.TestCase):
+    @patch("fox_qc.subprocess.run", side_effect=FileNotFoundError("ffprobe missing"))
+    def test_missing_ffprobe_becomes_unknown_error(self, _mock_run):
+        with self.assertRaises(QCError):
+            main("missing.mp4")
 
 
 class ParserTests(unittest.TestCase):
