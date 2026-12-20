@@ -120,3 +120,25 @@ The first owner reference contains a recurring open-palm gesture that is now par
 - It is not a sign of a definitive psychological trait. Treat it as an observed expressive habit adapted into NOCT's fictional acting language.
 
 This gesture joins NOCT's default performance vocabulary but does not become a permanent pose or visual identity feature.
+
+
+## Personal object — ebonite mur chalk / finger dexterity beads
+
+NOCT has a personal tactile object based on the owner's described *murchalki* (a compact finger-dexterity / flip-bead object). This is an approved character detail and may recur in the environment, but it is not required to be in his hands or actively used in every shot.
+
+### Current physical specification
+- Approximate overall length: **17 cm**.
+- Two sides are connected by a length of fishing line.
+- Rounded ebonite plates / links pass between the two sides.
+- Both ends are weighted, with elongated weighted end pieces.
+- The lower part of one weighted end bears a decorative carved **“L”**.
+- Preserve the rounded plate profile; do not reinterpret the links as cylindrical beads or sharp-edged rectangular blocks.
+
+### Screen use
+- The object may often be visible in NOCT's scenes: resting on an archive desk, beside case materials, in a tray, or held in one paw.
+- Active manipulation is occasional and motivated, not a constant idle loop. It can appear during thought, waiting, or a quiet transition, but must not distract from evidence or narration.
+- When handled, its motion should respect the flexible line, the weight of the ends and the rounded ebonite links. Avoid implausible rigid movement or weightless floating.
+- Keep the carved **L** legible only in suitable close-ups; do not enlarge it into a logo or add other lettering.
+
+### Design boundary
+This description records the owner's supplied construction and the selected rounded-link / elongated-weighted-end form. Exact dimensions of individual links, colour, finish, line colour and engraving style remain unspecified; do not invent them as permanent canon until the owner confirms them. Do not attach the object permanently to NOCT's clothing or body without a separate decision.
