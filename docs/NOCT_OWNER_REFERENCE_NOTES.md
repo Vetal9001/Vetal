@@ -69,3 +69,12 @@ A recurring gesture is visible at several points in the clip: one hand comes for
 **Working interpretation for NOCT:** adapt this as an open-palm “offering / presenting / inviting attention” gesture. It can introduce evidence, offer a possibility, or invite the viewer to inspect a detail.
 
 **Confidence boundary:** the physical shape and recurrence are observable; any claim about the owner's inner state, confidence, honesty, dominance or personality would be speculative. The gesture is adopted as a creative performance reference, not a psychological conclusion.
+
+
+## Owner-approved personal object for NOCT
+
+The owner has approved adding a recurring object to NOCT's character profile, based on their own finger-dexterity “murchalki”. The object is described as approximately **17 cm** overall, with two sides joined by fishing line, rounded ebonite plates / links between the sides, elongated weighted ends, and a decorative carved **L** on the lower part of one weight.
+
+The object should be frequently available in the visual world but is **not always being used**. It may rest near documents or evidence, sit on an archive desk, or be held without active manipulation. Use is occasional and motivated; avoid repetitive idle animation.
+
+The owner selected the visual direction with elongated weighted ends and rounded plates. Exact colour, finish, individual plate dimensions, line colour and engraving style have not yet been specified. Do not guess these details as final canon.
