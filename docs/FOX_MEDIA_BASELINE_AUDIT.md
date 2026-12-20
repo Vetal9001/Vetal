@@ -388,7 +388,7 @@ The freeze detector only flags freezes longer than one second; short visible sta
 
 The branch README explicitly states that v0.1.1 is the only version deployed to a private test channel, with one live test publication; v0.1.2–v0.1.5 are branch-only. It also explicitly says the real-D1 harness is NOT DEPLOYED and that its smoke tests run against FakeD1/node:sqlite, not Cloudflare D1. The Telegram client in the harness is a stub. Scenarios D6 and D7 remain emulation-only. The README lists real D1 behaviour, real Telegram responses, Workers Free CPU time and concurrency as unverified.
 
-The recorded 88-test result is useful regression evidence, but it is not a real-provider integration result. Keep the current branch out of production until an isolated test Worker + separate test D1 validation is explicitly approved and completed. Never bind the harness to production D1 or send real channel messages during fault tests.
+The recorded 108/108 result (88 regression tests plus 20 emulated real-D1-harness smoke tests) is useful regression evidence, but it is not a real-provider integration result. Keep the current branch out of production until an isolated test Worker + separate test D1 validation is explicitly approved and completed. Never bind the harness to production D1 or send real channel messages during fault tests.
 
 #### P1 — FM-AUDIT-EXPORT is a useful filter, not a complete privacy scanner (PR #1)
 
