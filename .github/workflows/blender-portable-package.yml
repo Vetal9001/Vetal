@@ -32,7 +32,6 @@ jobs:
         run: |
           python fox-media-pipeline/blender/render_shot.py \
             fox-media-pipeline/blender/configs/archive_evidence_shot.json \
-            --final \
             --output-dir output/DT-BLENDER-001
       - name: Verify rendered frame sequence
         run: |
