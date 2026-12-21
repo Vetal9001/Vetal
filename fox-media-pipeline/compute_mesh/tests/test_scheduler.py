@@ -1,7 +1,9 @@
 """Unit tests for FOX COMPUTE MESH fail-closed scheduling."""
 import unittest
+import tempfile
+from pathlib import Path
 
-from compute_mesh import ComputeMesh, Provider, Task, TaskState, Workload
+from compute_mesh import ComputeMesh, Provider, StateStore, Task, TaskState, Workload
 
 
 def provider(name, priority=10, **overrides):
@@ -110,6 +112,20 @@ class ComputeMeshTests(unittest.TestCase):
         mesh.submit(restricted)
         self.assertEqual(mesh.dispatch_plan("restricted"), {})
         self.assertEqual(mesh.tasks["restricted"].state, TaskState.BLOCKED_COST)
+
+    def test_scheduler_restores_persisted_task_after_restart(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            store = StateStore(Path(tmp) / "state.sqlite3")
+            first = ComputeMesh(state_store=store)
+            first.submit(task())
+            first.register_provider(provider("worker"))
+            first.dispatch_plan("task-1")
+            first.mark_chunk_complete("task-1", "chunk-a", "a" * 64)
+
+            restarted = ComputeMesh(state_store=StateStore(Path(tmp) / "state.sqlite3"))
+            restarted.submit(task())
+            self.assertEqual(restarted.tasks["task-1"].completed_chunks, {"chunk-a": "a" * 64})
+            self.assertEqual(restarted.tasks["task-1"].state, TaskState.CHECKPOINTED)
 
     def test_disabled_provider_is_never_selected(self):
         mesh = ComputeMesh()
