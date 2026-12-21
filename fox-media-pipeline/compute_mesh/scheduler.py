@@ -14,6 +14,7 @@ class ComputeMesh:
     tasks: dict[str, Task] = field(default_factory=dict)
     audit_log: list[dict[str, str]] = field(default_factory=list)
     state_store: StateStore | None = None
+    lease_ttl_seconds: int = 900
 
     def register_provider(self, provider: Provider) -> None:
         if not provider.provider_id or provider.provider_id in self.providers:
@@ -54,6 +55,15 @@ class ComputeMesh:
         task = self.tasks[task_id]
         if task.state in (TaskState.SUCCEEDED, TaskState.FAILED_FINAL, TaskState.CANCELLED):
             return {}
+        if task.active_provider is not None:
+            if self.state_store is None:
+                return {}
+            lease = self.state_store.get_lease(task_id)
+            if lease and lease["lease_id"] == task.active_lease_id:
+                return {}
+            expired_provider = task.active_provider
+            self.state_store.expire_leases()
+            self.provider_failed(task_id, expired_provider, "worker lease expired or disappeared")
         pending = [chunk for chunk in task.chunks if chunk not in task.completed_chunks]
         if not pending:
             task.state = TaskState.SUCCEEDED
@@ -69,14 +79,32 @@ class ComputeMesh:
         provider = candidates[0]
         task.state = TaskState.READY
         task.active_provider = provider.provider_id
+        if self.state_store is not None:
+            lease_id = self.state_store.acquire_lease(
+                task_id, provider.provider_id, self.lease_ttl_seconds
+            )
+            if lease_id is None:
+                task.active_provider = None
+                task.state = TaskState.BLOCKED_POLICY
+                task.blocked_reason = "could not acquire an exclusive worker lease"
+                self._persist_task(task)
+                self._audit("lease_acquisition_blocked", task_id, provider.provider_id)
+                return {}
+            task.active_lease_id = lease_id
         self._audit("dispatch_planned", task_id, f"{provider.provider_id}: {','.join(pending)}")
         self._persist_task(task)
         return {provider.provider_id: pending}
 
-    def mark_chunk_complete(self, task_id: str, chunk_id: str, sha256: str) -> None:
+    def mark_chunk_complete(self, task_id: str, chunk_id: str, sha256: str, lease_id: str | None = None) -> None:
         task = self.tasks[task_id]
         if chunk_id not in task.chunks:
             raise ValueError("unknown chunk")
+        if self.state_store is not None:
+            if not task.active_lease_id or lease_id != task.active_lease_id:
+                raise ValueError("missing or stale worker lease token")
+            active_lease = self.state_store.get_lease(task_id)
+            if not active_lease or active_lease["lease_id"] != lease_id:
+                raise ValueError("worker lease has expired")
         if len(sha256) != 64 or any(c not in "0123456789abcdefABCDEF" for c in sha256):
             raise ValueError("a valid SHA-256 digest is required")
         previous = task.completed_chunks.get(chunk_id)
@@ -91,7 +119,10 @@ class ComputeMesh:
         task = self.tasks[task_id]
         if task.active_provider != provider_id:
             raise ValueError("failure does not match the active provider lease")
+        if self.state_store is not None and task.active_lease_id:
+            self.state_store.release_lease(task_id, task.active_lease_id)
         task.active_provider = None
+        task.active_lease_id = None
         task.failed_providers.add(provider_id)
         pending = [chunk for chunk in task.chunks if chunk not in task.completed_chunks]
         for chunk in pending:
@@ -111,7 +142,10 @@ class ComputeMesh:
         task = self.tasks[task_id]
         if all(chunk in task.completed_chunks for chunk in task.chunks):
             task.state = TaskState.SUCCEEDED
+            if self.state_store is not None and task.active_lease_id:
+                self.state_store.release_lease(task_id, task.active_lease_id)
             task.active_provider = None
+            task.active_lease_id = None
             self._audit("task_succeeded", task_id, "all chunks have verified SHA-256 records")
             self._persist_task(task)
             return True
