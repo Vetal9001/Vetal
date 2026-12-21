@@ -64,6 +64,7 @@ class StateStore:
             "completed_chunks": task.completed_chunks,
             "attempts": task.attempts,
             "active_provider": task.active_provider,
+            "active_lease_id": task.active_lease_id,
             "failed_providers": sorted(task.failed_providers),
             "blocked_reason": task.blocked_reason,
         }
@@ -84,6 +85,7 @@ class StateStore:
             completed_chunks=dict(value["completed_chunks"]),
             attempts={key: int(count) for key, count in value["attempts"].items()},
             active_provider=value["active_provider"],
+            active_lease_id=value["active_lease_id"],
             failed_providers=set(value["failed_providers"]),
             blocked_reason=value["blocked_reason"],
         )
@@ -154,6 +156,15 @@ class StateStore:
             )
             db.commit()
         return lease_id
+
+    def get_lease(self, task_id: str, now: float | None = None) -> dict[str, Any] | None:
+        current = time.time() if now is None else now
+        with closing(self._connect()) as db:
+            row = db.execute(
+                "SELECT task_id,lease_id,worker_id,expires_at FROM leases WHERE task_id=? AND expires_at>?",
+                (task_id, current),
+            ).fetchone()
+        return dict(row) if row else None
 
     def release_lease(self, task_id: str, lease_id: str) -> bool:
         with self._connect() as db:
