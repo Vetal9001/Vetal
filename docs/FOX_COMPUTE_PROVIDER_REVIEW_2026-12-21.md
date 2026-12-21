@@ -33,7 +33,7 @@ SheepIt is therefore registered as a candidate, not an approved/active provider.
 
 ## Other providers
 
-- **Google Colab Free:** not approved as an unattended production worker. Resource availability and restrictions make it unsuitable as a guaranteed failover endpoint. Reassess only if the specific commercial workload and automation are explicitly allowed under current terms.
+- **Google Colab Free:** not approved as a mesh worker or unattended production renderer. The official FAQ prohibits distributed-computing workers on free managed runtimes and says content-generation workflows that bypass the notebook UI may be terminated. Resources are dynamic and not guaranteed. A manual interactive code experiment is a different use case, but it does not solve the autonomous production requirement.
   - https://research.google.com/colaboratory/faq.html
 - **Oracle Cloud Always Free:** possible CPU coordinator candidate, not a free GPU render endpoint. Billing and resource availability must be verified; do not attach paid resources or use promotional credits.
   - https://docs.oracle.com/en-us/iaas/Content/FreeTier/freetier_topic-Always_Free_Resources.htm
