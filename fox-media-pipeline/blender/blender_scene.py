@@ -120,10 +120,8 @@ def build_scene(cfg,out,preview,package_only=False):
     scene.world=world; world.use_nodes=True
     world.node_tree.nodes["Background"].inputs["Color"].default_value=(0.006,0.007,0.010,1)
     world.node_tree.nodes["Background"].inputs["Strength"].default_value=0.18
-    for obj in (cam,folder):
-        if obj.animation_data and obj.animation_data.action:
-            for fc in obj.animation_data.action.fcurves:
-                for key in fc.keyframe_points: key.interpolation="BEZIER"
+    # Blender's default keyframe interpolation is BEZIER. Avoid direct
+    # Action.fcurves access because Blender 5 uses layered Action storage.
     scene.frame_set(1); scene["fox_media_shot_id"]=cfg["shot_id"]
     scene["fox_media_preview"]=bool(preview); scene["fox_media_package_only"]=bool(package_only)
     scene["fox_media_seed"]=int(cfg.get("seed",17))
