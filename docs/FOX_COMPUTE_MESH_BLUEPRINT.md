@@ -66,8 +66,9 @@ No provider is production-ready based on marketing claims alone. A benchmark and
 
 | Provider | Candidate role | Initial status | Important constraint |
 |---|---|---|---|
-| Kaggle Notebooks | First manual GPU proof-of-capability | Candidate; not connected | Session/quota limits; validate Blender headless GPU, persistence, and allowed automation |
-| Google Colab Free | Opportunistic interactive experiments | Restricted candidate | Dynamic availability and restrictions on unattended/background compute |
+| SheepIt | Blender frame rendering | Candidate; disabled | Community worker machines, point balance earned by contributing compute, third-party project processing, self-contained .blend required; owner approval and compatibility preflight required |
+| Kaggle Notebooks | None for DARK TRACE production | Disqualified for commercial production | Current terms describe personal non-commercial use; recent Kaggle staff guidance says image-generation services and compute farming are not appropriate for free compute |
+| Google Colab Free | No unattended production role | Restricted candidate | Dynamic availability and restrictions; commercial workload and exact use must be reviewed before any use |
 | Hugging Face Spaces | Hosted model/demo workloads | Workload-specific candidate | Hardware may be limited or paid; public Space does not imply free GPU |
 | Lightning AI | Notebook/compute experiments | Unverified candidate | Verify current free allowance, session rules, and billing safeguards |
 | Oracle Cloud Always Free | CPU coordinator or CPU fallback | Candidate | No GPU assumption; ARM compatibility and regional capacity must be tested |
@@ -98,9 +99,9 @@ A free-tier label alone is insufficient. The exact selected resource and workloa
 2. Local/test-only scheduler and deterministic failover simulation.
 3. Checkpoint and artifact verification.
 4. Cost Guard and policy tests.
-5. Kaggle manual proof-of-capability notebook, with no secret committed to Git.
+5. Provider-specific review; Kaggle is excluded from commercial production rendering. SheepIt compatibility preflight is prepared, but it remains blocked until point economy, third-party processing, project packaging, and integration constraints are resolved.
 6. Add provider adapters only after current terms and technical compatibility are verified.
-7. Benchmark Blender EEVEE/Cycles and FFmpeg independently.
+7. Benchmark Blender EEVEE/Cycles and FFmpeg independently on a permitted environment.
 8. Production integration only after end-to-end render, artifact verification, and owner review.
 
 ## 12. Acceptance criteria
@@ -110,10 +111,10 @@ A free-tier label alone is insufficient. The exact selected resource and workloa
 - No paid/trial/credit route can be selected.
 - Provider adapters cannot create accounts or change billing/access settings.
 - All dispatch and failover decisions are auditable.
-- Tests cover eligibility, cost denial, expired leases, duplicate chunks, retry exhaustion, and no-provider-available behavior.
+- Tests cover eligibility, cost denial, third-party processing/data scope, durable state restoration, lease expiry, artifact integrity, retry exhaustion, and SheepIt preflight.
 - Actual Blender rendering remains UNVERIFIED until a real render is produced and inspected.
 - Production readiness requires real end-to-end render and technical/editorial QC; unit tests are not render evidence.
 
 ## 13. Current limitations
 
-This blueprint is not an implemented autonomous service. No provider is connected or authorized by this document. The existing Blender bootstrap PR remains separate and unmerged. First milestone: local/test-only scheduler plus provider registry, followed by a manually initiated Kaggle proof-of-capability after required account-side setup.
+This blueprint is not an implemented autonomous service. No provider is connected or authorized by this document. The existing Blender bootstrap PR remains separate and unmerged. Implemented in the current draft PR: local scheduler core, optional SQLite persistence, lease primitives, artifact verification, provider policy gates, and SheepIt preflight. CI verifies code and unit tests only. No provider is connected. Kaggle is disqualified for the production use case. SheepIt remains a candidate and requires a baked self-contained .blend, contribution capacity, explicit owner approval for third-party processing, and a supported integration path. Actual Blender rendering remains UNVERIFIED.
