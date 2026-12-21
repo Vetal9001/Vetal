@@ -40,6 +40,11 @@ class Provider:
     commercial_use_permitted: bool = False
     free_capacity_confirmed: bool = False
     billing_behavior_verified: bool = False
+    provider_status: str = "candidate"
+    third_party_worker_processing: bool = False
+    owner_approved_data_transfer: bool = False
+    requires_non_monetary_contribution: bool = False
+    non_monetary_contribution_available: bool = False
     requires_payment_method: bool = False
     uses_trial_or_promotional_credit: bool = False
     may_generate_overage: bool = True
