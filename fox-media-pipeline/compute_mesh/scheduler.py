@@ -41,6 +41,8 @@ class ComputeMesh:
 
     def dispatch_plan(self, task_id: str) -> dict[str, list[str]]:
         task = self.tasks[task_id]
+        if task.state in (TaskState.SUCCEEDED, TaskState.FAILED_FINAL, TaskState.CANCELLED):
+            return {}
         pending = [chunk for chunk in task.chunks if chunk not in task.completed_chunks]
         if not pending:
             task.state = TaskState.SUCCEEDED
