@@ -12,7 +12,45 @@ Sources:
 
 The notebook hardware and quotas are therefore irrelevant to this commercial production workload. No Kaggle runner will be built or activated for Blender rendering.
 
-## Best product-fit candidate: SheepIt
+## New candidate: RenderBoost
+
+Official pages advertise up to 22 free Render Hours, no credit card, no subscription, a three-frame free preview, and support for Blender 3.0–5.2 using Cycles or EEVEE. The FAQ says animation jobs can be uploaded as a self-contained .blend or ZIP and results can be downloaded as a ZIP and optionally MP4. Free hours are a one-time balance, not a recurring monthly allocation.
+
+Sources:
+- https://renderboost.io/
+- https://renderboost.io/faq
+- https://renderboost.io/de/terms
+
+### Conditions and blockers
+
+1. **Commercial use is not explicit enough.** The published terms permit upload and rendering of supported Blender projects, say the customer retains 100% of IP, and grant RenderBoost a limited processing license. They do not explicitly confirm commercial client work or monetized social-media production. Obtain written confirmation before using it for DARK TRACE.
+2. **No supported automation API found.** Public materials describe browser upload, dashboard progress, and email completion notification. No public, supported render-job API, MCP tool, or documented automation contract was found. Do not reverse-engineer private endpoints or store credentials in the repository.
+3. **Free allowance is finite.** Up to 22 Render Hours is a one-time free balance. After it is exhausted, rendering requires paid top-ups or a paid monthly plan. No paid fallback is allowed.
+4. **No account or upload performed.** No account was created, no terms accepted, and no project file uploaded. Provider remains disabled pending owner-approved account setup, written commercial-use confirmation, and supported automation path.
+
+RenderBoost is a promising manual test candidate, not an approved autonomous production provider.
+
+## New candidate: ParalonCloud Blender beta
+
+Official Blender documentation currently describes a beta with three free renders per day per account and no credit card. It accepts one packed .blend up to 100 MB and renders one still frame per job, up to 8K, on Blender 4.5.5 LTS. Animation frame ranges, a render API, and MCP render tools are described as planned/not yet live.
+
+Sources:
+- https://paraloncloud.com/render
+- https://paraloncloud.com/render/blender
+- https://paraloncloud.com/terms
+- https://paraloncloud.com/resources/blender-render-on-gpus-serving-ai-inference
+
+### Conditions and blockers
+
+1. **Not an animation farm yet.** One frame per job means a four-second 60 FPS shot would require 240 separate jobs; current three-render daily allowance is inadequate for a sequence.
+2. **Automation is not live.** The public render API and MCP render tools are explicitly described as future work. The currently documented provider API manages hardware nodes, not customer render jobs.
+3. **Third-party compute and confidentiality.** Terms say compute instances run on independent third-party provider hardware and do not guarantee confidentiality, integrity, or availability of data stored on rented instances. The render product states that uploaded projects are processed for rendering, but owner approval is still required before transferring project files.
+4. **Commercial use not explicitly resolved.** The published terms do not clearly state whether this specific free beta supports commercial client work or monetized content production. Obtain written clarification before production use.
+5. **No account or upload performed.** No account was created, no terms accepted, and no project file uploaded. Keep disabled. A disposable public synthetic-scene test may be considered only after explicit owner approval.
+
+ParalonCloud is a useful future candidate for isolated single-frame benchmarks, not a production worker today.
+
+## SheepIt — best product-fit candidate, still blocked
 
 SheepIt is a free community-powered Blender render farm. Its FAQ states that frames are distributed to community worker machines, projects spend points when other machines render frames, and points are earned by contributing one's own compute. A project may be soft-paused when its point balance becomes sufficiently negative. The service states that the project owner retains rights in rendered images when they own the source assets and comply with applicable rights.
 
@@ -29,7 +67,20 @@ Sources:
 4. **No direct adapter yet.** Public documentation reviewed does not establish a supported, stable API for automated upload, project control, and artifact download. Do not reverse-engineer private endpoints or store account credentials in the repository.
 5. **Compatibility preflight required.** Test the exact Blender version, EEVEE/Cycles mode, frame splitting, compositing, output format, packed assets, and color management on a disposable non-confidential scene first.
 
-SheepIt is therefore registered as a candidate, not an approved/active provider.
+SheepIt remains a candidate, not an approved/active provider.
+
+## CPU packaging route: GitHub Actions
+
+GitHub documents standard hosted runners as free and unlimited for public repositories. A standard Ubuntu runner provides 4 CPUs, 16 GB RAM, and 14 GB SSD; it has no GPU. Artifact storage remains quota-limited (GitHub Free currently lists 500 MB), and larger runners are billable.
+
+Sources:
+- https://docs.github.com/en/actions/reference/runners/github-hosted-runners
+- https://docs.github.com/en/actions/concepts/billing-and-usage
+- https://docs.github.com/en/actions/reference/limits
+
+A new draft workflow in the FOX Blender module installs the Ubuntu-packaged Blender, builds a self-contained .blend in package-only mode, verifies the saved scene's camera, 1080x1920 resolution, 60 FPS, and 240-frame duration, then uploads a short-lived artifact. It does not render frames, use a GPU, upload to a third-party render service, or require provider credentials. Workflow execution and artifact creation remain unverified until the workflow is actually run successfully.
+
+This is a useful CPU preparation stage, not a render farm.
 
 ## Other providers
 
@@ -37,8 +88,6 @@ SheepIt is therefore registered as a candidate, not an approved/active provider.
   - https://research.google.com/colaboratory/faq.html
 - **Oracle Cloud Always Free:** possible CPU coordinator candidate, not a free GPU render endpoint. Billing and resource availability must be verified; do not attach paid resources or use promotional credits.
   - https://docs.oracle.com/en-us/iaas/Content/FreeTier/freetier_topic-Always_Free_Resources.htm
-- **GitHub Actions:** retained for CI and lightweight repository validation only, not as a general compute farm.
-  - https://docs.github.com/en/actions/reference/runners/github-hosted-runners
 - **NVIDIA Brev:** cloud environment management does not guarantee free underlying GPU capacity. No activation.
   - https://brev.nvidia.com/
 
