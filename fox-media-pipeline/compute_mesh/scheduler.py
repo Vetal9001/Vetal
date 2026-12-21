@@ -77,14 +77,14 @@ class ComputeMesh:
         task.active_provider = None
         task.failed_providers.add(provider_id)
         pending = [chunk for chunk in task.chunks if chunk not in task.completed_chunks]
+        for chunk in pending:
+            task.attempts[chunk] = task.attempts.get(chunk, 0) + 1
         exhausted = [chunk for chunk in pending
                      if task.attempts.get(chunk, 0) >= task.max_attempts_per_chunk]
         if exhausted:
             task.state = TaskState.FAILED_FINAL
             task.blocked_reason = f"retry budget exhausted for: {','.join(exhausted)}"
         else:
-            for chunk in pending:
-                task.attempts[chunk] = task.attempts.get(chunk, 0) + 1
             task.state = TaskState.RETRYABLE_FAILURE
             task.blocked_reason = reason
         self._audit("provider_failed", task_id, f"{provider_id}: {reason}")
