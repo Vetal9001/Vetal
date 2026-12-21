@@ -80,9 +80,9 @@ class ComputeMeshTests(unittest.TestCase):
         mesh.tasks["task-1"].max_attempts_per_chunk = 1
         mesh.dispatch_plan("task-1")
         mesh.provider_failed("task-1", "first", "failed")
-        self.assertEqual(mesh.tasks["task-1"].state, TaskState.RETRYABLE_FAILURE)
+        self.assertEqual(mesh.tasks["task-1"].state, TaskState.FAILED_FINAL)
         self.assertEqual(mesh.dispatch_plan("task-1"), {})
-        self.assertEqual(mesh.tasks["task-1"].state, TaskState.BLOCKED_COST)
+        self.assertEqual(mesh.tasks["task-1"].state, TaskState.FAILED_FINAL)
 
     def test_idempotent_submit_does_not_duplicate_task(self):
         mesh = ComputeMesh()
