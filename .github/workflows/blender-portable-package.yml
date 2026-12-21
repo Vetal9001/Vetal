@@ -29,7 +29,7 @@ jobs:
           blender --version
           ffmpeg -version | head -n 2
           ldconfig -p | grep -E 'libEGL.so.1|libGL.so.1'
-      - name: Build scene and render 240 preview frames
+      - name: Build scene and render 240 half-resolution preview frames
         env:
           EGL_PLATFORM: surfaceless
           LIBGL_ALWAYS_SOFTWARE: "1"
@@ -44,7 +44,7 @@ jobs:
           echo "Rendered frames: $count"
           test "$count" -eq 240
           test -s output/DT-BLENDER-001/DT-BLENDER-001.blend
-          identify -format '%wx%h' output/DT-BLENDER-001/frame_0001.png | grep -Fx '270x480'
+          identify -format '%wx%h' output/DT-BLENDER-001/frame_0001.png | grep -Fx '540x960'
       - name: Assemble vertical H.264 MP4
         run: |
           ffmpeg -y -framerate 60 -start_number 1 \
