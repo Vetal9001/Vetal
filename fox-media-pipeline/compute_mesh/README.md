@@ -10,7 +10,7 @@ This package implements the first local/test-only scheduler core. It does **not*
 - Bounded per-task retries and provider failover.
 - Chunk-level SHA-256 checkpoint records and immutable completion digests.
 - Idempotent task submission and a durable SQLite-backed audit log (when configured).
-- SQLite task persistence, restart restoration, durable audit events, and expiring exclusive worker leases.
+- SQLite task persistence, restart restoration, durable audit events, and expiring exclusive worker leases integrated into stateful scheduler dispatch.
 - Local artifact verification from actual file bytes, with path traversal and symlink rejection.
 - SheepIt preflight manifest validator and Blender-side asset inventory probe; neither uploads files or contacts SheepIt.
 - Example provider registry with every provider disabled.
@@ -34,7 +34,7 @@ The scheduler does not treat provider discovery as authorization. All example ad
 ## Current limitations — important
 
 - This is a deterministic scheduler core with optional local SQLite persistence, not yet a hosted service or complete distributed worker protocol.
-- SQLite is a single-coordinator local store; it is not a shared multi-host database. Worker leases are implemented as primitives but are not yet integrated into provider adapters or remote worker execution.
+- SQLite is a single-coordinator local store; it is not a shared multi-host database. Stateful scheduler dispatch acquires exclusive leases and rejects stale worker checkpoint submissions, but provider adapters and remote worker execution are not implemented.
 - Artifact verification checks actual locally staged bytes; it does not fetch remote artifacts or prove provider provenance. A provider adapter must download into a controlled staging root before verification.
 - Provider adapters, live quota probes, Kaggle notebook, real failover, Blender execution, FFmpeg execution, and production QC are not implemented or verified.
 - A provider marked eligible in a test fixture is not evidence that any real provider currently qualifies.
