@@ -71,6 +71,7 @@ class Task:
     completed_chunks: dict[str, str] = field(default_factory=dict)
     attempts: dict[str, int] = field(default_factory=dict)
     active_provider: str | None = None
+    active_lease_id: str | None = None
     failed_providers: set[str] = field(default_factory=set)
     blocked_reason: str | None = None
 
