@@ -249,7 +249,13 @@ class History:
 
     def verify(self) -> dict:
         errors, prev = [], GENESIS
-        for k, r in enumerate(self.records(), 1):
+        try:
+            recs = self.records()
+        except (json.JSONDecodeError, UnicodeDecodeError) as e:
+            return {"status": "BROKEN", "errors": [f"unreadable history line: {e}"], "length": None, "head": None}
+        for k, r in enumerate(recs, 1):
+            if not isinstance(r, dict):
+                errors.append(f"record {k}: not a JSON object"); prev = None; continue
             body = {x: y for x, y in r.items() if x != "record_hash"}
             if r.get("seq") != k:
                 errors.append(f"record {k}: seq {r.get('seq')} (deleted or inserted record)")
@@ -262,7 +268,7 @@ class History:
             if (r.get("actor") == "AUDITOR" or r.get("action") == "baseline_promoted") and not r.get("owner_confirmation"):
                 errors.append(f"record {k}: {r.get('action')} without owner confirmation")
             prev = r.get("record_hash")
-        return {"status": "PASS" if not errors else "BROKEN", "errors": errors, "length": len(self.records()),
+        return {"status": "PASS" if not errors else "BROKEN", "errors": errors, "length": len(recs),
                 "head": prev}
 
 

@@ -592,6 +592,12 @@ class T5_History(Lab):
             res = "refused"
         self.check("L62", "append on a broken chain is refused", "refused", res)
 
+    def test_chain_garbage_line(self):
+        h = self._h()
+        with open(h.path, "a", encoding="utf-8") as f:
+            f.write("{not json\n")
+        self.check("L69", "garbage line appended to history -> BROKEN (no crash)", "BROKEN", h.verify()["status"])
+
     def test_roles(self):
         h = I.History(self.tmp / "h2.jsonl")
         out = []
