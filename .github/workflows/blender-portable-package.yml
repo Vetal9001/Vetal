@@ -1,0 +1,42 @@
+name: FOX Blender Portable Scene Package
+
+on:
+  pull_request:
+    paths:
+      - "fox-media-pipeline/blender/**"
+      - ".github/workflows/blender-portable-package.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  package-scene:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Blender from Ubuntu repository
+        run: |
+          sudo apt-get update
+          sudo apt-get install --no-install-recommends -y blender
+          blender --version
+      - name: Build portable DARK TRACE scene (no render)
+        run: |
+          python fox-media-pipeline/blender/render_shot.py \
+            fox-media-pipeline/blender/configs/archive_evidence_shot.json \
+            --package-only \
+            --output-dir output/DT-BLENDER-001
+      - name: Verify packaged scene opens and has expected settings
+        run: |
+          blender --background output/DT-BLENDER-001/DT-BLENDER-001.blend \
+            --python-expr "import bpy; s=bpy.context.scene; assert s.render.resolution_x == 1080; assert s.render.resolution_y == 1920; assert s.render.fps == 60; assert s.frame_end == 240; assert s.camera is not None; print('FOX_PACKAGE_VERIFY_PASS')"
+      - name: Upload portable scene artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: dark-trace-blender-scene
+          path: |
+            output/DT-BLENDER-001/DT-BLENDER-001.blend
+            output/DT-BLENDER-001/render_manifest.json
+          if-no-files-found: error
+          retention-days: 7
