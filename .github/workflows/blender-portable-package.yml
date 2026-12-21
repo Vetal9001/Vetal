@@ -1,0 +1,71 @@
+name: FOX Blender MP4 Preview
+
+on:
+  push:
+    branches:
+      - "fox-media/blender-module-bootstrap-2026-12-20"
+    paths:
+      - "fox-media-pipeline/blender/**"
+      - ".github/workflows/blender-portable-package.yml"
+  workflow_dispatch:
+
+concurrency:
+  group: fox-blender-preview-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  render-mp4:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Blender, FFmpeg and software EGL runtime
+        run: |
+          sudo apt-get update
+          sudo apt-get install --no-install-recommends -y blender ffmpeg libegl1 libegl-mesa0 libgl1-mesa-dri
+          blender --version
+          ffmpeg -version | head -n 2
+          ldconfig -p | grep -E 'libEGL.so.1|libGL.so.1'
+      - name: Build scene and render 240 half-resolution preview frames
+        env:
+          EGL_PLATFORM: surfaceless
+          LIBGL_ALWAYS_SOFTWARE: "1"
+        run: |
+          python fox-media-pipeline/blender/render_shot.py \
+            fox-media-pipeline/blender/configs/archive_evidence_shot.json \
+            --preview \
+            --output-dir output/DT-BLENDER-001
+      - name: Verify rendered frame sequence and preview dimensions
+        run: |
+          count=$(find output/DT-BLENDER-001 -maxdepth 1 -type f -name 'frame_*.png' | wc -l)
+          echo "Rendered frames: $count"
+          test "$count" -eq 240
+          test -s output/DT-BLENDER-001/DT-BLENDER-001.blend
+          identify -format '%wx%h' output/DT-BLENDER-001/frame_0001.png | grep -Fx '540x960'
+      - name: Assemble vertical H.264 MP4
+        run: |
+          ffmpeg -y -framerate 60 -start_number 1 \
+            -i output/DT-BLENDER-001/frame_%04d.png \
+            -frames:v 240 -an -c:v libx264 -preset fast -crf 18 \
+            -pix_fmt yuv420p -movflags +faststart \
+            output/DT-BLENDER-001/DT-BLENDER-001-preview.mp4
+      - name: Verify MP4 metadata and decode
+        run: |
+          ffprobe -v error -select_streams v:0 \
+            -show_entries stream=codec_name,width,height,r_frame_rate,pix_fmt \
+            -show_entries format=duration,size \
+            -of json output/DT-BLENDER-001/DT-BLENDER-001-preview.mp4
+          ffmpeg -v error -i output/DT-BLENDER-001/DT-BLENDER-001-preview.mp4 -f null -
+      - name: Upload rendered MP4 and source scene
+        uses: actions/upload-artifact@v4
+        with:
+          name: dark-trace-mp4-preview
+          path: |
+            output/DT-BLENDER-001/DT-BLENDER-001-preview.mp4
+            output/DT-BLENDER-001/DT-BLENDER-001.blend
+            output/DT-BLENDER-001/render_manifest.json
+          if-no-files-found: error
+          retention-days: 7

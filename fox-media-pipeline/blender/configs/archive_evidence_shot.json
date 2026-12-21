@@ -1,0 +1,10 @@
+{
+  "shot_id":"DT-BLENDER-001",
+  "duration_seconds":4,
+  "fps":60,
+  "resolution":[1080,1920],
+  "engine":"EEVEE",
+  "samples":32,
+  "output_dir":"output/DT-BLENDER-001",
+  "seed":17
+}
