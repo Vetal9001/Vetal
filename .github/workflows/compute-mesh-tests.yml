@@ -28,5 +28,5 @@ jobs:
           python -m py_compile fox-media-pipeline/compute_mesh/*.py
           python -m json.tool fox-media-pipeline/compute_mesh/providers.example.json > /dev/null
       - name: Run scheduler and policy tests
-        working-directory: fox-media-pipeline/compute_mesh
-        run: python -m unittest discover -s tests -v
+        working-directory: fox-media-pipeline
+        run: python -m unittest discover -s compute_mesh/tests -v
