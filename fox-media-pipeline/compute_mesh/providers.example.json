@@ -1,0 +1,48 @@
+{
+  "schema_version": 1,
+  "policy": {
+    "budget_eur": 0,
+    "allow_paid": false,
+    "allow_trials": false,
+    "allow_promotional_credits": false,
+    "allow_billable_overage": false,
+    "fail_closed": true
+  },
+  "providers": [
+    {
+      "provider_id": "kaggle",
+      "display_name": "Kaggle Notebooks",
+      "enabled": false,
+      "status": "candidate_only",
+      "notes": "Manual proof-of-capability candidate. No account connection, notebook launch, or provider authorization is performed by this registry."
+    },
+    {
+      "provider_id": "colab_free",
+      "display_name": "Google Colab Free",
+      "enabled": false,
+      "status": "restricted_candidate",
+      "notes": "Not an unattended worker. Enable only for a permitted interactive workflow after policy review."
+    },
+    {
+      "provider_id": "oracle_always_free",
+      "display_name": "Oracle Cloud Always Free",
+      "enabled": false,
+      "status": "candidate_only",
+      "notes": "CPU-only assumption; no GPU capability is implied. Requires independent billing and policy verification."
+    },
+    {
+      "provider_id": "github_actions",
+      "display_name": "GitHub Actions",
+      "enabled": false,
+      "status": "ci_only_candidate",
+      "notes": "Use for CI and lightweight validation, not as a GPU rendering farm."
+    },
+    {
+      "provider_id": "nvidia_brev",
+      "display_name": "NVIDIA Brev",
+      "enabled": false,
+      "status": "not_free_compute",
+      "notes": "Cloud environment manager, not a guaranteed free compute provider. Explicit owner approval required before any billable underlying resource."
+    }
+  ]
+}
