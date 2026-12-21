@@ -33,8 +33,8 @@
       "provider_id": "colab_free",
       "display_name": "Google Colab Free",
       "enabled": false,
-      "provider_status": "restricted_candidate",
-      "notes": "Not approved as unattended production renderer. Re-evaluate only if current terms explicitly permit this workload and commercial use; free availability is not guaranteed."
+      "provider_status": "disqualified_for_autonomous_mesh_worker",
+      "notes": "Official Colab FAQ prohibits distributed-computing workers on free managed runtimes and warns that content-generation workflows bypassing the notebook UI may be terminated. Not suitable as an autonomous production mesh worker."
     },
     {
       "provider_id": "oracle_always_free",
