@@ -14,7 +14,9 @@ def arguments():
     p=argparse.ArgumentParser()
     p.add_argument("--config",required=True); p.add_argument("--output-dir",required=True)
     g=p.add_mutually_exclusive_group(required=True)
-    g.add_argument("--preview",action="store_true"); g.add_argument("--final",action="store_true")
+    g.add_argument("--preview",action="store_true")
+    g.add_argument("--final",action="store_true")
+    g.add_argument("--package-only",action="store_true")
     return p.parse_args(argv)
 
 def material(name,color,metallic=0.0,roughness=0.75,emission=0.0):
@@ -43,7 +45,7 @@ def area_light(name,location,energy,color,size,target):
     o.rotation_euler=(Vector(target)-o.location).to_track_quat("-Z","Y").to_euler()
     return o
 
-def build_scene(cfg,out,preview):
+def build_scene(cfg,out,preview,package_only=False):
     bpy.ops.object.select_all(action="SELECT"); bpy.ops.object.delete(use_global=False)
     ink=material("Ink | charcoal",(0.012,0.014,0.018),roughness=0.92)
     wall=material("Paper | cold graphite",(0.055,0.060,0.066),roughness=1.0)
@@ -106,7 +108,7 @@ def build_scene(cfg,out,preview):
     if cfg["engine"]=="CYCLES":
         scene.render.engine="CYCLES"; scene.cycles.samples=int(cfg["samples"]); scene.cycles.use_denoising=True
     w,h=cfg["resolution"]; scene.render.resolution_x=w; scene.render.resolution_y=h
-    scene.render.resolution_percentage=25 if preview else 100
+    scene.render.resolution_percentage=100 if package_only else (25 if preview else 100)
     scene.render.fps=int(cfg["fps"]); scene.frame_start=1
     scene.frame_end=max(1,int(round(cfg["fps"]*cfg["duration_seconds"])))
     scene.render.image_settings.file_format="PNG"; scene.render.image_settings.color_mode="RGB"
@@ -123,13 +125,22 @@ def build_scene(cfg,out,preview):
             for fc in obj.animation_data.action.fcurves:
                 for key in fc.keyframe_points: key.interpolation="BEZIER"
     scene.frame_set(1); scene["fox_media_shot_id"]=cfg["shot_id"]
-    scene["fox_media_preview"]=bool(preview); scene["fox_media_seed"]=int(cfg.get("seed",17))
-    bpy.ops.wm.save_as_mainfile(filepath=str(out/(cfg["shot_id"]+".blend")))
-    bpy.ops.render.render(animation=True)
+    scene["fox_media_preview"]=bool(preview); scene["fox_media_package_only"]=bool(package_only)
+    scene["fox_media_seed"]=int(cfg.get("seed",17))
+    # Make the .blend portable: embed any external resources before saving.
+    bpy.ops.file.pack_all()
+    blend_path=out/(cfg["shot_id"]+".blend")
+    bpy.ops.wm.save_as_mainfile(filepath=str(blend_path))
+    if not package_only:
+        bpy.ops.render.render(animation=True)
+    print(json.dumps({"status":"PACKAGED" if package_only else "RENDERED",
+                      "blend_file":str(blend_path),"frame_start":scene.frame_start,
+                      "frame_end":scene.frame_end,"fps":scene.render.fps,
+                      "resolution":[scene.render.resolution_x,scene.render.resolution_y]}))
 
 def main():
     a=arguments(); cfg=json.loads(Path(a.config).read_text(encoding="utf-8"))
     out=Path(a.output_dir).resolve(); out.mkdir(parents=True,exist_ok=True)
-    build_scene(cfg,out,a.preview)
+    build_scene(cfg,out,a.preview,a.package_only)
 
 if __name__=="__main__": main()
