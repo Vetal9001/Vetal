@@ -14,10 +14,10 @@ This package implements the first local/test-only scheduler core. It does **not*
 
 ## Run tests
 
-From this directory:
+From the `fox-media-pipeline` directory:
 
 ```bash
-python -m unittest discover -s tests -v
+python -m unittest discover -s compute_mesh/tests -v
 ```
 
 Python 3.11+; standard library only.
