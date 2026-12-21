@@ -1,10 +1,6 @@
-name: FOX Blender Portable Scene Package
+name: FOX Blender MP4 Preview
 
 on:
-  pull_request:
-    paths:
-      - "fox-media-pipeline/blender/**"
-      - ".github/workflows/blender-portable-package.yml"
   push:
     branches:
       - "fox-media/blender-module-bootstrap-2026-12-20"
@@ -22,13 +18,17 @@ jobs:
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
-      - name: Install Blender and FFmpeg
+      - name: Install Blender, FFmpeg and software EGL runtime
         run: |
           sudo apt-get update
-          sudo apt-get install --no-install-recommends -y blender ffmpeg
+          sudo apt-get install --no-install-recommends -y blender ffmpeg libegl1 libegl-mesa0 libgl1-mesa-dri
           blender --version
           ffmpeg -version | head -n 2
+          ldconfig -p | grep -E 'libEGL.so.1|libGL.so.1'
       - name: Build scene and render 240 full-resolution frames
+        env:
+          EGL_PLATFORM: surfaceless
+          LIBGL_ALWAYS_SOFTWARE: "1"
         run: |
           python fox-media-pipeline/blender/render_shot.py \
             fox-media-pipeline/blender/configs/archive_evidence_shot.json \
@@ -47,7 +47,7 @@ jobs:
             -b:v 16M -maxrate 20M -bufsize 32M \
             -pix_fmt yuv420p -movflags +faststart \
             output/DT-BLENDER-001/DT-BLENDER-001-preview.mp4
-      - name: Verify MP4 metadata
+      - name: Verify MP4 metadata and decode
         run: |
           ffprobe -v error -select_streams v:0 \
             -show_entries stream=codec_name,width,height,r_frame_rate,pix_fmt \
