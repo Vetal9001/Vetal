@@ -10,7 +10,7 @@ This package implements the first local/test-only scheduler core. It does **not*
 - Bounded per-task retries and provider failover.
 - Chunk-level SHA-256 checkpoint records and immutable completion digests.
 - Idempotent task submission and a durable SQLite-backed audit log (when configured).
-- SQLite task persistence, restart restoration, and expiring exclusive worker leases.
+- SQLite task persistence, restart restoration, durable audit events, and expiring exclusive worker leases.
 - Local artifact verification from actual file bytes, with path traversal and symlink rejection.
 - Example provider registry with every provider disabled.
 
@@ -39,4 +39,6 @@ The scheduler does not treat provider discovery as authorization. All example ad
 - A provider marked eligible in a test fixture is not evidence that any real provider currently qualifies.
 - No credentials or private assets are included.
 
-Next milestones: durable task store and lease expiry; artifact staging/verification; manual Kaggle proof-of-capability; then provider-specific adapters only after policy and owner-authorization gates.
+Provider review: see `docs/FOX_COMPUTE_PROVIDER_REVIEW_2026-12-21.md`. Kaggle is disqualified for commercial production rendering under the reviewed terms and staff guidance. SheepIt is the best Blender-specific candidate, but remains blocked pending contribution capacity, explicit approval for third-party worker processing, a baked self-contained `.blend`, and a supported integration path.
+
+Next milestones: integrate worker leases into a worker protocol; create a self-contained Blender scene package; run a non-confidential SheepIt compatibility preflight; then consider a provider adapter only after all policy and owner-authorization gates pass. No provider is currently active.
