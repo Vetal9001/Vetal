@@ -23,6 +23,30 @@
       "notes": "Best product-fit candidate for Blender frames. Free community render farm, but it uses points earned by contributing compute; projects can pause when point balance goes sufficiently negative. Frames are distributed to community worker machines. Do not upload NOCT, unreleased scenes, private assets, or confidential project files without explicit owner approval. Requires a self-contained .blend and farm-compatible settings; arbitrary owner Python scripts are not run by the farm."
     },
     {
+      "provider_id": "renderboost",
+      "display_name": "RenderBoost",
+      "enabled": false,
+      "provider_status": "blocked_terms_and_api_unverified",
+      "requires_non_monetary_contribution": false,
+      "non_monetary_contribution_available": false,
+      "third_party_worker_processing": false,
+      "owner_approved_data_transfer": false,
+      "allowed_data_classifications": ["public"],
+      "notes": "Official site advertises up to 22 free Render Hours, no card and no subscription, and supports multi-frame Blender animation. Published terms preserve customer IP and grant a limited processing license, but do not explicitly settle commercial client-work permission. No supported public render API or automation documentation was found. Free hours are a one-time promotional allowance, not sustainable recurring capacity. Keep disabled until written commercial-use clarification and supported API/automation are confirmed."
+    },
+    {
+      "provider_id": "paraloncloud",
+      "display_name": "ParalonCloud Blender Render",
+      "enabled": false,
+      "provider_status": "beta_candidate_manual_single_frame",
+      "requires_non_monetary_contribution": false,
+      "non_monetary_contribution_available": false,
+      "third_party_worker_processing": true,
+      "owner_approved_data_transfer": false,
+      "allowed_data_classifications": ["public"],
+      "notes": "Official Blender beta advertises 3 single-frame renders per day with no card. Current interface renders one frame per job; animation frame ranges, render API, and MCP render tools are documented as not yet live. Terms describe independent third-party provider hardware and do not guarantee confidentiality or data availability. Suitable only for a disposable public synthetic-scene test after explicit owner approval; not an autonomous production worker."
+    },
+    {
       "provider_id": "kaggle",
       "display_name": "Kaggle Notebooks",
       "enabled": false,
@@ -47,8 +71,8 @@
       "provider_id": "github_actions",
       "display_name": "GitHub Actions",
       "enabled": false,
-      "provider_status": "ci_only",
-      "notes": "Use for software CI and lightweight validation only, not a general production render farm."
+      "provider_status": "ci_and_scene_packaging_only",
+      "notes": "Standard runners are free for public repositories and provide CPU/RAM but no GPU. FOX Blender package workflow installs Blender, builds a portable .blend, verifies scene metadata and uploads a short-lived artifact. It does not render frames or provide production GPU capacity. Artifact storage is quota-limited; no paid larger runners."
     },
     {
       "provider_id": "nvidia_brev",
