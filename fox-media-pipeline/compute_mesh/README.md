@@ -9,7 +9,9 @@ This package implements the first local/test-only scheduler core. It does **not*
 - Deterministic provider ranking.
 - Bounded per-task retries and provider failover.
 - Chunk-level SHA-256 checkpoint records and immutable completion digests.
-- Idempotent task submission and an in-memory audit log.
+- Idempotent task submission and a durable SQLite-backed audit log (when configured).
+- SQLite task persistence, restart restoration, and expiring exclusive worker leases.
+- Local artifact verification from actual file bytes, with path traversal and symlink rejection.
 - Example provider registry with every provider disabled.
 
 ## Run tests
@@ -30,9 +32,9 @@ The scheduler does not treat provider discovery as authorization. All example ad
 
 ## Current limitations — important
 
-- This is a deterministic scheduler core, not a persistent service or distributed worker protocol.
-- Task/checkpoint state is in memory; durable database/object storage and worker leases are not implemented yet.
-- SHA-256 digest records are accepted from the caller; this module does not itself fetch remote artifacts or prove a provider produced them. Use `checkpoint.py` to verify local files.
+- This is a deterministic scheduler core with optional local SQLite persistence, not yet a hosted service or complete distributed worker protocol.
+- SQLite is a single-coordinator local store; it is not a shared multi-host database. Worker leases are implemented as primitives but are not yet integrated into provider adapters or remote worker execution.
+- Artifact verification checks actual locally staged bytes; it does not fetch remote artifacts or prove provider provenance. A provider adapter must download into a controlled staging root before verification.
 - Provider adapters, live quota probes, Kaggle notebook, real failover, Blender execution, FFmpeg execution, and production QC are not implemented or verified.
 - A provider marked eligible in a test fixture is not evidence that any real provider currently qualifies.
 - No credentials or private assets are included.
