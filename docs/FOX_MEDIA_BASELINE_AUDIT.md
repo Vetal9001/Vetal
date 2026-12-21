@@ -548,3 +548,31 @@ Important limitations:
 - Preview is 25% resolution and is never final QC evidence. The final image sequence must be assembled with FFmpeg and pass FOX QC plus human review.
 
 Next validation sequence: allow the wrapper-only CI to run; resolve any failures; then locate a genuinely free, policy-compliant headless Blender runtime with sufficient storage/time/hardware. Render the preview, inspect frames, then render final only after preview approval. Benchmark against the existing renderer for time per finished second, image quality, smoothness and total QC-passing delivery time.
+
+
+## 15. FOX COMPUTE MESH core implementation and provider review (2026-12-21)
+
+A local/test-only compute scheduler core has been added in the FOX COMPUTE MESH draft PR. It is not a connected cloud render network.
+
+Implemented:
+- Fail-closed provider policy, including provider approval state, workload capability, data classification, commercial-use and automation gates, no payment method/trial/overage, third-party worker processing approval, and non-monetary contribution availability.
+- Deterministic provider selection, bounded retries, provider failover, idempotent task submission, and completed-chunk preservation.
+- Optional SQLite task persistence, restart restoration, durable audit events, and expiring exclusive worker-lease primitives.
+- Local artifact verification against actual file bytes, with path traversal and symlink rejection.
+- SheepIt Blender scene preflight and Blender-side asset inventory probe. These do not connect to or upload to the service.
+- CI on commit 98d5496134311518f68145a8a465d4559ce07df4 passed syntax/registry validation and 28 unit tests. The CI does not run Blender or connect to a provider.
+
+Provider decisions:
+- Kaggle is disqualified for DARK TRACE commercial production rendering. Current Kaggle Terms describe use as personal non-commercial; recent Kaggle staff guidance says image-generation services and compute farming are not appropriate for its free compute. Do not build or activate a Kaggle render worker for this workload.
+- SheepIt is the best Blender-specific candidate found, but remains disabled. It uses points earned by contributing compute; projects can pause when point balance goes sufficiently negative; scene files/frames are distributed to community worker machines; and arbitrary owner render scripts are not executed. The current procedural scene must be baked into a self-contained .blend. Owner has no authorized worker computer at this stage, and no private NOCT/project assets are approved for third-party processing.
+- Google Colab Free remains restricted/unapproved for unattended commercial production. Oracle Always Free remains a CPU-only candidate requiring billing and terms verification. GitHub Actions remains CI-only. NVIDIA Brev is not a guaranteed free compute provider.
+
+Current limitations:
+- No provider is connected or active.
+- SQLite is a local single-coordinator store, not a distributed database.
+- Lease primitives are not yet integrated with live worker adapters.
+- Remote artifact download/provenance and real distributed execution are not implemented.
+- No Blender runtime/render or MP4 has been produced.
+- PR #11 remains draft and unmerged.
+
+Next gate: resolve a policy-compliant Blender scene creation and execution route; test SheepIt only with a disposable non-confidential project after contribution feasibility and owner approval for third-party processing; implement a provider adapter only if current terms, data exposure, cost, and integration are acceptable. No paid fallback.
