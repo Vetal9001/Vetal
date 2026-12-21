@@ -13,8 +13,8 @@ import bpy
 
 def asset_record(owner: str, item, path_attr: str = "filepath") -> dict:
     raw_path = getattr(item, path_attr, "") or ""
-    if not raw_path:
-        return {"owner": owner, "name": getattr(item, "name", ""), "path": "", "exists": True, "packed": True}
+    if not raw_path or raw_path.startswith("<"):
+        return {"owner": owner, "name": getattr(item, "name", ""), "path": raw_path, "exists": True, "packed": True}
     absolute = Path(bpy.path.abspath(raw_path))
     packed = getattr(item, "packed_file", None) is not None
     return {
