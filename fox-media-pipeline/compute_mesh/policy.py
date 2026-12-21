@@ -1,0 +1,34 @@
+"""Fail-closed provider and cost eligibility policy."""
+from __future__ import annotations
+
+from dataclasses import dataclass
+
+from .models import Provider, Task
+
+
+@dataclass(frozen=True)
+class Eligibility:
+    allowed: bool
+    reason: str
+
+
+def evaluate_provider(provider: Provider, task: Task) -> Eligibility:
+    checks = (
+        (provider.enabled, "provider adapter is disabled"),
+        (provider.owner_authorized, "provider has not been owner-authorized"),
+        (provider.terms_reviewed, "provider terms have not been reviewed"),
+        (provider.automation_permitted, "automation is not confirmed as permitted"),
+        (provider.commercial_use_permitted, "commercial use is not confirmed as permitted"),
+        (provider.free_capacity_confirmed, "free capacity is not confirmed"),
+        (provider.billing_behavior_verified, "billing behavior is not verified"),
+        (not provider.requires_payment_method, "provider requires a payment method"),
+        (not provider.uses_trial_or_promotional_credit, "trial/promotional credit is not zero-cost capacity"),
+        (not provider.may_generate_overage, "provider may generate billable overage"),
+        (task.workload.value in provider.supports_workloads, "workload is not supported"),
+        (provider.supports_checkpointing, "checkpointing is unavailable"),
+        (provider.supports_artifact_export, "artifact export is unavailable"),
+    )
+    for passed, reason in checks:
+        if not passed:
+            return Eligibility(False, reason)
+    return Eligibility(True, "eligible under the configured zero-cost policy")
