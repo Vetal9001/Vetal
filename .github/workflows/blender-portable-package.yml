@@ -5,6 +5,12 @@ on:
     paths:
       - "fox-media-pipeline/blender/**"
       - ".github/workflows/blender-portable-package.yml"
+  push:
+    branches:
+      - "fox-media/blender-module-bootstrap-2026-12-20"
+    paths:
+      - "fox-media-pipeline/blender/**"
+      - ".github/workflows/blender-portable-package.yml"
   workflow_dispatch:
 
 permissions:
