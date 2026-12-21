@@ -31,6 +31,8 @@ class ComputeMesh:
     def eligible_providers(self, task: Task) -> list[Provider]:
         eligible = []
         for provider in self.providers.values():
+            if provider.provider_id in task.failed_providers:
+                continue
             result = evaluate_provider(provider, task)
             self._audit("eligibility", provider.provider_id, result.reason)
             if result.allowed:
@@ -73,6 +75,7 @@ class ComputeMesh:
         if task.active_provider != provider_id:
             raise ValueError("failure does not match the active provider lease")
         task.active_provider = None
+        task.failed_providers.add(provider_id)
         pending = [chunk for chunk in task.chunks if chunk not in task.completed_chunks]
         exhausted = [chunk for chunk in pending
                      if task.attempts.get(chunk, 0) >= task.max_attempts_per_chunk]
