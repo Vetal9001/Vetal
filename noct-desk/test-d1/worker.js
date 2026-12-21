@@ -112,23 +112,70 @@ export async function round(rawDb, env, scenario, n, roundNo) {
   return { scenario, n, round: roundNo, ok: r.ok, why: r.why.join('; '), crashed, batchErrors: db.m.batchErrors, read: db.m.read, written: db.m.written };
 }
 
+// R5 isolation (fail closed): the harness wipes tables, so it runs only against a database that was explicitly created for
+// it (marker row from harness_schema.sql), with HARNESS_ISOLATED="yes", and that holds no non-harness drafts.
+export const MARKER = 'NOCT-DESK-TEST-DB';
+export async function assertIsolated(env) {
+  if (env.HARNESS_ISOLATED !== 'yes') return 'HARNESS_ISOLATED is not "yes"';
+  try {
+    const m = await env.DB.prepare('SELECT value FROM harness_marker').first();
+    if (!m || m.value !== MARKER) return 'marker row missing';
+    const foreign = await env.DB.prepare("SELECT COUNT(*) AS n FROM drafts WHERE id NOT LIKE 'r%'").first();
+    if (foreign.n > 0) return `${foreign.n} drafts were not created by the harness`;
+  } catch (e) { return `isolation check failed: ${e.message}`; }
+  return null;
+}
+
+// R5 global budget. Each round RESERVES its worst case in `results` before it runs, so a round that throws still counts
+// and is not retried for free. Dead-man switch: rounds run only while control.allow_until is in the future; the operator's
+// account monitor (tools/d1_budget_monitor.py) extends it only while the ACCOUNT totals are below their limits.
+export const RESERVE = { read: 2000, written: 120 };
+export function budgetFor(env) {
+  const scale = env.HARNESS_LOCAL === 'yes' ? Number(env.BUDGET_SCALE || 1) : 1; // only the local config may raise it
+  return Object.fromEntries(Object.entries(BUDGET).map(([k, v]) => [k, v * scale]));
+}
+
+export async function runBatch(env, nowMs = Date.now()) {
+  const refused = await assertIsolated(env);
+  if (refused) return { ran: 0, stopped: refused };
+  const db = env.DB;
+  const allow = await db.prepare("SELECT value FROM control WHERE key='allow_until'").first();
+  if (!allow || !(Date.parse(allow.value) > nowMs)) return { ran: 0, stopped: 'no current allow_until (dead-man switch)' };
+  // One run at a time: two overlapping cron events would otherwise wipe each other's tables mid-round.
+  const lock = await db.prepare("INSERT INTO control (key, value) VALUES ('lock', ?) ON CONFLICT(key) DO UPDATE SET value=excluded.value WHERE control.value < ?")
+    .bind(new Date(nowMs + 5 * 60_000).toISOString(), new Date(nowMs).toISOString()).run();
+  if (lock.meta.changes === 0) return { ran: 0, stopped: 'another run holds the lock' };
+  try { return await rounds(env, db, nowMs); } finally {
+    await db.prepare("DELETE FROM control WHERE key='lock'").run();
+  }
+}
+
+async function rounds(env, db, nowMs) {
+  const day = new Date(nowMs).toISOString().slice(0, 10);
+  const limits = budgetFor(env);
+  const flat = PLAN.flatMap(([s, n, k]) => Array.from({ length: k }, () => [s, n]));
+  let ran = 0;
+  while (ran < Number(env.ROUNDS_PER_RUN || 3)) {
+    const used = await db.prepare('SELECT COALESCE(SUM(read),0) r, COALESCE(SUM(written),0) w FROM results WHERE day=?').bind(day).first();
+    if (used.w + RESERVE.written > limits.writesPerDay || used.r + RESERVE.read > limits.readsPerDay) return { ran, stopped: 'daily budget' };
+    const i = (await db.prepare('SELECT COALESCE(MAX(i)+1,0) n FROM results').first()).n;
+    if (i >= flat.length) return { ran, stopped: 'plan complete' };
+    const [s, n] = flat[i];
+    // PRIMARY KEY on i: a second, overlapping invocation fails here, before it wipes or runs anything.
+    await db.prepare('INSERT INTO results (i, day, scenario, n, ok, why, crashed, batch_errors, read, written) VALUES (?,?,?,?,0,?,0,0,?,?)')
+      .bind(i, day, s, n, 'reserved: round did not finish', RESERVE.read, RESERVE.written).run();
+    const r = await round(db, env, s, n, i);
+    await db.prepare('UPDATE results SET ok=?, why=?, crashed=?, batch_errors=?, read=?, written=? WHERE i=?')
+      .bind(r.ok ? 1 : 0, r.why, r.crashed, r.batchErrors, r.read, r.written + 2, i).run();
+    ran++;
+    if (!r.ok) return { ran, stopped: `round ${i} failed: ${r.why}` };
+  }
+  return { ran, stopped: null };
+}
+
 export default {
   // Owner-approved runs only. Each scheduled event continues the plan where the last one stopped (progress in D1).
   async scheduled(event, env, ctx) {
-    ctx.waitUntil((async () => {
-      const db = env.DB;
-      const day = new Date().toISOString().slice(0, 10);
-      const used = await db.prepare('SELECT COALESCE(SUM(read),0) r, COALESCE(SUM(written),0) w FROM results WHERE day=?').bind(day).first();
-      if (used.w >= BUDGET.writesPerDay || used.r >= BUDGET.readsPerDay) return;      // daily budget reached: stop
-      const done = (await db.prepare('SELECT COUNT(*) n FROM results').first()).n;
-      const flat = PLAN.flatMap(([s, n, k]) => Array.from({ length: k }, () => [s, n]));
-      for (let i = done; i < Math.min(done + Number(env.ROUNDS_PER_RUN || 3), flat.length); i++) {
-        const [s, n] = flat[i];
-        const r = await round(db, env, s, n, i);
-        await db.prepare('INSERT INTO results (i, day, scenario, n, ok, why, crashed, batch_errors, read, written) VALUES (?,?,?,?,?,?,?,?,?,?)')
-          .bind(i, day, s, n, r.ok ? 1 : 0, r.why, r.crashed, r.batchErrors, r.read, r.written).run();
-        if (used.w + r.written >= BUDGET.writesHardStop || used.r + r.read >= BUDGET.readsHardStop) return;
-      }
-    })());
+    ctx.waitUntil(runBatch(env).then((r) => console.log(JSON.stringify(r))));
   },
 };

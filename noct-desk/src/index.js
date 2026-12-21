@@ -2,18 +2,7 @@
 // Setup-only secret: SETUP_KEY. Vars: OWNER_USER_ID, CHANNEL_ID, PUBLISH_ENABLED ("true"/"false"), BOT_ENABLED, SETUP_MODE,
 // WEBHOOK_URL (setup only: the cron registers the webhook itself while SETUP_MODE=true).
 import { handleWebhook, cron, safeEqual } from './desk.js';
-
-function tgClient(env) {
-  return async (method, payload) => {
-    const r = await fetch(`https://api.telegram.org/bot${env.BOT_TOKEN}/${method}`, {
-      method: 'POST',
-      headers: { 'content-type': 'application/json' },
-      body: JSON.stringify(payload),
-      signal: AbortSignal.timeout(8000),
-    });
-    return r.json();
-  };
-}
+import { tgClient } from './tg.js';
 
 function ctxFor(env, ctx) {
   return { env, db: env.DB, tg: tgClient(env), now: () => Date.now(), waitUntil: (fn) => ctx.waitUntil(fn()) };

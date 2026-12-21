@@ -224,17 +224,32 @@ async function planFor(kind, data, uid, c, now) {
         doneStmt(db, uid, "'applied'"),
       ];
     }
-    const res = text.match(/^\/resolve\s+(\S+)\s+(published|pending)$/);
+    const res = text.match(/^\/resolve\s+(\S+)\s+(published|pending)(?:\s+([1-9]\d{0,15}))?$/);
     if (res) {
-      const [, id, to] = res;
+      const [, id, to, msgArg] = res;
+      if (to === 'pending' && msgArg) return [reply('A message id is accepted only with "published". Nothing changed.'), doneStmt(db, uid, "'noop'")];
+      // R5 (F-R4-02): if Telegram ever confirmed a publication of this draft (SENT row), it must not be queued again.
+      const PROOF = "SELECT result FROM outbox WHERE draft_id=? AND class='ONCE' AND status='SENT' ORDER BY id DESC LIMIT 1";
+      if (to === 'pending') {
+        const proof = await db.prepare(PROOF).bind(id).first();
+        if (proof) {
+          return [
+            reply(`Draft ${id}: Telegram confirmed a publication (message ${proof.result}). It will NOT be queued again, to avoid a duplicate. Use /resolve ${id} published. To post the text again on purpose, send it as a new draft.`),
+            auditStmt(db, await auditRow(prev.hash, seq, ts, 'owner', 'resolve_pending_refused', id, { msg: Number(proof.result) || null })),
+            doneStmt(db, uid, "'rejected'"),
+          ];
+        }
+      }
       const newStatus = to === 'published' ? 'PUBLISHED' : 'PENDING';
       const nonce = to === 'pending' ? await nonceFor(env, uid, 'resolve') : null;
       const mark = 'EXISTS (SELECT 1 FROM drafts WHERE id=? AND last_update_id=?)';
+      // published: keep the Telegram message id (stored proof wins over the typed one) — closes AA-04 when an id exists.
+      const noProof = "NOT EXISTS (SELECT 1 FROM outbox WHERE draft_id=? AND class='ONCE' AND status='SENT')";
       const st = [
         // pending: version+1, so a later re-approval gets a fresh outbox id (cron:<id>:<version>) instead of colliding
         // with the old UNKNOWN row and leaving the draft stuck in PUBLISHING (FM-SYS-001 finding NDX-01).
-        db.prepare("UPDATE drafts SET status=?, nonce=?, created_at=CASE WHEN ?='PENDING' THEN ? ELSE created_at END, version=CASE WHEN ?='PENDING' THEN version+1 ELSE version END, last_update_id=? WHERE id=? AND status='UNKNOWN'")
-          .bind(newStatus, nonce, newStatus, ts, newStatus, uid, id),
+        db.prepare(`UPDATE drafts SET status=?, nonce=?, created_at=CASE WHEN ?='PENDING' THEN ? ELSE created_at END, version=CASE WHEN ?='PENDING' THEN version+1 ELSE version END, published_msg=CASE WHEN ?='PUBLISHED' THEN COALESCE((SELECT CAST(result AS INTEGER) FROM outbox WHERE draft_id=drafts.id AND class='ONCE' AND status='SENT' ORDER BY id DESC LIMIT 1), ?) ELSE published_msg END, last_update_id=? WHERE id=? AND status='UNKNOWN' AND (?!='PENDING' OR ${noProof})`)
+          .bind(newStatus, nonce, newStatus, ts, newStatus, newStatus, msgArg ? Number(msgArg) : null, uid, id, newStatus, id),
         auditStmt(db, await auditRow(prev.hash, seq, ts, 'owner', `resolve_${to}`, id, null), mark, [id, uid]),
         outboxStmt(db, `${uid}:reply`, 'sendMessage', toOwner(env, `Draft ${id} marked ${newStatus}.`), SAFE, now, id, mark, [id, uid]),
         outboxStmt(db, `${uid}:reply`, 'sendMessage', toOwner(env, `Draft ${id} is not UNKNOWN. Nothing changed.`), SAFE, now, id, 'NOT ' + mark, [id, uid]),
@@ -244,7 +259,7 @@ async function planFor(kind, data, uid, c, now) {
       return st;
     }
     if (!text || text.startsWith('/')) {
-      return [reply('Send the exact post text to create a draft. Commands: /status /pause /resume /resolve <id> published|pending'), doneStmt(db, uid, "'noop'")];
+      return [reply('Send the exact post text to create a draft. Commands: /status /pause /resume /resolve <id> published [message id] | pending'), doneStmt(db, uid, "'noop'")];
     }
     if (text.length > MAX_BODY) {
       return [reply(`Draft too long (${text.length} > ${MAX_BODY} characters). Nothing saved.`), doneStmt(db, uid, "'noop'")];
@@ -391,7 +406,11 @@ export async function drainOutbox(c, limit = 20) {
           db.prepare(`UPDATE drafts SET status='FAILED', error=? WHERE id=? AND status='PUBLISHING' AND 'cron:' || id || ':' || version = ?`).bind(desc, r.draft_id, r.id),
           db.prepare("UPDATE outbox SET status='FAILED', result=? WHERE id=? AND status IN ('SENDING','UNKNOWN')").bind(desc, r.id),
         ]);
-      } catch { /* stays SENDING -> UNKNOWN */ }
+      } catch {
+        // R5: keep Telegram's refusal with one single-row write (mirrors the SENT fallback). The draft stays PUBLISHING and
+        // step 5b then reports it as "Telegram refused", instead of a less precise UNKNOWN after 10 minutes.
+        try { await db.prepare("UPDATE outbox SET status='FAILED', result=? WHERE id=? AND status='SENDING'").bind(desc, r.id).run(); } catch { /* stays SENDING -> UNKNOWN */ }
+      }
     }
   }
 }
@@ -421,8 +440,10 @@ export async function cron(c) {
   const unacked = (await db.prepare("SELECT o.id AS oid, o.draft_id AS id, o.result AS msg FROM outbox o JOIN drafts d ON d.id=o.draft_id WHERE o.class='ONCE' AND o.status='SENT' AND NOT EXISTS (SELECT 1 FROM outbox n WHERE n.id = 'late:' || o.id) AND NOT (d.status='PUBLISHING' AND o.id = 'cron:' || d.id || ':' || d.version) AND NOT (d.status='PUBLISHED' AND IFNULL(d.published_msg, -1) = CAST(o.result AS INTEGER)) LIMIT 5").all()).results;
   for (const u of unacked) {
     const prev = await lastAudit(db);
-    const fresh = "NOT EXISTS (SELECT 1 FROM outbox WHERE id=?) AND EXISTS (SELECT 1 FROM outbox WHERE id=? AND status='SENT')";
-    const fp = [`late:${u.oid}`, u.oid];
+    // R5: the SELECT's exclusions are re-checked inside the transaction, so 2b can never act on a row that step 5a or a
+    // normal publication handles by the time this batch commits.
+    const fresh = "NOT EXISTS (SELECT 1 FROM outbox WHERE id=?) AND EXISTS (SELECT 1 FROM outbox WHERE id=? AND status='SENT') AND NOT EXISTS (SELECT 1 FROM drafts x WHERE x.id=? AND ((x.status='PUBLISHING' AND 'cron:' || x.id || ':' || x.version = ?) OR (x.status='PUBLISHED' AND x.published_msg = CAST(? AS INTEGER))))";
+    const fp = [`late:${u.oid}`, u.oid, u.id, u.oid, u.msg];
     try {
       await db.batch([
         auditStmt(db, await auditRow(prev.hash, prev.seq + 1, iso(now), 'cron', 'late_proof', u.id, { msg: Number(u.msg) || null, row: u.oid, recovered: true }), fresh, fp),
