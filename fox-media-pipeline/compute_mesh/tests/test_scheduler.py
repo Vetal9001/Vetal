@@ -8,7 +8,7 @@ from compute_mesh import ComputeMesh, Provider, StateStore, Task, TaskState, Wor
 
 def provider(name, priority=10, **overrides):
     values = dict(
-        provider_id=name, display_name=name, enabled=True,
+        provider_id=name, display_name=name, enabled=True, provider_status="approved",
         owner_authorized=True, terms_reviewed=True,
         automation_permitted=True, commercial_use_permitted=True,
         free_capacity_confirmed=True, billing_behavior_verified=True,
@@ -31,6 +31,24 @@ class ComputeMeshTests(unittest.TestCase):
         mesh.register_provider(provider("fast", 1))
         mesh.submit(task())
         self.assertEqual(mesh.dispatch_plan("task-1"), {"fast": ["chunk-a", "chunk-b"]})
+
+    def test_blocks_unapproved_provider_status(self):
+        mesh = ComputeMesh()
+        mesh.register_provider(provider("candidate", provider_status="candidate"))
+        mesh.submit(task())
+        self.assertEqual(mesh.dispatch_plan("task-1"), {})
+
+    def test_blocks_third_party_processing_without_owner_approval(self):
+        mesh = ComputeMesh()
+        mesh.register_provider(provider("shared-farm", third_party_worker_processing=True))
+        mesh.submit(task())
+        self.assertEqual(mesh.dispatch_plan("task-1"), {})
+
+    def test_blocks_barter_compute_without_available_contribution(self):
+        mesh = ComputeMesh()
+        mesh.register_provider(provider("barter", requires_non_monetary_contribution=True))
+        mesh.submit(task())
+        self.assertEqual(mesh.dispatch_plan("task-1"), {})
 
     def test_blocks_when_cost_state_is_unknown(self):
         mesh = ComputeMesh()
