@@ -25,6 +25,8 @@ def evaluate_provider(provider: Provider, task: Task) -> Eligibility:
         (not provider.uses_trial_or_promotional_credit, "trial/promotional credit is not zero-cost capacity"),
         (not provider.may_generate_overage, "provider may generate billable overage"),
         (task.workload.value in provider.supports_workloads, "workload is not supported"),
+        (set(task.required_capabilities).issubset(set(provider.capabilities)), "required compute capabilities are unavailable"),
+        (task.data_classification in provider.allowed_data_classifications, "task data classification is not allowed"),
         (provider.supports_checkpointing, "checkpointing is unavailable"),
         (provider.supports_artifact_export, "artifact export is unavailable"),
     )
