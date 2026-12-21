@@ -44,6 +44,8 @@ class Provider:
     uses_trial_or_promotional_credit: bool = False
     may_generate_overage: bool = True
     supports_workloads: tuple[str, ...] = ()
+    capabilities: tuple[str, ...] = ()
+    allowed_data_classifications: tuple[str, ...] = ("public",)
     supports_checkpointing: bool = False
     supports_artifact_export: bool = False
     priority: int = 100
