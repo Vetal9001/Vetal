@@ -138,12 +138,47 @@ class ComputeMeshTests(unittest.TestCase):
             first.submit(task())
             first.register_provider(provider("worker"))
             first.dispatch_plan("task-1")
-            first.mark_chunk_complete("task-1", "chunk-a", "a" * 64)
+            first.mark_chunk_complete("task-1", "chunk-a", "a" * 64, first.tasks["task-1"].active_lease_id)
 
             restarted = ComputeMesh(state_store=StateStore(Path(tmp) / "state.sqlite3"))
             restarted.submit(task())
             self.assertEqual(restarted.tasks["task-1"].completed_chunks, {"chunk-a": "a" * 64})
             self.assertEqual(restarted.tasks["task-1"].state, TaskState.CHECKPOINTED)
+
+    def test_stateful_dispatch_acquires_exclusive_lease_and_blocks_duplicate(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            store = StateStore(Path(tmp) / "state.sqlite3")
+            mesh = ComputeMesh(state_store=store)
+            mesh.register_provider(provider("worker"))
+            mesh.submit(task())
+            self.assertEqual(mesh.dispatch_plan("task-1"), {"worker": ["chunk-a", "chunk-b"]})
+            self.assertIsNotNone(mesh.tasks["task-1"].active_lease_id)
+            self.assertEqual(mesh.dispatch_plan("task-1"), {})
+
+    def test_stateful_worker_must_present_current_lease_token(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            store = StateStore(Path(tmp) / "state.sqlite3")
+            mesh = ComputeMesh(state_store=store)
+            mesh.register_provider(provider("worker"))
+            mesh.submit(task())
+            mesh.dispatch_plan("task-1")
+            with self.assertRaises(ValueError):
+                mesh.mark_chunk_complete("task-1", "chunk-a", "a" * 64, "stale-token")
+            lease = mesh.tasks["task-1"].active_lease_id
+            mesh.mark_chunk_complete("task-1", "chunk-a", "a" * 64, lease)
+            self.assertIn("chunk-a", mesh.tasks["task-1"].completed_chunks)
+
+    def test_expired_worker_lease_fails_over_to_next_provider(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            store = StateStore(Path(tmp) / "state.sqlite3")
+            mesh = ComputeMesh(state_store=store, lease_ttl_seconds=900)
+            mesh.register_provider(provider("worker-a", 1))
+            mesh.register_provider(provider("worker-b", 2))
+            mesh.submit(task())
+            mesh.dispatch_plan("task-1")
+            store.expire_leases(now=__import__("time").time() + 10_000)
+            self.assertEqual(mesh.dispatch_plan("task-1"), {"worker-b": ["chunk-a", "chunk-b"]})
+            self.assertIn("worker-a", mesh.tasks["task-1"].failed_providers)
 
     def test_disabled_provider_is_never_selected(self):
         mesh = ComputeMesh()
