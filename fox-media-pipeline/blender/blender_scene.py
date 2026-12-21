@@ -108,7 +108,7 @@ def build_scene(cfg,out,preview,package_only=False):
     if cfg["engine"]=="CYCLES":
         scene.render.engine="CYCLES"; scene.cycles.samples=int(cfg["samples"]); scene.cycles.use_denoising=True
     w,h=cfg["resolution"]; scene.render.resolution_x=w; scene.render.resolution_y=h
-    scene.render.resolution_percentage=100 if package_only else (25 if preview else 100)
+    scene.render.resolution_percentage=100 if package_only else (50 if preview else 100)
     scene.render.fps=int(cfg["fps"]); scene.frame_start=1
     scene.frame_end=max(1,int(round(cfg["fps"]*cfg["duration_seconds"])))
     scene.render.image_settings.file_format="PNG"; scene.render.image_settings.color_mode="RGB"
