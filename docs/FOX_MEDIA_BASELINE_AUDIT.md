@@ -557,7 +557,7 @@ A local/test-only compute scheduler core has been added in the FOX COMPUTE MESH 
 Implemented:
 - Fail-closed provider policy, including provider approval state, workload capability, data classification, commercial-use and automation gates, no payment method/trial/overage, third-party worker processing approval, and non-monetary contribution availability.
 - Deterministic provider selection, bounded retries, provider failover, idempotent task submission, and completed-chunk preservation.
-- Optional SQLite task persistence, restart restoration, durable audit events, and expiring exclusive worker-lease primitives.
+- Optional SQLite task persistence, restart restoration, durable audit events, and expiring exclusive worker leases integrated into stateful scheduler dispatch; stale worker checkpoint submissions are rejected.
 - Local artifact verification against actual file bytes, with path traversal and symlink rejection.
 - SheepIt Blender scene preflight and Blender-side asset inventory probe. These do not connect to or upload to the service.
 - CI on commit 98d5496134311518f68145a8a465d4559ce07df4 passed syntax/registry validation and 28 unit tests. The CI does not run Blender or connect to a provider.
@@ -570,7 +570,7 @@ Provider decisions:
 Current limitations:
 - No provider is connected or active.
 - SQLite is a local single-coordinator store, not a distributed database.
-- Lease primitives are not yet integrated with live worker adapters.
+- Live provider worker adapters and remote execution are not implemented; integrated lease handling currently applies to the local scheduler core only.
 - Remote artifact download/provenance and real distributed execution are not implemented.
 - No Blender runtime/render or MP4 has been produced.
 - PR #11 remains draft and unmerged.
