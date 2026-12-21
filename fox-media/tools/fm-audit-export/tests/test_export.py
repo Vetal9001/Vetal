@@ -185,13 +185,14 @@ class ExportTests(unittest.TestCase):
         self.assertEqual(code, 2, "T8")
         self.assertTrue(any(f["path"] == "tests/clip.mp4" and f["rule"] == "github_token" for f in m["security_findings"]))
 
-    def test_jpeg_included_with_metadata_warning(self):
-        (self.src / "docs" / "photo.jpg").write_bytes(b"\xff\xd8\xff\xe0fakejpeg\xff\xd9")
+    def test_unchecked_media_included_with_warning(self):
+        (self.src / "docs" / "photo.heic").write_bytes(b"\x00\x00\x00\x18ftypheic fake")
         code, d, m = self.run_export()
-        f = [x for x in m["files"] if x["path"] == "docs/photo.jpg"][0]
-        self.assertEqual((f["scan_class"], f["status"]), ("MEDIA_META_UNCHECKED", "included"), "T9")
+        f = [x for x in m["files"] if x["path"] == "docs/photo.heic"][0]
+        self.assertEqual((f["scan_class"], f["verification"], f["status"]), ("MEDIA_META_UNCHECKED", "NONE", "included"), "T9")
         self.assertEqual(m["status"], "PASS_WITH_WARNINGS")
-        self.assertTrue(any("photo.jpg" in w and "metadata not verified" in w for w in m["warnings"]))
+        self.assertFalse(m["complete_verification"])
+        self.assertTrue(any("photo.heic" in w and "metadata not verified" in w.lower() for w in m["warnings"]))
 
     def test_secret_named_file_not_read(self):
         (self.src / ".env").write_text(f"T={FAKE_GH}\n")

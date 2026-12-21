@@ -1,25 +1,24 @@
 #!/usr/bin/env python3
-"""FM-AUDIT-EXPORT v1.1 -- one-command audit package builder for FOX MEDIA.
+"""FM-AUDIT-EXPORT v1.2 -- one-command audit package builder for FOX MEDIA.
 
-Builds ZIP archives for the independent ChatGPT audit from a project folder
-(e.g. the NOCT character package) without touching the originals.
-
-    python3 export.py                  # project "noct", settings from config.json
+    python3 export.py                       # project "noct", settings from config.json
     python3 export.py --project noct --source /path/to/copy --out /tmp/out
+    python3 export.py --verify <export folder>   # re-check a finished package
+    python3 export.py --strict              # anything not fully verified -> INCOMPLETE
 
-Pipeline:
-  inventory -> name-based exclusions (cache/temp/secret-named files)
-  -> per-file scan class (text / sniffed text / media metadata / unverified)
-  -> secret & personal-data scan (any finding stops the export, nothing written)
-  -> pack into archives under the size limit (oversize policy for big files)
-  -> verify every ZIP (CRC + SHA-256 of every member against the source)
-  -> verify split parts by reassembly -> verify originals unchanged
-  -> AUDIT_MANIFEST.json + AUDIT_SUMMARY.md
+Pipeline (v1.2):
+  1 snapshot  : inventory + stat of every source file; Git snapshot when the source is inside a Git repo
+  2 staging   : every file is copied ONCE into a private staging folder while hashing; stat before/after
+                the copy must match. Everything after this point reads only the staged copy (TOCTOU guard)
+  3 classify  : per-file scan class + verification level (fmae_scan); strict decoding, bounded parsers
+  4 gate      : any secret/PII finding -> BLOCKED_SECRET, nothing written
+  5 pack      : ZIPs built from the staged copies, size limit, oversize policy
+  6 verify    : every ZIP reopened: member set, duplicates, unsafe names, CRC, SHA-256 vs staged hash
+  7 re-check  : originals re-hashed (and Git snapshot re-taken); any change -> FAIL
+  8 manifest  : canonical JSON, sealed with manifest_sha256 (+ AUDIT_MANIFEST.sha256 file)
 
-Standard library only; ffmpeg/ffprobe are used when installed (media metadata
-check and review copies) and the tool degrades with warnings when they are not.
-Read-only access to the source folder.
-Exit codes: 0 PASS, 1 PASS_WITH_WARNINGS, 2 BLOCKED_SECRET, 3 FAIL.
+Exit codes: 0 PASS, 1 PASS_WITH_WARNINGS, 2 BLOCKED_SECRET, 3 FAIL, 4 INCOMPLETE (strict mode).
+PASS only if every included file is FULLY verified and there is no warning.
 """
 from __future__ import annotations
 
@@ -30,59 +29,32 @@ import json
 import os
 import re
 import shutil
-import struct
 import subprocess
 import sys
+import tempfile
 import zipfile
-import zlib
-from pathlib import Path
+from pathlib import Path, PurePosixPath
+
+HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE))
+import fmae_scan as S  # noqa: E402
+import fmae_integrity as I  # noqa: E402
 
 TOOL = "FM-AUDIT-EXPORT"
-TOOL_VERSION = "1.1.0"
-HERE = Path(__file__).resolve().parent
+TOOL_VERSION = "1.2.0"
 MB = 1024 * 1024
+EXIT = {"PASS": 0, "PASS_WITH_WARNINGS": 1, "BLOCKED_SECRET": 2, "FAIL": 3, "INCOMPLETE": 4}
 
-# Scan classes written to the manifest for every candidate file.
-TEXT_SCANNED = "TEXT_SCANNED"                  # known text type, full content scanned
-TEXT_SNIFFED = "TEXT_SNIFFED"                  # unknown type, valid UTF-8 text, scanned
-MEDIA_META_CHECKED = "MEDIA_META_CHECKED"      # media; embedded text metadata scanned
-MEDIA_META_UNCHECKED = "MEDIA_META_UNCHECKED"  # media; metadata could not be checked
-UNVERIFIED = "UNVERIFIED"                      # unknown binary / nested archive / unreadable
-
-# ---------------------------------------------------------------- secret rules
-# (name, regex). Values found are never printed or stored: only file, line, rule.
-SECRET_RULES = [
-    ("private_key_block", r"-----BEGIN (?:[A-Z ]+ )?PRIVATE KEY-----"),
-    ("aws_access_key", r"\b(?:AKIA|ASIA)[0-9A-Z]{16}\b"),
-    ("github_token", r"\b(?:ghp|gho|ghu|ghs|ghr)_[A-Za-z0-9]{36,}\b|\bgithub_pat_[A-Za-z0-9_]{60,}\b"),
-    ("openai_anthropic_key", r"\bsk-(?:ant-|proj-)?[A-Za-z0-9_\-]{20,}\b"),
-    ("google_api_key", r"\bAIza[0-9A-Za-z_\-]{35}\b"),
-    ("slack_token", r"\bxox[abprs]-[A-Za-z0-9\-]{10,}\b"),
-    ("stripe_key", r"\b(?:sk|rk)_(?:live|test)_[A-Za-z0-9]{16,}\b"),
-    ("telegram_bot_token", r"\b\d{8,10}:AA[A-Za-z0-9_\-]{33}\b"),
-    ("jwt", r"\beyJ[A-Za-z0-9_\-]{10,}\.eyJ[A-Za-z0-9_\-]{10,}\.[A-Za-z0-9_\-]{10,}\b"),
-    ("url_with_credentials", r"\b[a-z][a-z0-9+.\-]*://[^\s/:@'\"]+:[^\s/@'\"]{3,}@[^\s'\"]+"),
-    # key = "literal value" (not a function call, env lookup or placeholder)
-    ("hardcoded_credential",
-     r"(?i)\b[\w\-]*(?:api[_\-]?key|secret|passw(?:or)?d|pwd|token|auth[_\-]?key|access[_\-]?key|client[_\-]?secret|bearer)[\w\-]*"
-     r"\s*[:=]\s*['\"]([^'\"\s]{8,})['\"]"),
-    ("bearer_header", r"(?i)\bauthorization\s*[:=]\s*['\"]?bearer\s+[A-Za-z0-9._\-]{20,}"),
-]
-PII_RULES = [
-    ("email_address", r"\b[A-Za-z0-9._%+\-]+@[A-Za-z0-9.\-]+\.[A-Za-z]{2,}\b"),
-    ("phone_number", r"(?<![\w+])\+\d{1,3}[ \-]?\(?\d{2,4}\)?[ \-]?\d{3}[ \-]?\d{2,4}(?:[ \-]?\d{2,4})?\b"),
-    ("iban", r"\b[A-Z]{2}\d{2}(?: ?[A-Z0-9]{4}){3,7}\b"),
-    ("payment_card", r"\b(?:\d{4}[ \-]){3}\d{4}\b"),
-    ("gps_coordinates", r"(?i)\b(?:gps|location|latitude|longitude)\b[^\n]{0,20}[-+]?\d{1,3}\.\d{3,}"),
-]
-# Values that are obviously placeholders, not secrets.
-PLACEHOLDER = re.compile(r"(?i)^(?:x{4,}|\*{3,}|<[^>]+>|\$\{?[A-Z_]+\}?|changeme|example|your[_\-]?\w*|dummy|placeholder|redacted|none|null|test(?:ing)?)$")
-EMAIL_OK = re.compile(r"(?i)@(?:example\.(?:com|org|net)|anthropic\.com|users\.noreply\.github\.com)$")
-
-COMPILED = [(n, re.compile(p), "secret") for n, p in SECRET_RULES] + [(n, re.compile(p), "personal_data") for n, p in PII_RULES]
+# Test hooks: tests may register callables to simulate concurrent changes (TOCTOU tests).
+HOOKS: dict = {}
 
 
-# ---------------------------------------------------------------- helpers
+def _hook(name, *a):
+    fn = HOOKS.get(name)
+    if fn:
+        fn(*a)
+
+
 def glob_to_re(pattern: str) -> re.Pattern:
     """Posix glob with ** (any depth), * and ? (inside one path segment)."""
     out, i = [], 0
@@ -182,102 +154,28 @@ def entry(src: Path, p: Path, status: str, reason: str | None = None) -> dict:
 
 
 # ---------------------------------------------------------------- scanning
-def scan_lines(lines, rel: str, allow: list, where: str = "") -> list:
-    found = []
-    for ln, line in enumerate(lines, 1):
-        for name, rx, kind in COMPILED:
-            for m in rx.finditer(line):
-                val = m.group(m.lastindex) if m.lastindex else m.group(0)
-                if name == "hardcoded_credential" and PLACEHOLDER.match(val):
-                    continue
-                if name == "email_address" and EMAIL_OK.search(val):
-                    continue
-                if any(a.get("path") == rel and a.get("rule") == name and a.get("line") in (None, ln) for a in allow):
-                    continue
-                f = {"path": rel, "line": ln, "rule": name, "kind": kind, "sample": mask(val)}
-                if where:
-                    f["location"] = where
-                found.append(f)
-    return found
+
+def stat_sig(p: Path) -> tuple:
+    st = p.stat()
+    return (st.st_size, st.st_mtime_ns, st.st_ino)
 
 
-def scan_text_file(p: Path, rel: str, allow: list) -> list:
-    """Streamed line-by-line scan: no size limit, constant memory."""
-    with open(p, "r", encoding="utf-8", errors="replace", newline=None) as fh:
-        return scan_lines((line.rstrip("\n") for line in fh), rel, allow)
+def stage_copy(src_file: Path, dst: Path) -> tuple[str, int]:
+    """Copy src -> dst in one read pass, hashing the bytes actually written."""
+    dst.parent.mkdir(parents=True, exist_ok=True)
+    h, n = hashlib.sha256(), 0
+    with open(src_file, "rb") as fi, open(dst, "wb") as fo:
+        for chunk in iter(lambda: fi.read(MB), b""):
+            h.update(chunk); fo.write(chunk); n += len(chunk)
+    return h.hexdigest(), n
 
 
-def looks_like_text(p: Path, max_bytes: int) -> bool:
-    if p.stat().st_size > max_bytes:
-        return False
-    data = p.read_bytes()
-    if b"\x00" in data:
-        return False
+def find_git_root(p: Path) -> Path | None:
     try:
-        data.decode("utf-8")
-        return True
-    except UnicodeDecodeError:
-        return False
-
-
-def png_text_chunks(p: Path):
-    """Return list of (chunk_type, text) for tEXt/zTXt/iTXt/eXIf chunks, or None if not a valid PNG."""
-    out = []
-    with open(p, "rb") as f:
-        if f.read(8) != b"\x89PNG\r\n\x1a\n":
-            return None
-        while True:
-            head = f.read(8)
-            if len(head) < 8:
-                return None  # truncated: no IEND
-            length, ctype = struct.unpack(">I4s", head)
-            ctype = ctype.decode("latin-1")
-            if ctype in ("tEXt", "zTXt", "iTXt", "eXIf"):
-                data = f.read(length)
-                try:
-                    if ctype == "tEXt":
-                        out.append((ctype, data.replace(b"\x00", b": ").decode("latin-1")))
-                    elif ctype == "zTXt":
-                        key, _, rest = data.partition(b"\x00")
-                        out.append((ctype, key.decode("latin-1") + ": " + zlib.decompress(rest[1:]).decode("latin-1")))
-                    elif ctype == "iTXt":
-                        key, _, rest = data.partition(b"\x00")
-                        comp_flag, rest = rest[0], rest[2:]
-                        _lang, _, rest = rest.partition(b"\x00")
-                        _tkey, _, txt = rest.partition(b"\x00")
-                        txt = zlib.decompress(txt) if comp_flag else txt
-                        out.append((ctype, key.decode("latin-1") + ": " + txt.decode("utf-8", "replace")))
-                    else:  # raw EXIF block inside PNG: scan printable strings
-                        out.append((ctype, "\n".join(s.decode("ascii") for s in re.findall(rb"[\x20-\x7e]{4,}", data))))
-                except Exception:
-                    out.append((ctype, "<undecodable chunk>"))
-                f.read(4)  # CRC
-            else:
-                f.seek(length + 4, 1)
-            if ctype == "IEND":
-                return out
-
-
-def ffprobe_tags(p: Path):
-    """Return list of 'key: value' strings from container/stream tags, or None if ffprobe unavailable/failed."""
-    exe = tool_path("ffprobe")
-    if not exe:
+        r = subprocess.run(["git", "-C", str(p), "rev-parse", "--show-toplevel"], capture_output=True, text=True)
+        return Path(r.stdout.strip()) if r.returncode == 0 else None
+    except FileNotFoundError:
         return None
-    try:
-        r = subprocess.run([exe, "-v", "error", "-show_entries", "format_tags:stream_tags:format=format_name",
-                            "-of", "json", str(p)], capture_output=True, text=True, timeout=60)
-        if r.returncode != 0:
-            return None
-        js = json.loads(r.stdout or "{}")
-    except Exception:
-        return None
-    vals = []
-    for k, v in (js.get("format", {}).get("tags") or {}).items():
-        vals.append(f"{k}: {v}")
-    for s in js.get("streams", []):
-        for k, v in (s.get("tags") or {}).items():
-            vals.append(f"{k}: {v}")
-    return vals
 
 
 def ffprobe_info(p: Path) -> dict | None:
@@ -302,35 +200,7 @@ def ffprobe_info(p: Path) -> dict | None:
     return info
 
 
-def classify_and_scan(p: Path, rel: str, sha: str, cfg: dict, allow: list):
-    """Return (scan_class, findings, note)."""
-    sc = cfg["scan"]
-    ext = p.suffix.lower()
-    if ext in cfg["text_extensions"]:
-        return TEXT_SCANNED, scan_text_file(p, rel, allow), "full content scanned"
-    if ext in sc["nested_archive_extensions"]:
-        return UNVERIFIED, [], "nested archive: contents not inspected"
-    if ext == ".png":
-        chunks = png_text_chunks(p)
-        if chunks is None:
-            return UNVERIFIED, [], "not a valid/complete PNG"
-        found = []
-        for ctype, text in chunks:
-            found += scan_lines(text.splitlines(), rel, allow, where=f"PNG {ctype} chunk")
-        return MEDIA_META_CHECKED, found, f"PNG text chunks scanned ({len(chunks)})"
-    if ext in sc["ffprobe_extensions"]:
-        tags = ffprobe_tags(p)
-        if tags is None:
-            return MEDIA_META_UNCHECKED, [], "ffprobe unavailable or failed: metadata not verified"
-        return MEDIA_META_CHECKED, scan_lines(tags, rel, allow, where="container/stream tags"), f"container/stream tags scanned ({len(tags)})"
-    if ext in sc["meta_unchecked_extensions"]:
-        return MEDIA_META_UNCHECKED, [], "no free stdlib checker for this format (EXIF/GPS): metadata not verified"
-    if looks_like_text(p, int(sc["sniff_max_mb"] * MB)):
-        return TEXT_SNIFFED, scan_text_file(p, rel, allow), "unknown extension, UTF-8 text: content scanned"
-    return UNVERIFIED, [], "unknown binary type: content not inspected"
 
-
-# ---------------------------------------------------------------- packing
 def plan_archives(files: list, arch_cfg: list, prefix: str, cfg: dict):
     """Assign files to archives, split by size limit. Returns (plan, big_files, unassigned, warnings)."""
     limit = int(cfg["max_archive_mb"] * MB)
@@ -380,32 +250,46 @@ def write_zip(path: Path, files: list, src_of, cfg: dict):
 
 
 def verify_zip(path: Path, files: list) -> dict:
-    """Reopen archive, CRC-test all members, re-hash every member vs expected SHA-256."""
+    """Reopen archive and check: readable central directory, no duplicate or unsafe member names,
+    exact member set, CRC of every member, SHA-256 of every member vs expected (staged) hash."""
     res = {"crc_test": "FAIL", "members_expected": len(files), "members_found": 0, "sha256_match": 0, "errors": []}
     try:
         with zipfile.ZipFile(path) as z:
-            bad = z.testzip()
+            names = z.namelist()
+            res["members_found"] = len(names)
+            dups = sorted({n for n in names if names.count(n) > 1})
+            if dups:
+                res["errors"].append(f"duplicate members: {dups}")
+            unsafe = [n for n in names if n.startswith("/") or ".." in PurePosixPath(n).parts or "\\" in n]
+            if unsafe:
+                res["errors"].append(f"unsafe member paths: {unsafe}")
+            try:
+                bad = z.testzip()
+            except Exception as e:  # truncated / corrupted data
+                bad = f"<{type(e).__name__}: {e}>"
             if bad:
-                res["errors"].append(f"CRC error in {bad}")
+                res["errors"].append(f"CRC/read error in {bad}")
             else:
                 res["crc_test"] = "PASS"
-            names = set(z.namelist())
-            res["members_found"] = len(names)
+            nameset = set(names)
             for f in files:
-                if f["path"] not in names:
+                if f["path"] not in nameset:
                     res["errors"].append(f"missing member {f['path']}"); continue
                 h = hashlib.sha256()
-                with z.open(f["path"]) as m:
-                    for chunk in iter(lambda: m.read(MB), b""):
-                        h.update(chunk)
+                try:
+                    with z.open(f["path"]) as m:
+                        for chunk in iter(lambda: m.read(MB), b""):
+                            h.update(chunk)
+                except Exception as e:
+                    res["errors"].append(f"read error {f['path']}: {type(e).__name__}"); continue
                 if h.hexdigest() == f["sha256"]:
                     res["sha256_match"] += 1
                 else:
                     res["errors"].append(f"SHA-256 mismatch {f['path']}")
-            extra = names - {f["path"] for f in files}
+            extra = nameset - {f["path"] for f in files}
             if extra:
                 res["errors"].append(f"unexpected members: {sorted(extra)}")
-    except zipfile.BadZipFile as e:
+    except (zipfile.BadZipFile, OSError, EOFError) as e:
         res["errors"].append(f"bad zip: {e}")
     res["status"] = "PASS" if not res["errors"] and res["crc_test"] == "PASS" else "FAIL"
     return res
@@ -514,158 +398,226 @@ def run(args) -> int:
     limit = int(cfg["max_archive_mb"] * MB)
     allow = cfg["secret_scan"].get("allowlist", [])
     allow_unv = cfg["scan"].get("unverified_allowlist", [])
+    stage = Path(tempfile.mkdtemp(prefix="fmae_stage_"))
 
-    print(f"{TOOL} v{TOOL_VERSION} | project {proj['prefix']} v{version}")
+    print(f"{TOOL} v{TOOL_VERSION} | project {proj['prefix']} v{version}{' | STRICT' if args.strict else ''}")
     print(f"Source (read-only): {src}")
 
-    # 1. inventory + name-based exclusions
-    cands, excluded = inventory(src, cfg)
-    # 2. hash + classify + scan every candidate (before anything is written)
-    files, findings, warnings = [], [], []
-    for p in cands:
-        rel = p.relative_to(src).as_posix()
-        sha = sha256_file(p)
-        cls, found, note = classify_and_scan(p, rel, sha, cfg, allow)
-        rec = {"path": rel, "size": p.stat().st_size, "sha256": sha, "scan_class": cls, "scan_note": note}
-        findings += found
-        if cls == UNVERIFIED:
-            ok_listed = any(a.get("path") == rel and a.get("sha256") == sha for a in allow_unv)
-            if ok_listed:
-                warnings.append(f"{rel}: UNVERIFIED ({note}) - included by reviewed allowlist entry")
-            elif cfg["scan"]["unknown_policy"] == "include_with_warning":
-                warnings.append(f"{rel}: UNVERIFIED ({note}) - included because unknown_policy=include_with_warning")
-            else:
-                excluded.append({**rec, "status": "excluded", "reason": f"UNVERIFIED: {note} (unknown_policy=exclude)"})
-                warnings.append(f"{rel}: UNVERIFIED ({note}) - excluded")
-                continue
-        elif cls == MEDIA_META_UNCHECKED:
-            warnings.append(f"{rel}: metadata not verified ({note}) - included")
-        elif cls == TEXT_SNIFFED:
-            warnings.append(f"{rel}: unknown extension, detected as text and scanned")
-        files.append(rec)
-    flagged = sorted({f["path"] for f in findings})
-
     manifest = {
-        "tool": TOOL, "tool_version": TOOL_VERSION,
+        "tool": TOOL, "tool_version": TOOL_VERSION, "manifest_format": 2,
         "project": proj["name"], "project_key": args.project, "package_version": version,
         "export_date_utc": now.isoformat(timespec="seconds"),
         "source_folder": proj["source"] if not args.source else "(custom --source)",
         "limits": {"max_archive_mb": cfg["max_archive_mb"], "oversize_policy": policy,
-                   "unknown_policy": cfg["scan"]["unknown_policy"]},
-        "scan_class_counts": {}, "archives": [], "files": [], "withheld": [], "derived_files": [],
-        "excluded": excluded, "warnings": warnings, "security_findings": findings,
-        "originals_unchanged": None, "status": None,
+                   "unknown_policy": cfg["scan"]["unknown_policy"], "strict": bool(args.strict)},
+        "git": None, "scan_class_counts": {}, "verification_counts": {}, "complete_verification": None,
+        "archives": [], "files": [], "withheld": [], "derived_files": [], "excluded": [], "warnings": [],
+        "errors": [], "security_findings": [], "originals_unchanged": None, "status": None,
     }
-    for f in files:
-        manifest["scan_class_counts"][f["scan_class"]] = manifest["scan_class_counts"].get(f["scan_class"], 0) + 1
+    try:
+        # 1. snapshot
+        groot = find_git_root(src)
+        snap = None
+        if groot:
+            rel_scope = os.path.relpath(src, groot)
+            snap = I.git_snapshot(groot, [rel_scope])
+            manifest["git"] = {k: snap[k] for k in ("commit", "branch", "branch_head", "clean", "modified", "staged",
+                                                    "untracked", "ignored", "tracked_count", "taken_utc")}
+            manifest["git"]["scope"] = rel_scope
+            if not snap["clean"]:
+                manifest["warnings"].append(f"Git scope not clean: modified {len(snap['modified'])}, staged {len(snap['staged'])}, untracked {len(snap['untracked'])}")
+        cands, excluded = inventory(src, cfg)
+        manifest["excluded"] = excluded
+        sig0 = {p: stat_sig(p) for p in cands}
+        _hook("after_inventory", src)
 
-    if findings and cfg["secret_scan"].get("stop_on_finding", True):
-        manifest["status"] = "BLOCKED_SECRET"
+        # 2. staging
+        files = []
+        for p in cands:
+            rel = p.relative_to(src).as_posix()
+            if not p.exists():
+                manifest["errors"].append(f"{rel}: disappeared between inventory and staging"); continue
+            sha, n = stage_copy(p, stage / rel)
+            if stat_sig(p) != sig0[p] or n != sig0[p][0]:
+                manifest["errors"].append(f"{rel}: changed while being staged (size/mtime/inode differ)")
+            files.append({"path": rel, "size": n, "sha256": sha})
+        _hook("after_stage", src)
+
+        # 3. classify + scan the STAGED copies
+        findings, kept = [], []
         for f in files:
-            manifest["files"].append({**f, "status": "blocked" if f["path"] in flagged else "not_exported"})
-        finish(out, manifest)
-        print("\nEXPORT STOPPED: potential secret / personal data found. No archives were created.")
-        for f in findings:
-            loc = f" [{f['location']}]" if f.get("location") else ""
-            print(f"  ! {f['path']}:{f['line']}{loc}  rule={f['rule']} ({f['kind']})  value={f['sample']}")
-        print("Fix or remove the value in the source (owner decision), or add a reviewed allowlist entry in config.json.")
-        print(f"Manifest: {out / 'AUDIT_MANIFEST.json'}")
-        return 2
+            cls, found, note = S.classify_and_scan(stage / f["path"], f["path"], cfg, allow)
+            f.update({"scan_class": cls, "verification": S.LEVEL[cls], "scan_note": note})
+            findings += found
+            if cls == S.UNVERIFIED:
+                ok_listed = any(a.get("path") == f["path"] and a.get("sha256") == f["sha256"] for a in allow_unv)
+                if ok_listed:
+                    manifest["warnings"].append(f"{f['path']}: UNVERIFIED ({note}) - included by reviewed allowlist entry")
+                elif cfg["scan"]["unknown_policy"] == "include_with_warning":
+                    manifest["warnings"].append(f"{f['path']}: UNVERIFIED ({note}) - included (unknown_policy=include_with_warning)")
+                else:
+                    excluded.append({**f, "status": "excluded", "reason": f"UNVERIFIED: {note}"})
+                    manifest["warnings"].append(f"{f['path']}: UNVERIFIED ({note}) - excluded")
+                    continue
+            elif cls == S.MEDIA_META_UNCHECKED:
+                manifest["warnings"].append(f"{f['path']}: metadata NOT verified ({note}) - included, verification NONE")
+            elif cls == S.TEXT_SNIFFED:
+                manifest["warnings"].append(f"{f['path']}: unknown extension, strict text, scanned")
+            kept.append(f)
+        files = kept
+        manifest["security_findings"] = findings
+        for f in files:
+            manifest["scan_class_counts"][f["scan_class"]] = manifest["scan_class_counts"].get(f["scan_class"], 0) + 1
+            manifest["verification_counts"][f["verification"]] = manifest["verification_counts"].get(f["verification"], 0) + 1
 
-    # 3. plan archives
-    plan, bigs, unassigned, warns = plan_archives(files, proj["archives"], proj["prefix"], cfg)
-    manifest["warnings"] += warns
-    for u in unassigned:
-        manifest["warnings"].append(f"{u['path']} matched no archive rule -> not exported")
-    for e in excluded:
-        if "secret" in e.get("reason", ""):
-            manifest["warnings"].append(f"{e['path']} excluded by secret/private-config name rule (not read)")
+        # 4. gate
+        if findings and cfg["secret_scan"].get("stop_on_finding", True):
+            flagged = {x["path"] for x in findings}
+            manifest["files"] = [{**f, "status": "blocked" if f["path"] in flagged else "not_exported"} for f in files]
+            manifest["status"] = "BLOCKED_SECRET"
+            finish(out, manifest)
+            print("\nEXPORT STOPPED: potential secret / personal data found. No archives were created.")
+            for x in findings:
+                loc = f" [{x['location']}]" if x.get("location") else ""
+                print(f"  ! {x['path']}:{x['line']}{loc}  rule={x['rule']} ({x['kind']})  value={x['sample']}")
+            print(f"Manifest: {out / 'AUDIT_MANIFEST.json'}")
+            return EXIT["BLOCKED_SECRET"]
 
-    ok = True
-    file_status = {}
-    work = out / ".work"
+        # 5. pack
+        plan, bigs, unassigned, warns = plan_archives(files, proj["archives"], proj["prefix"], cfg)
+        manifest["warnings"] += warns
+        for u in unassigned:
+            manifest["warnings"].append(f"{u['path']} matched no archive rule -> not exported")
+        for e in excluded:
+            if "secret" in e.get("reason", ""):
+                manifest["warnings"].append(f"{e['path']} excluded by secret/private-config name rule (not read)")
+        ok = not manifest["errors"]
+        file_status, work = {}, out / ".work"
+        for a, x in bigs:
+            base_name = f"{proj['prefix']}_{a['id']}"
+            stem = re.sub(r"[^A-Za-z0-9_\-]+", "_", Path(x["path"]).stem)
+            lim_txt = f"{cfg['max_archive_mb']} MB limit"
+            if policy in ("own_archive", "split_bytes"):
+                plan.append({"archive": f"{base_name}_BIG_{stem}.zip", "group": a["id"],
+                             "title": a["title"] + " (large file, separate archive)", "files": [x], "kind": "big"})
+                manifest["warnings"].append(f"{x['path']} ({human(x['size'])}) exceeds the {lim_txt} -> own archive"
+                                            + (", split into byte chunks" if policy == "split_bytes" else " (archive exceeds the limit)"))
+                continue
+            info = ffprobe_info(stage / x["path"]) if Path(x["path"]).suffix.lower() in cfg["scan"]["ffprobe_extensions"] else None
+            manifest["withheld"].append({"path": x["path"], "size": x["size"], "sha256": x["sha256"], "reason": f"exceeds the {lim_txt}",
+                                         "media_info": info, "available": "original kept unchanged in the project folder; can be provided on request"})
+            file_status[x["path"]] = ("withheld_oversize", None)
+            msg = f"{x['path']} ({human(x['size'])}) exceeds the {lim_txt} -> original withheld (SHA-256 in manifest)"
+            if policy == "withhold_review_copy" and Path(x["path"]).suffix.lower() in cfg["review_copy"]["video_extensions"]:
+                work.mkdir(exist_ok=True)
+                rp = Path(x["path"])
+                rel_rc = (rp.parent / f"{rp.stem}_REVIEW-COPY.mp4").as_posix()
+                tmp = work / f"{stem}_REVIEW-COPY.mp4"
+                res = make_review_copy(stage / x["path"], tmp, limit - 64 * 1024, cfg)
+                if res["status"] == "PASS":
+                    d = {"path": rel_rc, "size": tmp.stat().st_size, "sha256": sha256_file(tmp),
+                         "label": "REVIEW COPY - NOT ORIGINAL - not valid for technical QC (bitrate/resolution reduced)",
+                         "derived_from": x["path"], "derived_from_sha256": x["sha256"], "encode": res,
+                         "scan_class": S.MEDIA_META_CHECKED, "verification": S.FULL, "scan_note": "created by this tool, metadata stripped"}
+                    manifest["derived_files"].append(d)
+                    plan.append({"archive": f"{base_name}_REVIEW_{stem}.zip", "group": a["id"],
+                                 "title": a["title"] + " (review copy of oversize video)", "files": [d], "kind": "review", "src_path": tmp})
+                    msg += f"; review copy {human(d['size'])} added"
+                else:
+                    msg += f"; review copy NOT made: {res.get('error')}"
+            manifest["warnings"].append(msg)
 
-    # 4a. oversize files
-    for a, x in bigs:
-        base_name = f"{proj['prefix']}_{a['id']}"
-        stem = re.sub(r"[^A-Za-z0-9_\-]+", "_", Path(x["path"]).stem)
-        lim_txt = f"{cfg['max_archive_mb']} MB limit"
-        if policy in ("own_archive", "split_bytes"):
-            plan.append({"archive": f"{base_name}_BIG_{stem}.zip", "group": a["id"],
-                         "title": a["title"] + " (large file, separate archive)", "files": [x], "kind": "big"})
-            manifest["warnings"].append(f"{x['path']} ({human(x['size'])}) exceeds the {lim_txt} -> own archive"
-                                        + (", split into byte chunks" if policy == "split_bytes" else " (archive exceeds the limit)"))
-            continue
-        # withhold / withhold_review_copy: original is not packed
-        info = ffprobe_info(src / x["path"]) if Path(x["path"]).suffix.lower() in cfg["scan"]["ffprobe_extensions"] else None
-        wh = {"path": x["path"], "size": x["size"], "sha256": x["sha256"], "reason": f"exceeds the {lim_txt}",
-              "media_info": info, "available": "original kept unchanged in the project folder; can be provided on request"}
-        manifest["withheld"].append(wh)
-        file_status[x["path"]] = ("withheld_oversize", None)
-        msg = f"{x['path']} ({human(x['size'])}) exceeds the {lim_txt} -> original withheld (SHA-256 in manifest)"
-        is_video = Path(x["path"]).suffix.lower() in cfg["review_copy"]["video_extensions"]
-        if policy == "withhold_review_copy" and is_video:
-            work.mkdir(exist_ok=True)
-            rp = Path(x["path"])
-            rel_rc = (rp.parent / f"{rp.stem}_REVIEW-COPY.mp4").as_posix()
-            tmp = work / f"{stem}_REVIEW-COPY.mp4"
-            res = make_review_copy(src / x["path"], tmp, limit - 64 * 1024, cfg)
-            if res["status"] == "PASS":
-                d = {"path": rel_rc, "size": tmp.stat().st_size, "sha256": sha256_file(tmp),
-                     "label": "REVIEW COPY - NOT ORIGINAL - not valid for technical QC (bitrate/resolution reduced)",
-                     "derived_from": x["path"], "derived_from_sha256": x["sha256"], "encode": res,
-                     "scan_class": MEDIA_META_CHECKED, "scan_note": "created by this tool, metadata stripped"}
-                manifest["derived_files"].append(d)
-                plan.append({"archive": f"{base_name}_REVIEW_{stem}.zip", "group": a["id"],
-                             "title": a["title"] + " (review copy of oversize video)", "files": [d],
-                             "kind": "review", "src_path": tmp})
-                msg += f"; review copy {human(d['size'])} added"
-            else:
-                msg += f"; review copy FAILED: {res.get('error')}"
-        manifest["warnings"].append(msg)
-
-    # 4b. write + verify archives
-    for a in plan:
-        zp = out / a["archive"]
-        src_of = (lambda f, a=a: a["src_path"]) if a["kind"] == "review" else (lambda f: src / f["path"])
-        write_zip(zp, a["files"], src_of, cfg)
-        ver = verify_zip(zp, a["files"])
-        ok &= ver["status"] == "PASS"
-        rec = {"archive": a["archive"], "group": a["group"], "title": a["title"], "kind": a["kind"],
-               "delivery": "zip", "present_in_output": True, "size": zp.stat().st_size,
-               "sha256": sha256_file(zp), "file_count": len(a["files"]), "verification": ver}
-        if a["kind"] == "big" and policy == "split_bytes" and rec["size"] > limit:
-            src_rec = {"size": rec["size"], "sha256": rec["sha256"], "verification": ver}
-            sp = split_and_verify(zp, a["files"], cfg["split_chunk_mb"], src_rec)
-            ok &= sp["reassembly_check"]["status"] == "PASS"
+        # 6. write + verify archives (from staged copies)
+        for a in plan:
+            zp = out / a["archive"]
+            src_of = (lambda f, a=a: a["src_path"]) if a["kind"] == "review" else (lambda f: stage / f["path"])
+            _hook("before_zip", a["archive"])
+            write_zip(zp, a["files"], src_of, cfg)
+            ver = verify_zip(zp, a["files"])
+            ok &= ver["status"] == "PASS"
             rec = {"archive": a["archive"], "group": a["group"], "title": a["title"], "kind": a["kind"],
-                   "delivery": "split", "present_in_output": False, "file_count": len(a["files"]),
-                   "source_archive": src_rec, **sp}
-        manifest["archives"].append(rec)
-        if a["kind"] != "review":
+                   "delivery": "zip", "present_in_output": True, "size": zp.stat().st_size,
+                   "sha256": sha256_file(zp), "file_count": len(a["files"]),
+                   "members": [{"path": f["path"], "size": f["size"], "sha256": f["sha256"]} for f in a["files"]],
+                   "verification": ver}
+            if a["kind"] == "big" and policy == "split_bytes" and rec["size"] > limit:
+                src_rec = {"size": rec["size"], "sha256": rec["sha256"], "verification": ver}
+                sp = split_and_verify(zp, a["files"], cfg["split_chunk_mb"], src_rec)
+                ok &= sp["reassembly_check"]["status"] == "PASS"
+                rec = {**{k: rec[k] for k in ("archive", "group", "title", "kind", "file_count", "members")},
+                       "delivery": "split", "present_in_output": False, "source_archive": src_rec, **sp}
+            manifest["archives"].append(rec)
             for f in a["files"]:
-                file_status[f["path"]] = ("included", a["archive"])
+                if a["kind"] == "review":
+                    f["archive"] = a["archive"]
+                else:
+                    file_status[f["path"]] = ("included", a["archive"])
+        if work.exists():
+            shutil.rmtree(work)
+        manifest["files"] = [{**f, "status": file_status.get(f["path"], ("not_exported", None))[0],
+                              "archive": file_status.get(f["path"], (None, None))[1]} for f in files]
+
+        # 7. originals unchanged? (content + Git state)
+        changed = [f["path"] for f in files if not (src / f["path"]).exists() or sha256_file(src / f["path"]) != f["sha256"]]
+        manifest["originals_unchanged"] = not changed and not manifest["errors"]
+        if changed:
+            ok = False
+            manifest["errors"].append(f"source files changed during export (archives hold the scanned staged version): {changed}")
+        if groot and snap:
+            same, why = I.snapshot_still_current(groot, snap)
+            manifest["git"]["still_current_at_end"] = same
+            if not same:
+                ok = False
+                manifest["errors"].append(f"Git snapshot changed during export: {why}")
+
+        # 8. status
+        included = [f for f in manifest["files"] if f["status"] == "included"] + manifest["derived_files"]
+        manifest["complete_verification"] = all(f["verification"] == S.FULL for f in included)
+        if not ok:
+            status = "FAIL"
+        elif args.strict and (not manifest["complete_verification"] or manifest["warnings"]):
+            status = "INCOMPLETE"
+        elif manifest["warnings"] or not manifest["complete_verification"]:
+            status = "PASS_WITH_WARNINGS"
         else:
-            for f in a["files"]:
-                f["archive"] = a["archive"]
-    if work.exists():
-        shutil.rmtree(work)  # our own temporary review copies (already inside ZIPs)
+            status = "PASS"
+        manifest["status"] = status
+        finish(out, manifest)
+        report(out, manifest)
+        return EXIT[status]
+    finally:
+        shutil.rmtree(stage, ignore_errors=True)
 
-    for f in files:
-        st, arc = file_status.get(f["path"], ("not_exported", None))
-        manifest["files"].append({**f, "status": st, "archive": arc})
 
-    # 5. originals unchanged?
-    changed = [f["path"] for f in files if sha256_file(src / f["path"]) != f["sha256"]]
-    manifest["originals_unchanged"] = not changed
-    if changed:
-        ok = False
-        manifest["warnings"].append(f"source files changed during export: {changed}")
-
-    manifest["status"] = "FAIL" if not ok else ("PASS_WITH_WARNINGS" if manifest["warnings"] else "PASS")
-    finish(out, manifest)
-    report(out, manifest)
-    return {"PASS": 0, "PASS_WITH_WARNINGS": 1, "FAIL": 3}[manifest["status"]]
+def verify_package(folder: Path) -> int:
+    """Independent re-check of a finished package folder against its sealed manifest."""
+    folder = Path(folder)
+    m = json.loads((folder / "AUDIT_MANIFEST.json").read_text(encoding="utf-8"))
+    errs = []
+    if not I.verify_manifest_seal(m):
+        errs.append("manifest seal mismatch (manifest edited after export)")
+    side = folder / "AUDIT_MANIFEST.sha256"
+    if side.exists() and side.read_text().split()[0] != m.get("manifest_sha256"):
+        errs.append("AUDIT_MANIFEST.sha256 disagrees with manifest")
+    for a in m["archives"]:
+        if a["delivery"] == "zip":
+            zp = folder / a["archive"]
+            if not zp.exists():
+                errs.append(f"missing archive {a['archive']}"); continue
+            if sha256_file(zp) != a["sha256"]:
+                errs.append(f"{a['archive']}: SHA-256 differs from manifest")
+            v = verify_zip(zp, a["members"])
+            if v["status"] != "PASS":
+                errs.append(f"{a['archive']}: {v['errors']}")
+        else:
+            for p in a["parts"]:
+                pp = folder / p["file"]
+                if not pp.exists() or sha256_file(pp) != p["sha256"]:
+                    errs.append(f"split part {p['file']} missing or changed")
+    print(f"VERIFY {folder.name}: {'PASS' if not errs else 'FAIL'}")
+    for e in errs:
+        print("  -", e)
+    return 0 if not errs else 3
 
 
 def deliverables(m: dict):
@@ -685,7 +637,9 @@ def deliverables(m: dict):
 
 
 def finish(out: Path, m: dict):
-    (out / "AUDIT_MANIFEST.json").write_text(json.dumps(m, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+    I.seal_manifest(m)  # manifest_sha256 = SHA-256 of canonical JSON of everything else
+    (out / "AUDIT_MANIFEST.json").write_text(json.dumps(m, indent=2, ensure_ascii=False, sort_keys=True) + "\n", encoding="utf-8")
+    (out / "AUDIT_MANIFEST.sha256").write_text(f"{m['manifest_sha256']}  canonical(AUDIT_MANIFEST.json without manifest_sha256)\n", encoding="utf-8")
     inc = [f for f in m["files"] if f["status"] == "included"]
     L = [f"# AUDIT PACKAGE — {m['project']}", "",
          f"- Tool: {m['tool']} v{m['tool_version']}",
@@ -694,7 +648,11 @@ def finish(out: Path, m: dict):
          f"- Status: **{m['status']}**",
          f"- Files included: {len(inc)} · withheld (oversize): {len(m['withheld'])} · excluded: {len(m['excluded'])} · review copies: {len(m['derived_files'])}",
          f"- Scan classes: " + (", ".join(f"{k} {v}" for k, v in sorted(m["scan_class_counts"].items())) or "-"),
-         f"- Originals unchanged after export: {m['originals_unchanged']}", "",
+         f"- Verification levels: " + (", ".join(f"{k} {v}" for k, v in sorted(m["verification_counts"].items())) or "-")
+         + f" · complete verification: {m['complete_verification']}",
+         f"- Originals unchanged after export: {m['originals_unchanged']}",
+         f"- Git: " + (f"{m['git']['branch']} @ {m['git']['commit'][:12]}, clean {m['git']['clean']}" if m.get("git") else "source not in a Git repository"),
+         f"- Manifest seal (SHA-256 of canonical manifest): `{m['manifest_sha256']}`", "",
          "## Files in this package (deliverables)", "", "| File | Size | Files | SHA-256 | Check |", "|---|---|---|---|---|"]
     for name, size, sha, n, chk in deliverables(m):
         L.append(f"| {name} | {human(size) if size is not None else '-'} | {n} | {'`' + sha + '`' if sha else '-'} | {chk} |")
@@ -721,9 +679,10 @@ def finish(out: Path, m: dict):
             L.append(f"- {d['path']} in {d.get('archive')} — {human(d['size'])}, SHA-256 `{d['sha256']}`, "
                      f"{ri.get('video', '')}, {round(ri.get('bit_rate', 0) / 1e6, 2)} Mbit/s. "
                      f"Made from {d['derived_from']} (SHA-256 `{d['derived_from_sha256']}`). **{d['label']}**")
-    L += ["", "## Files", "", "| Path | Size | SHA-256 | Scan class | Status | Archive |", "|---|---|---|---|---|---|"]
+    L += ["", "## Files", "", "| Path | Size | SHA-256 | Scan class | Verification | Status | Archive |", "|---|---|---|---|---|---|---|"]
     for f in m["files"]:
-        L.append(f"| {f['path']} | {human(f['size'])} | `{f['sha256']}` | {f.get('scan_class', '-')} | {f['status']} | {f.get('archive') or '–'} |")
+        L.append(f"| {f['path']} | {human(f['size'])} | `{f['sha256']}` | {f.get('scan_class', '-')} | {f.get('verification', '-')} | {f['status']} | {f.get('archive') or '–'} |")
+    L += ["", "## Errors", ""] + ([f"- {e}" for e in m.get("errors", [])] or ["- none"])
     L += ["", "## Excluded", ""] + ([f"- {e['path']} — {e['reason']}" for e in m["excluded"]] or ["- none"])
     L += ["", "## Security findings", ""] + ([f"- {s['path']}:{s['line']}{' [' + s['location'] + ']' if s.get('location') else ''} — {s['rule']} ({s['kind']})" for s in m["security_findings"]] or ["- none"])
     L += ["", "## Warnings", ""] + ([f"- {w}" for w in m["warnings"]] or ["- none"])
@@ -743,7 +702,11 @@ def report(out: Path, m: dict):
     print("Warnings:" if m["warnings"] else "Warnings: none")
     for w in m["warnings"]:
         print(f"  - {w}")
+    for e in m.get("errors", []):
+        print(f"  ERROR: {e}")
+    print(f"Complete verification: {m['complete_verification']} | manifest seal {m['manifest_sha256'][:16]}…")
     print(f"Manifest: {out / 'AUDIT_MANIFEST.json'}\nSummary:  {out / 'AUDIT_SUMMARY.md'}\nSTATUS: {m['status']}")
+
 
 
 def main(argv=None):
@@ -755,10 +718,14 @@ def main(argv=None):
     ap.add_argument("--out", help="output root folder (default: <base>/audit/exports)")
     ap.add_argument("--version", help="package version label (default: from config)")
     ap.add_argument("--max-mb", type=float, help="archive size limit in MB (default: config)")
-    ap.add_argument("--oversize", choices=["withhold_review_copy", "withhold", "own_archive", "split_bytes"],
-                    help="policy for files larger than the limit (default: config)")
-    ap.add_argument("--unknown", choices=["exclude", "include_with_warning"], help="policy for UNVERIFIED files (default: config)")
-    return run(ap.parse_args(argv))
+    ap.add_argument("--oversize", choices=["withhold_review_copy", "withhold", "own_archive", "split_bytes"])
+    ap.add_argument("--unknown", choices=["exclude", "include_with_warning"])
+    ap.add_argument("--strict", action="store_true", help="anything not fully verified or any warning -> INCOMPLETE")
+    ap.add_argument("--verify", metavar="FOLDER", help="re-check a finished export folder and exit")
+    a = ap.parse_args(argv)
+    if a.verify:
+        return verify_package(Path(a.verify))
+    return run(a)
 
 
 if __name__ == "__main__":
