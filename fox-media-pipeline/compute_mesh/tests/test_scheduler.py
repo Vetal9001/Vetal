@@ -101,6 +101,16 @@ class ComputeMeshTests(unittest.TestCase):
         self.assertTrue(mesh.finalize("task-1"))
         self.assertEqual(mesh.tasks["task-1"].state, TaskState.SUCCEEDED)
 
+    def test_required_capabilities_and_data_scope_are_enforced(self):
+        mesh = ComputeMesh()
+        mesh.register_provider(provider("narrow", capabilities=("cpu",), allowed_data_classifications=("public",)))
+        restricted = Task("restricted", "idem-restricted", Workload.CPU_PYTHON,
+                          ("chunk-a",), required_capabilities=("gpu",),
+                          data_classification="private")
+        mesh.submit(restricted)
+        self.assertEqual(mesh.dispatch_plan("restricted"), {})
+        self.assertEqual(mesh.tasks["restricted"].state, TaskState.BLOCKED_COST)
+
     def test_disabled_provider_is_never_selected(self):
         mesh = ComputeMesh()
         mesh.register_provider(provider("disabled", enabled=False))
