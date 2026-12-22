@@ -6,7 +6,7 @@
 - Added adversarial tests for traversal, symlink escape, stale checkout HEAD, forged diff, empty/non-canonical scope, secret-file ctime changes and directory metadata changes.
 - `--verify --expected-manifest-sha256 <64-hex>` checks the manifest digest against an out-of-band value. Without it, the tool explicitly reports that external authenticity was not checked.
 - Baseline promotion requires an out-of-band history head anchor; owner ACCEPT / ACCEPT-CONDITIONAL / WAIVER tokens now bind to the full 64-character package SHA-256.
-- Latest suite target: 148 Lab checks + 13 exporter tests. The real project-files FUSE mount is not available in GitHub CI; L125 remains a separately required environment check.
+- Latest verified CI: 147 Lab checks PASS; unittest ran 148 tests with 1 skipped (L125: real project-files mount unavailable in GitHub CI); exporter tests 13/13 PASS. L125 remains a separately required environment check.
 
 ## 1.3.0 — 2026-12-22 (FM-DELTA-001-R1.2, independent audit remediation)
 - Non-Git filesystem snapshot (`fmae_fs.py`) of every entry before and after export; diff reports additions, deletions, modifications, renames, type changes, incl. excluded/ignored and secret-named (stat only) entries. Any change -> FAIL.
