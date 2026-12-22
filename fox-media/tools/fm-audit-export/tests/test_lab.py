@@ -587,7 +587,7 @@ class T5_History(Lab):
         h = self._h()
         h.path.write_text(h.path.read_text().replace('"A1"', '"A2"', 1))
         try:
-            h.append("CLAUDE", "fix_claimed", audit_id="A1"); res = "appended"
+            h.append("CLAUDE", "fix_claimed", audit_id="A1", actor_proof="trusted:CLAUDE"); res = "appended"
         except ValueError:
             res = "refused"
         self.check("L62", "append on a broken chain is refused", "refused", res)
@@ -634,9 +634,9 @@ class T5_History(Lab):
         self.check("L74", "PNG with non-13-byte IHDR is unverified", "UNVERIFIED", result[0])
 
     def test_evidence_rejects_invalid_hash_format(self):
-        pkg = {"new_commit": self.c1, "inputs": {"a.py": "not-a-sha256"},
+        pkg = {"new_commit": "c" * 40, "inputs": {"a.py": "not-a-sha256"},
                "snapshot_taken_utc": "2026-12-21T10:00:00+00:00"}
-        ev = [{"id": "E1", "commit": self.c1, "inputs": {"a.py": "not-a-sha256"},
+        ev = [{"id": "E1", "commit": "c" * 40, "inputs": {"a.py": "not-a-sha256"},
                "produced_utc": "2026-12-21T10:05:00+00:00"}]
         result = I.check_evidence_fresh(pkg, ev)[0]
         self.check("L75", "matching placeholder input hashes are still stale", "STALE_EVIDENCE", result["status"])
