@@ -100,7 +100,7 @@ test('F6 SAFE message send fails (network) -> retried, delivered', async () => {
 
 test('F7 publication call dies (timeout) -> UNKNOWN after 10 min, never resent; /resolve closes it', async () => {
   let channelCalls = 0;
-  const t = makeDesk({ tg: (m, p, calls) => { if (String(p.chat_id) === String(CHANNEL)) { channelCalls++; throw new Error('timeout'); } return { ok: true, result: { message_id: calls.length } }; } });
+  const t = makeDesk({ tg: (m, p, calls) => { if (String(p.chat_id) === String(CHANNEL) && !m.startsWith('get')) { channelCalls++; throw new Error('timeout'); } return { ok: true, result: { message_id: calls.length } }; } });
   const id = await t.approveFlow('f7');
   await t.cron();
   assert.equal(channelCalls, 1);
@@ -400,7 +400,7 @@ test('U03 SETUP_MODE: cron registers webhook once when URL differs, then leaves 
   assert.equal(r1.webhook, 'set');
   const sw = k.calls.find((x) => x.method === 'setWebhook');
   assert.equal(sw.payload.secret_token, k.env.WEBHOOK_SECRET);
-  assert.deepEqual(sw.payload.allowed_updates, ['message', 'callback_query']);
+  assert.deepEqual(sw.payload.allowed_updates, ['message', 'callback_query', 'channel_post']);
   k.advance(60_000);
   const r2 = await k.cron();
   assert.equal(r2.webhook, 'ok');

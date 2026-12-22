@@ -3,7 +3,7 @@
 
 CREATE TABLE IF NOT EXISTS inbox (
   update_id   INTEGER PRIMARY KEY,
-  kind        TEXT NOT NULL,          -- owner_msg | callback | stranger | whoami | other
+  kind        TEXT NOT NULL,          -- owner_msg | callback | service | stranger | whoami | other
   data        TEXT,                   -- minimal fields only; NULL for other
   status      TEXT NOT NULL,          -- NEW | PROCESSING | DONE | RETRY | DEAD
   attempts    INTEGER NOT NULL DEFAULT 0,
@@ -18,7 +18,7 @@ CREATE TABLE IF NOT EXISTS drafts (
   body           TEXT NOT NULL,
   target         TEXT NOT NULL,       -- channel
   publish_at     TEXT,
-  status         TEXT NOT NULL,       -- PENDING | PENDING_CONFIRM | APPROVED | PUBLISHING | PUBLISHED | FAILED | UNKNOWN | REJECTED | EXPIRED
+  status         TEXT NOT NULL,       -- PENDING | PENDING_CONFIRM | APPROVED | PUBLISHING | PUBLISHED | FAILED | UNKNOWN | REJECTED | EXPIRED | DELETED
   version        INTEGER NOT NULL DEFAULT 1,
   nonce          TEXT,
   created_at     TEXT NOT NULL,

@@ -2,6 +2,8 @@
 // Design: inbox (idempotent intake) -> processing (atomic D1 batch with marker) -> outbox (SAFE_REPEAT / ONCE).
 // Every failure must end in an omission the owner can see, never in a duplicate or unapproved publication.
 
+import { channelPlan, seasonTick, watchChannel, signSeason, currentTheme } from './channel.js';
+
 export const SAFE = 'SAFE_REPEAT';
 export const ONCE = 'ONCE';
 const MAX_ATTEMPTS = 5;
@@ -10,6 +12,7 @@ const DRAFT_TTL_MS = 72 * 3600_000;
 const UNKNOWN_AFTER_MS = 10 * 60_000;
 const INBOX_KEEP_MS = 3 * 24 * 3600_000;
 const DAILY_PUBLISH_LIMIT = 10;
+export const ALLOWED_UPDATES = ['message', 'callback_query', 'channel_post'];
 const MAX_BODY = 3500;
 
 // ---------- small helpers ----------
@@ -31,31 +34,31 @@ export async function safeEqual(a, b) {
 const iso = (ms) => new Date(ms).toISOString();
 
 function owner(env) { return Number(env.OWNER_USER_ID); }
-async function nonceFor(env, uid, step) { return (await hmac(env.HMAC_KEY, `nonce:${uid}:${step}`)).slice(0, 12); }
+export async function nonceFor(env, uid, step) { return (await hmac(env.HMAC_KEY, `nonce:${uid}:${step}`)).slice(0, 12); }
 
 // ---------- audit log (hash chain, explicit seq) ----------
-async function lastAudit(db) {
+export async function lastAudit(db) {
   return (await db.prepare('SELECT seq, hash FROM audit_log ORDER BY seq DESC LIMIT 1').first()) || { seq: 0, hash: 'GENESIS' };
 }
-async function auditRow(prev, seq, ts, actor, action, draftId, detail) {
+export async function auditRow(prev, seq, ts, actor, action, draftId, detail) {
   const d = detail ? JSON.stringify(detail) : '';
   const hash = await sha256([prev, seq, ts, actor, action, draftId || '', d].join('|'));
   return { seq, ts, actor, action, draftId: draftId || null, detail: d || null, prev, hash };
 }
 // Conditional audit insert: inserted only if `cond` SQL (with params) is true at that point in the batch.
-function auditStmt(db, r, cond = null, condParams = []) {
+export function auditStmt(db, r, cond = null, condParams = []) {
   const base = 'INSERT INTO audit_log (seq, ts, actor, action, draft_id, detail, prev_hash, hash) ';
   const vals = [r.seq, r.ts, r.actor, r.action, r.draftId, r.detail, r.prev, r.hash];
   if (!cond) return db.prepare(base + 'VALUES (?,?,?,?,?,?,?,?)').bind(...vals);
   return db.prepare(base + 'SELECT ?,?,?,?,?,?,?,? WHERE ' + cond).bind(...vals, ...condParams);
 }
-function outboxStmt(db, id, method, payload, cls, now, draftId = null, cond = null, condParams = []) {
+export function outboxStmt(db, id, method, payload, cls, now, draftId = null, cond = null, condParams = []) {
   const base = 'INSERT OR IGNORE INTO outbox (id, method, payload, class, status, attempts, draft_id, created_at) ';
   const vals = [id, method, JSON.stringify(payload), cls, 'PENDING', 0, draftId, iso(now)];
   if (!cond) return db.prepare(base + 'VALUES (?,?,?,?,?,?,?,?)').bind(...vals);
   return db.prepare(base + 'SELECT ?,?,?,?,?,?,?,? WHERE ' + cond).bind(...vals, ...condParams);
 }
-const toOwner = (env, text, extra = {}) => ({ chat_id: owner(env), text, ...extra });
+export const toOwner = (env, text, extra = {}) => ({ chat_id: owner(env), text, ...extra });
 
 // A draft of kind 'photo:<asset>' is a photo with the body as an HTML caption. Telegram downloads the asset from this Worker's /media/ path.
 export function publication(env, kind, body) {
@@ -77,13 +80,15 @@ export async function ensureWebhook(c) {
   const { env, db } = c;
   if (env.SETUP_MODE !== 'true' || !env.WEBHOOK_URL || !c.tg || !env.BOT_TOKEN) return 'skip';
   const info = await c.tg('getWebhookInfo', {});
-  if (info && info.ok && info.result && info.result.url === env.WEBHOOK_URL) return 'ok';
+  const sameUrl = !!(info && info.ok && info.result && info.result.url === env.WEBHOOK_URL);
+  const listed = sameUrl && info.result.allowed_updates;
+  if (sameUrl && (!listed || ALLOWED_UPDATES.every((u) => listed.includes(u)))) return 'ok';
   const res = await c.tg('setWebhook', {
     url: env.WEBHOOK_URL,
     secret_token: env.WEBHOOK_SECRET,
-    allowed_updates: ['message', 'callback_query'],
+    allowed_updates: ALLOWED_UPDATES,
     max_connections: 5,
-    drop_pending_updates: true,
+    drop_pending_updates: !sameUrl,
   });
   const v = JSON.stringify({ ok: !!(res && res.ok), description: (res && res.description) || null, at: iso(c.now()) });
   await db.prepare("INSERT INTO settings (key, value) VALUES ('webhook_setup', ?) ON CONFLICT(key) DO UPDATE SET value=excluded.value").bind(v).run();
@@ -114,9 +119,13 @@ export async function extract(upd, env) {
   const cq = upd.callback_query;
   if (cq) {
     if (cq.from && cq.from.id === own && cq.message && cq.message.chat && cq.message.chat.id === own) {
-      return { kind: 'callback', data: { cq_id: cq.id, data: typeof cq.data === 'string' ? cq.data : '' } };
+      return { kind: 'callback', data: { cq_id: cq.id, mid: cq.message.message_id, data: typeof cq.data === 'string' ? cq.data : '' } };
     }
     return { kind: 'stranger', data: { h: (await hmac(env.HMAC_KEY, `user:${cq.from && cq.from.id}`)).slice(0, 16), cq_id: cq.id } };
+  }
+  const p = upd.channel_post;
+  if (p && p.chat && String(p.chat.id) === String(env.CHANNEL_ID) && (p.new_chat_title || p.new_chat_photo || p.pinned_message)) {
+    return { kind: 'service', data: { msg: p.message_id } };
   }
   return { kind: 'other', data: null }; // group/channel traffic: nothing stored
 }
@@ -172,7 +181,7 @@ export async function processUpdate(uid, c) {
   }
 }
 
-const doneStmt = (db, uid, outcomeSql, params = []) =>
+export const doneStmt = (db, uid, outcomeSql, params = []) =>
   db.prepare(`UPDATE inbox SET status='DONE', outcome=${outcomeSql} WHERE update_id=?`).bind(...params, uid);
 
 async function planFor(kind, data, uid, c, now) {
@@ -180,6 +189,9 @@ async function planFor(kind, data, uid, c, now) {
   const prev = await lastAudit(db);
   const seq = prev.seq + 1;
   const ts = iso(now);
+
+  const channel = await channelPlan(kind, data, uid, c, now);
+  if (channel) return channel;
 
   if (kind === 'whoami') {
     return [
@@ -248,7 +260,7 @@ async function planFor(kind, data, uid, c, now) {
       return st;
     }
     if (!text || text.startsWith('/')) {
-      return [reply('Send the exact post text to create a draft. Commands: /status /pause /resume /resolve <id> published|pending'), doneStmt(db, uid, "'noop'")];
+      return [reply('Send the exact post text to create a draft. Commands: /panel /status /pause /resume /resolve <id> published|pending'), doneStmt(db, uid, "'noop'")];
     }
     if (text.length > MAX_BODY) {
       return [reply(`Draft too long (${text.length} > ${MAX_BODY} characters). Nothing saved.`), doneStmt(db, uid, "'noop'")];
@@ -256,10 +268,11 @@ async function planFor(kind, data, uid, c, now) {
     // New draft. Deterministic id and nonce: a re-run of this update cannot create a second draft.
     const id = `d${uid}`;
     const nonce = await nonceFor(env, uid, 'new');
+    const body = signSeason(text, await currentTheme(db));
     return [
       db.prepare("INSERT OR IGNORE INTO drafts (id, kind, body, target, status, version, nonce, created_at, last_update_id) VALUES (?,?,?,?,?,1,?,?,?)")
-        .bind(id, 'post', text, 'channel', 'PENDING', nonce, ts, uid),
-      previewStmt(db, env, `${uid}:preview`, id, nonce, text, now),
+        .bind(id, 'post', body, 'channel', 'PENDING', nonce, ts, uid),
+      previewStmt(db, env, `${uid}:preview`, id, nonce, body, now),
       auditStmt(db, await auditRow(prev.hash, seq, ts, 'owner', 'draft_created', id, { len: text.length })),
       doneStmt(db, uid, "'applied'"),
     ];
@@ -330,19 +343,26 @@ export async function drainOutbox(c, limit = 20) {
     .bind(iso(now), limit).all()).results;
   const canPublish = await publishEnabled(c);
   for (const r of rows) {
-    if (r.class === ONCE && !canPublish) continue;
+    const visible = r.class === ONCE || String(JSON.parse(r.payload).chat_id) === String(c.env.CHANNEL_ID);
+    if (visible && !canPublish) continue; // a pause holds every change in the channel, not only posts
     const claim = await db.prepare("UPDATE outbox SET status='SENDING', attempts=attempts+1, sending_at=? WHERE id=? AND status='PENDING'")
       .bind(iso(c.now()), r.id).run();
     if (claim.meta.changes === 0) continue;
     let res, thrown = false;
     try { res = await c.tg(r.method, JSON.parse(r.payload)); } catch (e) { thrown = true; }
     if (r.class === SAFE) {
-      if (!thrown && res && res.ok) await db.prepare("UPDATE outbox SET status='SENT' WHERE id=?").bind(r.id).run();
-      else {
+      const same = !thrown && res && !res.ok && /not modified/i.test(String(res.description)); // already in the wanted state
+      if ((!thrown && res && res.ok) || same) {
+        await db.prepare("UPDATE outbox SET status='SENT' WHERE id=?").bind(r.id).run();
+        if (r.method === 'deleteMessage') await db.prepare("UPDATE drafts SET status='DELETED' WHERE published_msg=? AND status='PUBLISHED'").bind(JSON.parse(r.payload).message_id).run();
+      } else {
         const failed = r.attempts + 1 >= MAX_ATTEMPTS;
         const nb = !thrown && res && res.error_code === 429 ? iso(c.now() + 1000 * ((res.parameters && res.parameters.retry_after) || 1)) : null;
         await db.prepare('UPDATE outbox SET status=?, not_before=?, result=? WHERE id=?')
           .bind(failed ? 'FAILED' : 'PENDING', nb, thrown ? 'network' : String(res && res.description), r.id).run();
+        if (failed && visible && !r.id.endsWith(':svc')) {
+          await outboxStmt(db, `fail:${r.id}`, 'sendMessage', toOwner(c.env, `Не получилось изменить канал (${r.method}): ${thrown ? 'нет связи с Telegram' : String((res && res.description) || 'ошибка').slice(0, 200)}`), SAFE, c.now()).run();
+        }
       }
       continue;
     }
@@ -416,6 +436,10 @@ export async function cron(c) {
       } catch { /* retried next minute */ }
     }
   }
+
+  // 3a. seasonal design; 3b. watch the channel every 15 min
+  try { out.season = await seasonTick(c); } catch { out.season = 'error'; }
+  if (new Date(now).getUTCMinutes() % 15 === 5) { try { out.watch = await watchChannel(c); } catch { out.watch = 'error'; } }
 
   // 4. send outbox
   await drainOutbox(c);
