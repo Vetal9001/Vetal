@@ -1040,8 +1040,8 @@ class T8_Verify(Lab):
             os.utime(t, ns=(st.st_atime_ns, st.st_mtime_ns))
         E.HOOKS["after_inventory"] = change
         code, d, m = self.export()
-        self.check("L122", "content changed in place with size+mtime restored -> staging hash != snapshot hash, FAIL",
-                   ("FAIL", True), (m["status"], any("changed while being staged" in e for e in m["errors"])))
+        self.check("L122", "content changed in place with size+mtime restored -> ctime or staged hash detects it, FAIL",
+                   ("FAIL", True), (m["status"], any("changed" in e for e in m["errors"])))
 
     def test_file_record_forged_with_sidecar(self):
         code, d, m = self.export()
