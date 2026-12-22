@@ -515,7 +515,7 @@ def check_deep_complete(package: dict, root) -> dict:
     if not isinstance(base_commit, str) or not _COMMIT_RE.fullmatch(base_commit):
         missing.append("base_commit missing or malformed")
     try:
-        top = Path(_git(root, "rev-parse", "--show-toplevel")).resolve(strict=True)
+        top = Path(_git(root, "rev-parse", "--show-toplevel").strip()).resolve(strict=True)
         head = _git(root, "rev-parse", "HEAD").strip()
         if top != root:
             missing.append("root is not the Git checkout root")
@@ -610,6 +610,9 @@ def check_deep_complete(package: dict, root) -> dict:
         missing.append(f"evidence {ev['status']}: " + "; ".join(w for i in ev["items"] for w in i["why"])[:400])
     status = "COMPLETE" if not (missing or mismatch) else "INCOMPLETE"
     return {"status": status, "missing": missing, "mismatch": mismatch, "evidence": ev}
+
+MSG_ID = re.compile(r"cmsg_[A-Za-z0-9]{10,}")
+
 
 def owner_tokens(history: "History", audit_id: str, package_sha256: str) -> dict:
     """Owner acceptances that are bound to THIS package. An OWNER record counts only if the chain is intact,
