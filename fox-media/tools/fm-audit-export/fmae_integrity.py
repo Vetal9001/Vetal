@@ -346,7 +346,7 @@ class History:
             f.write(json.dumps(rec, ensure_ascii=False, sort_keys=True) + "\n")
         return rec
 
-    def verify(self) -> dict:
+    def verify(self, expected_head_hash: str | None = None) -> dict:
         errors, prev = [], GENESIS
         try:
             recs = self.records()
@@ -384,6 +384,11 @@ class History:
                 if okv is not True:
                     errors.append(f"record {k}: actor proof failed external re-verification")
             prev = r.get("record_hash")
+        if expected_head_hash is not None:
+            if not isinstance(expected_head_hash, str) or not _SHA_RE.fullmatch(expected_head_hash):
+                errors.append("external history head anchor is malformed")
+            elif prev != expected_head_hash:
+                errors.append("history head does not match the out-of-band anchor")
         return {"status": "PASS" if not errors else "BROKEN", "errors": errors, "length": len(recs),
                 "head": prev}
 
@@ -617,36 +622,41 @@ MSG_ID = re.compile(r"cmsg_[A-Za-z0-9]{10,}")
 def owner_tokens(history: "History", audit_id: str, package_sha256: str) -> dict:
     """Owner acceptances that are bound to THIS package. An OWNER record counts only if the chain is intact,
     it carries a chat message reference (cmsg_...) and data.quote contains the owner's words with a token:
-      ACCEPT <AUDIT_ID> <first 12 hex of package SHA-256>              -> accept a PASS baseline
-      ACCEPT-CONDITIONAL <AUDIT_ID> <sha12>                            -> accept a CONDITIONAL baseline
-      WAIVER <FINDING_ID> <AUDIT_ID> <sha12>   (action risk_accepted)  -> accept one open finding as a risk
+      ACCEPT <AUDIT_ID> <full 64-hex package SHA-256>              -> accept a PASS baseline
+      ACCEPT-CONDITIONAL <AUDIT_ID> <full SHA-256>                  -> accept a CONDITIONAL baseline
+      WAIVER <FINDING_ID> <AUDIT_ID> <full SHA-256>                 -> accept one open finding as a risk
     The message reference lets a human check the quote in the chat (see F-R11-02)."""
     out = {"chain": history.verify()["status"], "accept": False, "accept_conditional": False, "waivers": set()}
     if out["chain"] != "PASS" or not package_sha256:
         return out
-    sha12 = re.escape(package_sha256[:12]); aid = re.escape(audit_id)
+    if not isinstance(package_sha256, str) or not _SHA_RE.fullmatch(package_sha256):
+        return out
+    sha_full = re.escape(package_sha256); aid = re.escape(audit_id)
     for r in history.records():
         if r.get("actor") != "OWNER" or not MSG_ID.fullmatch(str(r.get("owner_confirmation") or "")):
             continue
         q = str((r.get("data") or {}).get("quote", ""))
         if r["action"] in ("decision", "baseline_promoted"):
-            out["accept"] |= bool(re.search(rf"(?<![\w-])ACCEPT {aid} {sha12}\b", q))
-            out["accept_conditional"] |= bool(re.search(rf"(?<![\w-])ACCEPT-CONDITIONAL {aid} {sha12}\b", q))
+            out["accept"] |= bool(re.search(rf"(?<![\w-])ACCEPT {aid} {sha_full}\b", q))
+            out["accept_conditional"] |= bool(re.search(rf"(?<![\w-])ACCEPT-CONDITIONAL {aid} {sha_full}\b", q))
         if r["action"] == "risk_accepted":
-            out["waivers"] |= {m.group(1) for m in re.finditer(rf"\bWAIVER ([A-Za-z0-9_.\-]+) {aid} {sha12}\b", q)}
+            out["waivers"] |= {m.group(1) for m in re.finditer(rf"\bWAIVER ([A-Za-z0-9_.\-]+) {aid} {sha_full}\b", q)}
     return out
 
 
-def can_promote_baseline(history: "History", audit_id: str, package_sha256: str, findings: list[dict]) -> dict:
+def can_promote_baseline(history: "History", audit_id: str, package_sha256: str, findings: list[dict], *,
+                         expected_history_head_hash: str | None = None) -> dict:
     """Eligibility only. A baseline may be promoted only if: the history chain is intact AND every record's actor
     proof re-verifies through the history's trusted actor_verifier (1.2.1; no verifier -> blocked); the latest AUDITOR verdict for this
     audit id AND this package hash is PASS or CONDITIONAL; the owner accepted exactly that verdict for exactly
     this package (ACCEPT / ACCEPT-CONDITIONAL token); no P0 is open (P0 cannot be waived); every other open
     finding (incl. ACCEPTED_RISK / WONT_FIX) has a verifiable owner WAIVER for this package."""
     why = []
-    chk = history.verify()
+    if expected_history_head_hash is None:
+        return {"allowed": False, "why": ["out-of-band history head anchor is required"]}
+    chk = history.verify(expected_history_head_hash)
     if chk["status"] != "PASS":
-        return {"allowed": False, "why": [f"history chain {chk['status']}"]}
+        return {"allowed": False, "why": [f"history chain / anchor {chk['status']}: {chk['errors']}"]}
     verdicts = [r for r in history.records() if r.get("actor") == "AUDITOR" and r.get("action") == "verdict"
                 and r.get("audit_id") == audit_id and r.get("package_sha256") == package_sha256]
     verdict = verdicts[-1]["verdict"] if verdicts else None
@@ -654,9 +664,9 @@ def can_promote_baseline(history: "History", audit_id: str, package_sha256: str,
         why.append(f"auditor verdict for this package: {verdict}")
     tok = owner_tokens(history, audit_id, package_sha256)
     if verdict == "PASS" and not tok["accept"]:
-        why.append(f"no owner acceptance 'ACCEPT {audit_id} {package_sha256[:12]}'")
+        why.append(f"no owner acceptance 'ACCEPT {audit_id} {package_sha256}'")
     if verdict == "CONDITIONAL" and not tok["accept_conditional"]:
-        why.append(f"CONDITIONAL needs explicit owner acceptance 'ACCEPT-CONDITIONAL {audit_id} {package_sha256[:12]}'")
+        why.append(f"CONDITIONAL needs explicit owner acceptance 'ACCEPT-CONDITIONAL {audit_id} {package_sha256}'")
     for f in findings:
         if f.get("state") == "VERIFIED_CLOSED":
             continue
