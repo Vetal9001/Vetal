@@ -1,4 +1,4 @@
-"""FM-AUDIT-EXPORT v1.2 — integrity layer (reference implementation for FM-DELTA-001-R1.1).
+"""FM-AUDIT-EXPORT v1.2.1 — integrity layer (reference implementation for FM-DELTA-001-R1.1).
 
 STATUS: evidence/prototype code. Using it as the operational FOX DELTA component is NOT authorized
 (owner directive 21.12.2026). Nothing here promotes a baseline, merges, publishes or talks to a network.
@@ -87,7 +87,7 @@ def git_snapshot(repo: Path, scope: list[str] | None = None) -> dict:
 def snapshot_still_current(repo: Path, snap: dict) -> tuple[bool, str]:
     """Re-take the snapshot and compare. Any difference means files moved under us (TOCTOU) or HEAD moved."""
     now = git_snapshot(repo, snap["scope"])
-    for k in ("commit", "branch", "modified", "staged", "untracked", "tree_blobs"):
+    for k in ("commit", "branch", "modified", "staged", "untracked", "ignored", "tree_blobs"):
         if now[k] != snap[k]:
             return False, f"{k} changed since snapshot"
     return True, "unchanged"
@@ -190,16 +190,32 @@ def check_evidence_fresh(package: dict, evidence: list[dict]) -> list[dict]:
     same input hash as the package manifest. Reused or older evidence -> STALE_EVIDENCE."""
     out = []
     want_inputs = package.get("inputs", {})
+    if not isinstance(want_inputs, dict):
+        want_inputs = {}
+    required_inputs = package.get("required_evidence_inputs", list(want_inputs))
+    if not isinstance(required_inputs, list) or not all(isinstance(p, str) for p in required_inputs):
+        required_inputs = list(want_inputs)
     for e in evidence:
         st = "FRESH"
         why = []
-        if e.get("commit") != package["new_commit"]:
-            st = "STALE_EVIDENCE"; why.append(f"evidence commit {str(e.get('commit'))[:7]} != package {package['new_commit'][:7]}")
-        for path, h in (e.get("inputs") or {}).items():
-            if want_inputs.get(path) != h:
+        if not isinstance(e, dict) or not isinstance(e.get("id"), str) or not e["id"]:
+            out.append({"id": None, "status": "STALE_EVIDENCE", "why": ["evidence record/id is malformed"]})
+            continue
+        if e.get("commit") != package.get("new_commit"):
+            st = "STALE_EVIDENCE"; why.append(f"evidence commit {str(e.get('commit'))[:7]} != package {str(package.get('new_commit'))[:7]}")
+        got_inputs = e.get("inputs") if isinstance(e.get("inputs"), dict) else {}
+        for path in required_inputs:
+            if path not in got_inputs:
+                st = "STALE_EVIDENCE"; why.append(f"required input {path} is missing")
+            elif got_inputs[path] != want_inputs.get(path):
                 st = "STALE_EVIDENCE"; why.append(f"input {path} hash differs")
-        if e.get("produced_utc", "") < package.get("snapshot_taken_utc", ""):
-            st = "STALE_EVIDENCE"; why.append("produced before the package snapshot")
+        for path in got_inputs:
+            if path not in want_inputs or got_inputs[path] != want_inputs[path]:
+                st = "STALE_EVIDENCE"; why.append(f"unexpected or mismatched input {path}")
+        produced = e.get("produced_utc")
+        snapshot = package.get("snapshot_taken_utc", "")
+        if not isinstance(produced, str) or not produced or produced < snapshot:
+            st = "STALE_EVIDENCE"; why.append("missing/invalid timestamp or produced before the package snapshot")
         out.append({"id": e["id"], "status": st, "why": why})
     return out
 
@@ -217,8 +233,11 @@ class History:
     """Append-only JSONL. Each record: seq, prev_hash, actor, action, audit_id, commit, package_sha256,
     verdict, open_findings, owner_confirmation, at_utc, data, record_hash = sha256(canonical(record w/o hash))."""
 
-    def __init__(self, path: Path):
+    def __init__(self, path: Path, actor_verifier=None):
         self.path = Path(path)
+        # Trusted integration must validate a signed, non-secret actor attestation.
+        # A caller-supplied role string or owner_confirmation reference is not proof.
+        self.actor_verifier = actor_verifier
 
     def records(self) -> list[dict]:
         if not self.path.exists():
@@ -227,11 +246,19 @@ class History:
 
     def append(self, actor: str, action: str, *, audit_id: str, commit: str | None = None, package_sha256: str | None = None,
                verdict: str | None = None, open_findings: list | None = None, owner_confirmation: str | None = None,
-               data: dict | None = None, at_utc: str | None = None) -> dict:
+               data: dict | None = None, at_utc: str | None = None, actor_proof=None) -> dict:
         if actor not in ACTORS or action not in ACTORS[actor]:
             raise PermissionError(f"actor {actor} may not perform {action}")
+        if self.actor_verifier is None:
+            raise PermissionError("actor identity is unverified: configure a trusted actor_verifier")
+        try:
+            authenticated = self.actor_verifier(actor, action, actor_proof, owner_confirmation)
+        except Exception as e:
+            raise PermissionError(f"actor identity verification failed: {type(e).__name__}") from e
+        if authenticated is not True:
+            raise PermissionError("actor identity/proof was not authenticated")
         if actor == "AUDITOR" and not owner_confirmation:
-            raise PermissionError("an auditor verdict is recorded only with the owner's relay reference")
+            raise PermissionError("an auditor verdict also needs the owner's relay reference")
         if action == "baseline_promoted" and not owner_confirmation:
             raise PermissionError("baseline promotion needs an owner confirmation reference")
         chk = self.verify()
@@ -241,6 +268,7 @@ class History:
         rec = {"seq": len(recs) + 1, "prev_hash": recs[-1]["record_hash"] if recs else GENESIS, "actor": actor,
                "action": action, "audit_id": audit_id, "commit": commit, "package_sha256": package_sha256,
                "verdict": verdict, "open_findings": open_findings or [], "owner_confirmation": owner_confirmation,
+               "actor_proof": actor_proof, "identity_verified": True,
                "at_utc": at_utc or dt.datetime.now(dt.timezone.utc).isoformat(timespec="seconds"), "data": data or {}}
         rec["record_hash"] = sha256_bytes(canonical_json(rec))
         with open(self.path, "a", encoding="utf-8") as f:
@@ -267,6 +295,17 @@ class History:
                 errors.append(f"record {k}: actor/action not allowed")
             if (r.get("actor") == "AUDITOR" or r.get("action") == "baseline_promoted") and not r.get("owner_confirmation"):
                 errors.append(f"record {k}: {r.get('action')} without owner confirmation")
+            if r.get("identity_verified") is not True:
+                errors.append(f"record {k}: actor identity was not externally verified")
+            if self.actor_verifier is None:
+                errors.append(f"record {k}: no trusted actor_verifier configured for re-verification")
+            else:
+                try:
+                    ok = self.actor_verifier(r.get("actor"), r.get("action"), r.get("actor_proof"), r.get("owner_confirmation"))
+                except Exception:
+                    ok = False
+                if ok is not True:
+                    errors.append(f"record {k}: actor proof failed external re-verification")
             prev = r.get("record_hash")
         return {"status": "PASS" if not errors else "BROKEN", "errors": errors, "length": len(recs),
                 "head": prev}
@@ -307,21 +346,40 @@ def required_mode(requested: str, *, baseline: dict, changes: list[dict], deltas
 
 
 def check_deep_complete(package: dict) -> dict:
-    """DEEP needs: diff + FULL source of every changed critical file + test output + checksums."""
+    """DEEP requires real SHA-256 values and matching source bytes for every critical change."""
     missing = []
-    for c in package.get("changes", []):
-        if c.get("critical") and c["path"] not in package.get("full_sources", {}):
-            missing.append(f"full source of {c['path']}")
-        if c.get("status") != "D" and c["path"] not in package.get("checksums", {}):
-            missing.append(f"checksum of {c['path']}")
-    if not package.get("diff"):
+    changes, full_sources, checksums = package.get("changes"), package.get("full_sources"), package.get("checksums")
+    if not isinstance(changes, list):
+        changes = []; missing.append("changes list")
+    if not isinstance(full_sources, dict):
+        full_sources = {}; missing.append("full_sources mapping")
+    if not isinstance(checksums, dict):
+        checksums = {}; missing.append("checksums mapping")
+    for c in changes:
+        if not isinstance(c, dict) or not isinstance(c.get("path"), str) or not c["path"]:
+            missing.append("malformed change record"); continue
+        path = c["path"]
+        if c.get("status") != "D":
+            digest = checksums.get(path)
+            valid_digest = isinstance(digest, str) and re.fullmatch(r"[0-9a-f]{64}", digest)
+            if not valid_digest:
+                missing.append(f"valid SHA-256 checksum of {path}")
+            if c.get("critical"):
+                source = full_sources.get(path)
+                if not isinstance(source, str) or not source:
+                    missing.append(f"full source of {path}")
+                elif valid_digest and sha256_bytes(source.encode("utf-8")) != digest:
+                    missing.append(f"source/checksum mismatch for {path}")
+    if not isinstance(package.get("diff"), str) or not package["diff"].strip():
         missing.append("diff")
-    if not package.get("test_output"):
+    if not isinstance(package.get("test_output"), str) or not package["test_output"].strip():
         missing.append("test output")
     return {"status": "COMPLETE" if not missing else "INCOMPLETE", "missing": missing}
 
 
-def can_promote_baseline(verdict: str, findings: list[dict], owner_confirmation: str | None) -> dict:
+def can_promote_baseline(verdict: str, findings: list[dict], owner_confirmation: str | None,
+                         *, owner_verifier=None, owner_proof=None) -> dict:
+    """Eligibility check; owner confirmation must be authenticated by a trusted external verifier."""
     why = []
     if verdict not in ("PASS", "CONDITIONAL"):
         why.append(f"verdict {verdict}")
@@ -331,4 +389,13 @@ def can_promote_baseline(verdict: str, findings: list[dict], owner_confirmation:
         why.append(f"open P0/P1: {open_hi}")
     if not owner_confirmation:
         why.append("no owner confirmation")
+    if owner_verifier is None:
+        why.append("no trusted owner confirmation verifier")
+    else:
+        try:
+            authenticated = owner_verifier(owner_confirmation, owner_proof)
+        except Exception:
+            authenticated = False
+        if authenticated is not True:
+            why.append("owner confirmation was not authenticated")
     return {"allowed": not why, "why": why}

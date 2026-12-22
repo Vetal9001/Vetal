@@ -1,6 +1,6 @@
 {
   "tool": "FM-AUDIT-EXPORT",
-  "tool_version": "1.2.0",
+  "tool_version": "1.2.1",
   "base_dir": "",
   "output_dir": "audit/exports",
   "max_archive_mb": 25,

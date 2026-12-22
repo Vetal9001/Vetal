@@ -184,12 +184,17 @@ def parse_exif(tiff: bytes) -> dict:
             elif tag == 0x8825 and typ == 4:
                 todo.append((struct.unpack(e + "I", tiff[p + 8:p + 12])[0], "GPS"))
             elif tag in EXIF_TEXT_TAGS and raw:
-                if tag >= 0x9C9B:  # XP* tags: UTF-16LE
-                    txt = raw.decode("utf-16-le", "ignore")
-                elif tag == 0x9286:  # UserComment: 8-byte charset header
-                    txt = raw[8:].decode("utf-16" if raw[:8].startswith(b"UNICODE") else "latin-1", "ignore")
-                else:
-                    txt = raw.decode("latin-1")
+                try:
+                    if tag >= 0x9C9B:  # XP* tags: UTF-16LE
+                        txt = raw.decode("utf-16-le", "strict")
+                    elif tag == 0x9286:  # UserComment: 8-byte charset header
+                        if len(raw) < 8:
+                            raise Malformed("EXIF UserComment charset header is truncated")
+                        txt = raw[8:].decode("utf-16" if raw[:8].startswith(b"UNICODE") else "latin-1", "strict")
+                    else:
+                        txt = raw.decode("latin-1")
+                except UnicodeDecodeError as e:
+                    raise Malformed(f"EXIF text tag {tag:#06x} has invalid encoding: {e}")
                 out["texts"].append((EXIF_TEXT_TAGS[tag], txt.strip("\x00 ")))
         nxt = struct.unpack(e + "I", tiff[off + 2 + n * 12:off + 6 + n * 12])[0]
         if nxt and kind == "IFD0":
@@ -219,13 +224,15 @@ def _bounded_inflate(data: bytes, limit: int) -> bytes:
         raise Malformed(f"decompressed metadata exceeds {limit} bytes (possible decompression bomb)")
     if not d.eof:
         raise Malformed("truncated zlib stream")
+    if d.unused_data:
+        raise Malformed("trailing bytes after compressed metadata stream")
     return out
 
 
 def check_png(data: bytes, rel: str, allow: list, lim: dict) -> list:
     if not data.startswith(b"\x89PNG\r\n\x1a\n"):
         raise Malformed("not a PNG signature")
-    pos, first, total_meta, found = 8, True, 0, []
+    pos, first, total_meta, found, seen_idat = 8, True, 0, [], False
     while True:
         if pos + 8 > len(data):
             raise Malformed("truncated PNG: chunk header missing (no IEND)")
@@ -242,10 +249,16 @@ def check_png(data: bytes, rel: str, allow: list, lim: dict) -> list:
         if zlib.crc32(ctype + body) & 0xFFFFFFFF != crc:
             raise Malformed(f"CRC mismatch in chunk {ctype.decode()}")
         t = ctype.decode()
+        if t == "IHDR" and (not first or length != 13):
+            raise Malformed(f"IHDR must be the first chunk and exactly 13 bytes (got {length})")
+        if t == "IEND" and length != 0:
+            raise Malformed(f"IEND length must be 0 bytes, got {length}")
         if first and t != "IHDR":
             raise Malformed("first chunk is not IHDR")
         first = False
         text = None
+        if t == "IDAT" and length > 0:
+            seen_idat = True
         if t == "tEXt":
             k, _, v = body.partition(b"\x00")
             text = k.decode("latin-1") + ": " + v.decode("latin-1")
@@ -278,6 +291,8 @@ def check_png(data: bytes, rel: str, allow: list, lim: dict) -> list:
             found += scan_lines(text.splitlines(), rel, allow, where=f"PNG {t} chunk")
         pos = end
         if t == "IEND":
+            if not seen_idat:
+                raise Malformed("PNG has no non-empty IDAT image data")
             if pos != len(data):
                 raise Malformed(f"{len(data) - pos} bytes of trailing data after IEND")
             return found
@@ -297,8 +312,8 @@ def check_jpeg(data: bytes, rel: str, allow: list, lim: dict) -> list:
         if marker == 0xFF:  # fill byte
             pos += 1
             continue
-        if marker == 0xD9:  # EOI without image data
-            return found
+        if marker == 0xD9:  # EOI before SOS is not a complete JPEG image
+            raise Malformed("JPEG EOI encountered before start-of-scan (SOS)")
         if 0xD0 <= marker <= 0xD7 or marker == 0x01:
             pos += 2
             continue
@@ -325,8 +340,8 @@ def check_jpeg(data: bytes, rel: str, allow: list, lim: dict) -> list:
         if total > lim["meta_max_total_bytes"]:
             raise Malformed("JPEG metadata over limit")
         if marker == 0xDA:  # SOS: entropy-coded data follows, metadata section finished
-            if not data.rstrip(b"\x00").endswith(b"\xff\xd9"):
-                raise Malformed("JPEG has no EOI at end (truncated or trailing data)")
+            if data[-2:] != b"\xff\xd9":
+                raise Malformed("JPEG has no EOI at exact end of file (truncated or trailing data)")
             return found
         pos += 2 + seglen
 
@@ -344,8 +359,10 @@ def check_webp(data: bytes, rel: str, allow: list, lim: dict) -> list:
             raise Malformed("truncated WEBP chunk header")
         fourcc, size = data[pos:pos + 4], struct.unpack("<I", data[pos + 4:pos + 8])[0]
         end = pos + 8 + size + (size & 1)
-        if pos + 8 + size > len(data):
-            raise Malformed(f"chunk {fourcc!r} runs past end of file")
+        if end > len(data):
+            raise Malformed(f"chunk {fourcc!r} including padding runs past end of file")
+        if size & 1 and data[end - 1] != 0:
+            raise Malformed(f"chunk {fourcc!r} has a non-zero padding byte")
         body = data[pos + 8:pos + 8 + size]
         if fourcc == b"EXIF":
             tiff = body[6:] if body.startswith(b"Exif\x00\x00") else body

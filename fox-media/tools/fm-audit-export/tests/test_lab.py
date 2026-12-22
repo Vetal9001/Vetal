@@ -557,10 +557,10 @@ class T4_GitStale(Lab):
 # ---------------------------------------------------------------- PHASE 3: hash-chained history
 class T5_History(Lab):
     def _h(self):
-        h = I.History(self.tmp / "history.jsonl")
-        h.append("CLAUDE", "package_built", audit_id="A1", commit="c" * 40, package_sha256="p" * 64)
-        h.append("AUDITOR", "verdict", audit_id="A1", verdict="CONDITIONAL", open_findings=["F-1"], owner_confirmation="cmsg_x")
-        h.append("OWNER", "decision", audit_id="A1", owner_confirmation="cmsg_y", data={"text": "fix F-1"})
+        h = I.History(self.tmp / "history.jsonl", actor_verifier=lambda actor, action, proof, confirmation: proof == f"trusted:{actor}")
+        h.append("CLAUDE", "package_built", audit_id="A1", commit="c" * 40, package_sha256="p" * 64, actor_proof="trusted:CLAUDE")
+        h.append("AUDITOR", "verdict", audit_id="A1", verdict="CONDITIONAL", open_findings=["F-1"], owner_confirmation="cmsg_x", actor_proof="trusted:AUDITOR")
+        h.append("OWNER", "decision", audit_id="A1", owner_confirmation="cmsg_y", data={"text": "fix F-1"}, actor_proof="trusted:OWNER")
         return h
 
     def test_chain_ok(self):
@@ -598,13 +598,48 @@ class T5_History(Lab):
             f.write("{not json\n")
         self.check("L69", "garbage line appended to history -> BROKEN (no crash)", "BROKEN", h.verify()["status"])
 
+    def test_history_refuses_unverified_actor(self):
+        h = I.History(self.tmp / "untrusted.jsonl")
+        try:
+            h.append("OWNER", "baseline_promoted", audit_id="A1", owner_confirmation="looks-valid")
+            result = "allowed"
+        except PermissionError:
+            result = "refused"
+        self.check("L70", "caller-supplied OWNER label and confirmation are not authentication", "refused", result)
+
+    def test_evidence_requires_all_package_inputs(self):
+        pkg = {"new_commit": "c" * 40, "inputs": {"a.py": "a" * 64, "b.py": "b" * 64},
+               "snapshot_taken_utc": "2026-12-21T10:00:00+00:00"}
+        ev = [{"id": "E1", "commit": "c" * 40, "inputs": {"a.py": "a" * 64},
+               "produced_utc": "2026-12-21T10:05:00+00:00"}]
+        result = I.check_evidence_fresh(pkg, ev)[0]
+        self.check("L71", "evidence missing one required package input -> STALE_EVIDENCE",
+                   ("STALE_EVIDENCE", True), (result["status"], any("b.py" in x for x in result["why"])))
+
+    def test_jpeg_eoi_before_scan_is_unverified(self):
+        result = self.classify("early.jpg", b"\\xff\\xd8\\xff\\xd9" + FAKE_TOKEN.encode())
+        self.check("L72", "JPEG EOI before SOS with appended bytes is unverified", "UNVERIFIED", result[0])
+
+    def test_zlib_metadata_rejects_trailing_stream_bytes(self):
+        try:
+            S._bounded_inflate(zlib.compress(b"safe metadata") + b"TRAILING", 1024)
+            result = "accepted"
+        except S.Malformed:
+            result = "rejected"
+        self.check("L73", "compressed metadata with trailing stream bytes is rejected", "rejected", result)
+
+    def test_png_rejects_invalid_ihdr_length(self):
+        bad = b"\\x89PNG\\r\\n\\x1a\\n" + chunk(b"IHDR", b"bad") + chunk(b"IDAT", zlib.compress(b"\\x00\\x00")) + chunk(b"IEND", b"")
+        result = self.classify("bad-ihdr.png", bad)
+        self.check("L74", "PNG with non-13-byte IHDR is unverified", "UNVERIFIED", result[0])
+
     def test_roles(self):
-        h = I.History(self.tmp / "h2.jsonl")
+        h = I.History(self.tmp / "h2.jsonl", actor_verifier=lambda actor, action, proof, confirmation: proof == f"trusted:{actor}")
         out = []
         for actor, action, kw in [("CLAUDE", "verdict", {}), ("CLAUDE", "baseline_promoted", {}),
                                   ("AUDITOR", "verdict", {}), ("OWNER", "baseline_promoted", {})]:
             try:
-                h.append(actor, action, audit_id="A", **kw); out.append("allowed")
+                h.append(actor, action, audit_id="A", actor_proof=f"trusted:{actor}", **kw); out.append("allowed")
             except PermissionError:
                 out.append("refused")
         self.check("L63", "Claude cannot record verdicts/promote; verdict & promotion need owner confirmation",
@@ -614,12 +649,15 @@ class T5_History(Lab):
 # ---------------------------------------------------------------- gates: incomplete DEEP, open P0/P1 baseline
 class T6_Gates(Lab):
     def test_incomplete_deep(self):
+        src = "src"
         pkg = {"changes": [{"path": "export.py", "critical": True, "status": "M"}], "diff": "x", "test_output": "y",
-               "checksums": {"export.py": "h"}, "full_sources": {}}
+               "checksums": {"export.py": I.sha256_bytes(src.encode())}, "full_sources": {}}
         a = I.check_deep_complete(pkg)["status"]
-        pkg["full_sources"]["export.py"] = "src"
+        pkg["full_sources"]["export.py"] = src
         b = I.check_deep_complete(pkg)["status"]
-        self.check("L64", "DEEP without full source of a critical file -> INCOMPLETE; with it -> COMPLETE", ("INCOMPLETE", "COMPLETE"), (a, b))
+        pkg["checksums"]["export.py"] = "not-a-real-checksum"
+        c = I.check_deep_complete(pkg)["status"]
+        self.check("L64", "DEEP requires full source plus a valid matching SHA-256", ("INCOMPLETE", "COMPLETE", "INCOMPLETE"), (a, b, c))
 
     def test_open_p1_baseline_escalates(self):
         base = {"verdict": "PASS", "findings": [{"id": "F-1", "severity": "P1", "state": "OPEN"}]}
@@ -629,10 +667,11 @@ class T6_Gates(Lab):
 
     def test_open_p0_blocks_promotion(self):
         f = [{"id": "F-0", "severity": "P0", "state": "FIX_CLAIMED"}]
-        a = I.can_promote_baseline("PASS", f, "cmsg_owner")["allowed"]
+        owner_check = lambda ref, proof: ref == "cmsg_owner" and proof == "signed-owner-proof"
+        a = I.can_promote_baseline("PASS", f, "cmsg_owner", owner_verifier=owner_check, owner_proof="signed-owner-proof")["allowed"]
         f[0]["state"] = "VERIFIED_CLOSED"
-        b = I.can_promote_baseline("PASS", f, "cmsg_owner")["allowed"]
-        c = I.can_promote_baseline("PASS", f, None)["allowed"]
+        b = I.can_promote_baseline("PASS", f, "cmsg_owner", owner_verifier=owner_check, owner_proof="signed-owner-proof")["allowed"]
+        c = I.can_promote_baseline("PASS", f, "cmsg_owner")["allowed"]
         self.check("L66", "open P0 blocks promotion; closed P0 + owner OK allows; no owner OK blocks", (False, True, False), (a, b, c))
 
     def test_release_event(self):
@@ -654,7 +693,7 @@ def main():
     n_pass = sum(r["result"] == "PASS" for r in RESULTS)
     summary = (f"TEST LAB: {len(RESULTS)} checks recorded, {n_pass} PASS, {len(RESULTS) - n_pass} FAIL; "
                f"unittest: ran {res.testsRun}, failures {len(res.failures)}, errors {len(res.errors)}, skipped {len(res.skipped)}")
-    md = f"# FM-AUDIT-EXPORT v1.2 TEST LAB\n\nEnvironment: {env}\n\n{summary}\n\n" + "\n".join(lines) + "\n"
+    md = f"# FM-AUDIT-EXPORT v1.2.1 TEST LAB\n\nEnvironment: {env}\n\n{summary}\n\n" + "\n".join(lines) + "\n"
     if errors:
         md += "\n## Errors\n" + "\n".join(f"- {t}: {e}" for t, e in errors) + "\n"
     if res.skipped:

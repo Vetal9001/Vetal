@@ -227,5 +227,28 @@ class ExportTests(unittest.TestCase):
                     self.assertNotIn("tests/demo.mp4", z.namelist())
 
 
+    def test_verify_split_package_reassembles_archive(self):
+        self._big_file()
+        source_file = self.src / "tests" / "big.bin.mp4"
+        members = [{"path": "tests/big.bin.mp4", "size": source_file.stat().st_size,
+                    "sha256": hashlib.sha256(source_file.read_bytes()).hexdigest()}]
+        self.out.mkdir()
+        zp = self.out / "SPLIT.zip"
+        export.write_zip(zp, members, lambda f: self.src / f["path"], self.cfg)
+        source_archive = {"size": zp.stat().st_size, "sha256": export.sha256_file(zp)}
+        split = export.split_and_verify(zp, members, 0.3, source_archive)
+        manifest = {"archives": [{"archive": "SPLIT.zip", "delivery": "split", "members": members,
+                                  "source_archive": source_archive, **split}]}
+        export.I.seal_manifest(manifest)
+        (self.out / "AUDIT_MANIFEST.json").write_text(json.dumps(manifest), encoding="utf-8")
+        (self.out / "AUDIT_MANIFEST.sha256").write_text(manifest["manifest_sha256"] + "  test\\n", encoding="ascii")
+        self.assertEqual(export.verify_package(self.out), 0)
+        first_part = self.out / split["parts"][0]["file"]
+        corrupted = bytearray(first_part.read_bytes())
+        corrupted[0] ^= 0x01
+        first_part.write_bytes(corrupted)
+        self.assertEqual(export.verify_package(self.out), 3)
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)

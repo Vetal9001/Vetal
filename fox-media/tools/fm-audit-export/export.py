@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""FM-AUDIT-EXPORT v1.2 -- one-command audit package builder for FOX MEDIA.
+"""FM-AUDIT-EXPORT v1.2.1 -- one-command audit package builder for FOX MEDIA.
 
     python3 export.py                       # project "noct", settings from config.json
     python3 export.py --project noct --source /path/to/copy --out /tmp/out
@@ -33,6 +33,7 @@ import subprocess
 import sys
 import tempfile
 import zipfile
+from collections import Counter
 from pathlib import Path, PurePosixPath
 
 HERE = Path(__file__).resolve().parent
@@ -41,7 +42,7 @@ import fmae_scan as S  # noqa: E402
 import fmae_integrity as I  # noqa: E402
 
 TOOL = "FM-AUDIT-EXPORT"
-TOOL_VERSION = "1.2.0"
+TOOL_VERSION = "1.2.1"
 MB = 1024 * 1024
 EXIT = {"PASS": 0, "PASS_WITH_WARNINGS": 1, "BLOCKED_SECRET": 2, "FAIL": 3, "INCOMPLETE": 4}
 
@@ -257,7 +258,7 @@ def verify_zip(path: Path, files: list) -> dict:
         with zipfile.ZipFile(path) as z:
             names = z.namelist()
             res["members_found"] = len(names)
-            dups = sorted({n for n in names if names.count(n) > 1})
+            dups = sorted(n for n, count in Counter(names).items() if count > 1)
             if dups:
                 res["errors"].append(f"duplicate members: {dups}")
             unsafe = [n for n in names if n.startswith("/") or ".." in PurePosixPath(n).parts or "\\" in n]
@@ -590,33 +591,105 @@ def run(args) -> int:
 
 
 def verify_package(folder: Path) -> int:
-    """Independent re-check of a finished package folder against its sealed manifest."""
+    """Fail-closed independent verification, including split-archive reconstruction."""
     folder = Path(folder)
-    m = json.loads((folder / "AUDIT_MANIFEST.json").read_text(encoding="utf-8"))
     errs = []
-    if not I.verify_manifest_seal(m):
-        errs.append("manifest seal mismatch (manifest edited after export)")
-    side = folder / "AUDIT_MANIFEST.sha256"
-    if side.exists() and side.read_text().split()[0] != m.get("manifest_sha256"):
-        errs.append("AUDIT_MANIFEST.sha256 disagrees with manifest")
-    for a in m["archives"]:
-        if a["delivery"] == "zip":
-            zp = folder / a["archive"]
-            if not zp.exists():
-                errs.append(f"missing archive {a['archive']}"); continue
-            if sha256_file(zp) != a["sha256"]:
-                errs.append(f"{a['archive']}: SHA-256 differs from manifest")
-            v = verify_zip(zp, a["members"])
-            if v["status"] != "PASS":
-                errs.append(f"{a['archive']}: {v['errors']}")
+    try:
+        folder = folder.resolve(strict=True)
+        manifest_path = (folder / "AUDIT_MANIFEST.json").resolve(strict=True)
+        if os.path.commonpath((str(folder), str(manifest_path))) != str(folder):
+            raise ValueError("manifest path escapes package folder")
+        m = json.loads(manifest_path.read_text(encoding="utf-8"))
+        if not isinstance(m, dict) or not isinstance(m.get("archives"), list):
+            raise ValueError("manifest must be an object with an archives list")
+        if not I.verify_manifest_seal(m):
+            errs.append("manifest seal mismatch (manifest edited after export)")
+        side = (folder / "AUDIT_MANIFEST.sha256").resolve(strict=True) if (folder / "AUDIT_MANIFEST.sha256").exists() else None
+        if side is None or os.path.commonpath((str(folder), str(side))) != str(folder) or not side.is_file():
+            errs.append("required AUDIT_MANIFEST.sha256 sidecar is missing or unsafe")
         else:
-            for p in a["parts"]:
-                pp = folder / p["file"]
-                if not pp.exists() or sha256_file(pp) != p["sha256"]:
-                    errs.append(f"split part {p['file']} missing or changed")
+            side_tokens = side.read_text(encoding="ascii").split()
+            if not side_tokens or side_tokens[0] != m.get("manifest_sha256"):
+                errs.append("AUDIT_MANIFEST.sha256 disagrees with manifest")
+
+        def package_file(name):
+            if not isinstance(name, str) or not name or "\\" in name:
+                raise ValueError(f"invalid package path: {name!r}")
+            pp = PurePosixPath(name)
+            if pp.is_absolute() or any(part in ("", ".", "..") for part in pp.parts):
+                raise ValueError(f"unsafe package path: {name!r}")
+            resolved = folder.joinpath(*pp.parts).resolve(strict=True)
+            if os.path.commonpath((str(folder), str(resolved))) != str(folder) or not resolved.is_file():
+                raise ValueError(f"package path escapes folder or is not a file: {name!r}")
+            return resolved
+
+        for idx, a in enumerate(m["archives"]):
+            if not isinstance(a, dict):
+                errs.append(f"archive record {idx} is not an object"); continue
+            delivery, members = a.get("delivery"), a.get("members")
+            if not isinstance(members, list):
+                errs.append(f"archive record {idx}: members must be a list"); continue
+            valid_members = all(
+                isinstance(x, dict) and isinstance(x.get("path"), str)
+                and isinstance(x.get("sha256"), str) and re.fullmatch(r"[0-9a-f]{64}", x["sha256"])
+                and isinstance(x.get("size"), int) and not isinstance(x.get("size"), bool) and x["size"] >= 0
+                for x in members
+            )
+            if not valid_members:
+                errs.append(f"archive record {idx}: malformed member metadata"); continue
+            if delivery == "zip":
+                try:
+                    zp = package_file(a.get("archive"))
+                except (ValueError, OSError) as e:
+                    errs.append(f"archive record {idx}: {e}"); continue
+                expected = a.get("sha256")
+                if not isinstance(expected, str) or not re.fullmatch(r"[0-9a-f]{64}", expected):
+                    errs.append(f"{a.get('archive')}: invalid archive SHA-256 in manifest")
+                elif sha256_file(zp) != expected:
+                    errs.append(f"{a['archive']}: SHA-256 differs from manifest")
+                v = verify_zip(zp, members)
+                if v["status"] != "PASS":
+                    errs.append(f"{a.get('archive')}: {v['errors']}")
+            elif delivery == "split":
+                parts, source = a.get("parts"), a.get("source_archive")
+                if not isinstance(parts, list) or not parts or not isinstance(source, dict):
+                    errs.append(f"split archive record {idx}: missing parts/source_archive metadata"); continue
+                expected_sha, expected_size = source.get("sha256"), source.get("size")
+                if not isinstance(expected_sha, str) or not re.fullmatch(r"[0-9a-f]{64}", expected_sha) or not isinstance(expected_size, int) or isinstance(expected_size, bool) or expected_size < 0:
+                    errs.append(f"split archive record {idx}: invalid source archive size/hash"); continue
+                joined_hash, joined_size = hashlib.sha256(), 0
+                try:
+                    with tempfile.TemporaryDirectory(prefix="fmae-verify-") as td:
+                        joined = Path(td) / "reassembled.zip"
+                        with open(joined, "wb") as out:
+                            for part_index, part in enumerate(parts, 1):
+                                if (not isinstance(part, dict) or part.get("index") != part_index
+                                        or not isinstance(part.get("size"), int) or isinstance(part.get("size"), bool) or part["size"] < 0
+                                        or not isinstance(part.get("sha256"), str)
+                                        or not re.fullmatch(r"[0-9a-f]{64}", part["sha256"])):
+                                    raise ValueError(f"malformed split part metadata at index {part_index}")
+                                pp = package_file(part.get("file"))
+                                ph, pn = hashlib.sha256(), 0
+                                with open(pp, "rb") as src:
+                                    while True:
+                                        chunk = src.read(MB)
+                                        if not chunk: break
+                                        ph.update(chunk); joined_hash.update(chunk); pn += len(chunk); joined_size += len(chunk); out.write(chunk)
+                                if pn != part["size"] or ph.hexdigest() != part["sha256"]:
+                                    raise ValueError(f"split part {part.get('file')} size/hash mismatch")
+                        if joined_size != expected_size or joined_hash.hexdigest() != expected_sha:
+                            raise ValueError(f"reassembled {a.get('archive')} size/hash mismatch")
+                        v = verify_zip(joined, members)
+                        if v["status"] != "PASS":
+                            raise ValueError(f"reassembled {a.get('archive')} ZIP/member verification failed: {v['errors']}")
+                except (ValueError, OSError) as e:
+                    errs.append(str(e))
+            else:
+                errs.append(f"archive record {idx}: unsupported delivery {delivery!r}")
+    except (OSError, UnicodeError, json.JSONDecodeError, ValueError, TypeError) as e:
+        errs.append(f"manifest/package verification could not complete safely: {type(e).__name__}: {e}")
     print(f"VERIFY {folder.name}: {'PASS' if not errs else 'FAIL'}")
-    for e in errs:
-        print("  -", e)
+    for e in errs: print("  -", e)
     return 0 if not errs else 3
 
 
