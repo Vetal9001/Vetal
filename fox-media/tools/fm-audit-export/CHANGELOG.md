@@ -1,5 +1,13 @@
 # FM-AUDIT-EXPORT changelog
 
+## 1.3.0-R1.2.1 — 2026-12-22 (post-audit security hardening; pending final independent verification)
+- Filesystem snapshots now include ctime_ns and compare directory, symlink, file and root metadata; same-size secret-file rewrites with restored mtime are covered by a regression test.
+- DEEP now requires an exact clean Git checkout at new_commit, base_commit, non-empty canonical scope, symlink-free path traversal, complete file coverage, exact Git diff and exact name-status change records.
+- Added adversarial tests for traversal, symlink escape, stale checkout HEAD, forged diff, empty/non-canonical scope, secret-file ctime changes and directory metadata changes.
+- `--verify --expected-manifest-sha256 <64-hex>` checks the manifest digest against an out-of-band value. Without it, the tool explicitly reports that external authenticity was not checked.
+- Baseline promotion requires an out-of-band history head anchor; owner ACCEPT / ACCEPT-CONDITIONAL / WAIVER tokens now bind to the full 64-character package SHA-256.
+- Latest suite target: 148 Lab checks + 13 exporter tests. The real project-files FUSE mount is not available in GitHub CI; L125 remains a separately required environment check.
+
 ## 1.3.0 — 2026-12-22 (FM-DELTA-001-R1.2, independent audit remediation)
 - Non-Git filesystem snapshot (`fmae_fs.py`) of every entry before and after export; diff reports additions, deletions, modifications, renames, type changes, incl. excluded/ignored and secret-named (stat only) entries. Any change -> FAIL.
 - Symlink-race safe access: all reads through directory fds with O_NOFOLLOW; staged hash must equal the snapshot hash. FUSE (rclone) detected: synthetic inode numbers not used as identity.
