@@ -1,0 +1,71 @@
+name: FM-AUDIT-EXPORT test suite
+
+on:
+  push:
+    branches:
+      - claude/project-thread-6iyoas
+    paths:
+      - "fox-media/tools/fm-audit-export/**"
+      - ".github/workflows/fmae-tests.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: Run 76 lab checks and 13 exporter tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout tested commit
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install FFmpeg for media test coverage
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq ffmpeg
+
+      - name: Run both test suites and preserve exit codes
+        shell: bash
+        run: |
+          set -uo pipefail
+          OUT="$RUNNER_TEMP/fmae-results"
+          mkdir -p "$OUT"
+          export FMAE_LAB_OUT="$OUT"
+
+          set +e
+          python "fox-media/tools/fm-audit-export/tests/test_lab.py" 2>&1 | tee "$OUT/lab-console.log"
+          LAB_RC=${PIPESTATUS[0]}
+
+          python "fox-media/tools/fm-audit-export/tests/test_export.py" 2>&1 | tee "$OUT/export-console.log"
+          EXPORT_RC=${PIPESTATUS[0]}
+          set -e
+
+          {
+            echo "## FM-AUDIT-EXPORT test run"
+            echo "- Commit: `$GITHUB_SHA`"
+            echo "- Lab exit code: `$LAB_RC`"
+            echo "- Exporter exit code: `$EXPORT_RC`"
+            echo "- FFmpeg: `$(ffmpeg -version | head -n 1)`"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+          if [[ "$LAB_RC" -ne 0 || "$EXPORT_RC" -ne 0 ]]; then
+            exit 1
+          fi
+
+      - name: Upload raw test evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: fm-audit-export-test-evidence
+          path: ${{ runner.temp }}/fmae-results/
+          if-no-files-found: warn
+          retention-days: 30
