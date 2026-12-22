@@ -533,10 +533,10 @@ class T4_GitStale(Lab):
         self.check("L56", "package CURRENT at its commit, STALE after a new commit", ("CURRENT", "STALE"), (before, after))
 
     def test_stale_evidence(self):
-        pkg = {"new_commit": self.c1, "inputs": {"scope/a.py": "h1"}, "snapshot_taken_utc": "2026-12-21T10:00:00+00:00"}
-        ev = [{"id": "E1", "commit": self.c1, "inputs": {"scope/a.py": "h1"}, "produced_utc": "2026-12-21T10:05:00+00:00"},
+        pkg = {"new_commit": self.c1, "inputs": {"scope/a.py": "a" * 64}, "snapshot_taken_utc": "2026-12-21T10:00:00+00:00"}
+        ev = [{"id": "E1", "commit": self.c1, "inputs": {"scope/a.py": "a" * 64}, "produced_utc": "2026-12-21T10:05:00+00:00"},
               {"id": "E2", "commit": "0" * 40, "produced_utc": "2026-12-21T10:05:00+00:00"},
-              {"id": "E3", "commit": self.c1, "inputs": {"scope/a.py": "old"}, "produced_utc": "2026-12-21T10:05:00+00:00"},
+              {"id": "E3", "commit": self.c1, "inputs": {"scope/a.py": "b" * 64}, "produced_utc": "2026-12-21T10:05:00+00:00"},
               {"id": "E4", "commit": self.c1, "produced_utc": "2026-12-20T09:00:00+00:00"}]
         r = [x["status"] for x in I.check_evidence_fresh(pkg, ev)]
         self.check("L57", "old commit / old input hash / produced before snapshot -> STALE_EVIDENCE",
@@ -632,6 +632,23 @@ class T5_History(Lab):
         bad = b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", b"bad") + chunk(b"IDAT", zlib.compress(b"\x00\x00")) + chunk(b"IEND", b"")
         result = self.classify("bad-ihdr.png", bad)
         self.check("L74", "PNG with non-13-byte IHDR is unverified", "UNVERIFIED", result[0])
+
+    def test_evidence_rejects_invalid_hash_format(self):
+        pkg = {"new_commit": self.c1, "inputs": {"a.py": "not-a-sha256"},
+               "snapshot_taken_utc": "2026-12-21T10:00:00+00:00"}
+        ev = [{"id": "E1", "commit": self.c1, "inputs": {"a.py": "not-a-sha256"},
+               "produced_utc": "2026-12-21T10:05:00+00:00"}]
+        result = I.check_evidence_fresh(pkg, ev)[0]
+        self.check("L75", "matching placeholder input hashes are still stale", "STALE_EVIDENCE", result["status"])
+
+    def test_history_noncanonical_json_is_broken_not_crash(self):
+        h = self._h()
+        lines = h.path.read_text().splitlines()
+        rec = json.loads(lines[0])
+        rec["data"] = {"not_json_number": float("nan")}
+        lines[0] = json.dumps(rec, sort_keys=True)
+        h.path.write_text("\\n".join(lines) + "\\n")
+        self.check("L76", "non-finite JSON value in history -> BROKEN without exception", "BROKEN", h.verify()["status"])
 
     def test_roles(self):
         h = I.History(self.tmp / "h2.jsonl", actor_verifier=lambda actor, action, proof, confirmation: proof == f"trusted:{actor}")
