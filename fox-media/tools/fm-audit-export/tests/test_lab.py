@@ -184,7 +184,7 @@ def promo_history(tmp: Path, verdict: str, owner_quotes: list, waivers: list = (
         h.append("OWNER", "decision", audit_id="A1", owner_confirmation="cmsg_0123456789cd", data={"quote": q.format(sha12=sha_pkg)},
                  actor_proof="trusted:OWNER")
     for q in waivers:
-        h.append("OWNER", "risk_accepted", audit_id="A1", owner_confirmation="cmsg_0123456789ef", data={"quote": q.format(sha12=sha_pkg[:12])},
+        h.append("OWNER", "risk_accepted", audit_id="A1", owner_confirmation="cmsg_0123456789ef", data={"quote": q.format(sha12=sha_pkg)},
                  actor_proof="trusted:OWNER")
     return h, sha_pkg
 
@@ -741,11 +741,11 @@ class T6_Gates(Lab):
     def test_open_p0_blocks_promotion(self):
         h, sha = promo_history(self.tmp, "PASS", ["ACCEPT A1 {sha12}"])
         f = [{"id": "F-0", "severity": "P0", "state": "FIX_CLAIMED"}]
-        a = I.can_promote_baseline(h, "A1", sha, f)["allowed"]
+        a = promote(h, "A1", sha, f)["allowed"]
         f[0]["state"] = "VERIFIED_CLOSED"
-        b = I.can_promote_baseline(h, "A1", sha, f)["allowed"]
+        b = promote(h, "A1", sha, f)["allowed"]
         h2, _ = promo_history(self.tmp / "x", "PASS", [])
-        c = I.can_promote_baseline(h2, "A1", sha, f)["allowed"]
+        c = promote(h2, "A1", sha, f)["allowed"]
         self.check("L66", "open P0 blocks promotion; closed P0 + owner ACCEPT token allows; no owner token blocks", (False, True, False), (a, b, c))
 
     def test_release_event(self):
@@ -1318,25 +1318,25 @@ class T10_EvidenceParts(Lab):
 class T11_Baseline(Lab):
     def test_conditional_without_acceptance(self):
         h, sha_p = promo_history(self.tmp / "a", "CONDITIONAL", [])
-        a = I.can_promote_baseline(h, "A1", sha_p, [])["allowed"]
+        a = promote(h, "A1", sha_p, [])["allowed"]
         h, _ = promo_history(self.tmp / "b", "CONDITIONAL", ["ACCEPT A1 {sha12}"])
-        b = I.can_promote_baseline(h, "A1", sha_p, [])["allowed"]
+        b = promote(h, "A1", sha_p, [])["allowed"]
         h, _ = promo_history(self.tmp / "c", "CONDITIONAL", ["ACCEPT-CONDITIONAL A1 0123456789ab"])
-        c = I.can_promote_baseline(h, "A1", sha_p, [])["allowed"]
+        c = promote(h, "A1", sha_p, [])["allowed"]
         h, _ = promo_history(self.tmp / "d", "CONDITIONAL", ["ACCEPT-CONDITIONAL A1 {sha12}"])
-        d = I.can_promote_baseline(h, "A1", sha_p, [])["allowed"]
+        d = promote(h, "A1", sha_p, [])["allowed"]
         self.check("L118", "CONDITIONAL: no owner text / plain ACCEPT / token for other package -> blocked; exact token -> allowed",
                    (False, False, False, True), (a, b, c, d))
 
     def test_accepted_risk_needs_waiver(self):
         f = [{"id": "F-7", "severity": "P1", "state": "ACCEPTED_RISK"}]
         h, sha_p = promo_history(self.tmp / "e", "PASS", ["ACCEPT A1 {sha12}"])
-        a = I.can_promote_baseline(h, "A1", sha_p, f)["allowed"]
+        a = promote(h, "A1", sha_p, f)["allowed"]
         h, _ = promo_history(self.tmp / "f", "PASS", ["ACCEPT A1 {sha12}"], ["WAIVER F-7 A1 {sha12}"])
-        b = I.can_promote_baseline(h, "A1", sha_p, f)["allowed"]
+        b = promote(h, "A1", sha_p, f)["allowed"]
         f0 = [{"id": "F-0", "severity": "P0", "state": "ACCEPTED_RISK"}]
         h, _ = promo_history(self.tmp / "g", "PASS", ["ACCEPT A1 {sha12}"], ["WAIVER F-0 A1 {sha12}"])
-        c = I.can_promote_baseline(h, "A1", sha_p, f0)["allowed"]
+        c = promote(h, "A1", sha_p, f0)["allowed"]
         self.check("L119", "ACCEPTED_RISK P1 without owner WAIVER blocked, with WAIVER allowed; P0 never waivable",
                    (False, True, False), (a, b, c))
 
@@ -1344,11 +1344,12 @@ class T11_Baseline(Lab):
         h, sha_p = promo_history(self.tmp / "h", "PASS", [])
         h.append("OWNER", "decision", audit_id="A1", owner_confirmation="ok", data={"quote": f"ACCEPT A1 {sha_p}"},
                  actor_proof="trusted:OWNER")
-        a = I.can_promote_baseline(h, "A1", sha_p, [])["allowed"]
+        a = promote(h, "A1", sha_p, [])["allowed"]
+        old_anchor = h.records()[-1]["record_hash"]
         lines = h.path.read_text().splitlines()
         r = json.loads(lines[1]); r["verdict"] = "PASS"; r["package_sha256"] = "cd" * 32; lines[1] = json.dumps(r)
         h.path.write_text("\n".join(lines) + "\n")
-        b = I.can_promote_baseline(h, "A1", sha_p, [])["allowed"]
+        b = promote(h, "A1", sha_p, [], anchor=old_anchor)["allowed"]
         self.check("L120", "owner record without a chat message reference ignored; tampered history blocks promotion",
                    (False, False), (a, b))
 
@@ -1379,9 +1380,9 @@ class T12_OwnerHardening(Lab):
 
     def test_history_without_verifier_blocks_promotion(self):
         h, sha_p = promo_history(self.tmp / "nv", "PASS", ["ACCEPT A1 {sha12}"])
-        ok = I.can_promote_baseline(h, "A1", sha_p, [])["allowed"]
+        ok = promote(h, "A1", sha_p, [])["allowed"]
         h_noverify = I.History(h.path)  # same file, no trusted verifier
-        nv = I.can_promote_baseline(h_noverify, "A1", sha_p, [])["allowed"]
+        nv = promote(h_noverify, "A1", sha_p, [])["allowed"]
         self.check("L127", "same history re-opened without a trusted actor_verifier -> promotion blocked", (True, False), (ok, nv))
 
     def test_evidence_requires_all_package_inputs(self):
@@ -1467,10 +1468,18 @@ class T13_FilesystemSnapshotHardening(Lab):
         recs[-1]["record_hash"] = I.sha256_bytes(I.canonical_json(body))
         h.path.write_text("".join(json.dumps(x, sort_keys=True) + "\n" for x in recs), encoding="utf-8")
         internal = h.verify()["status"]
-        anchored = I.can_promote_baseline(h, "A1", sha_p, [], expected_history_head_hash=anchor)
+        anchored = promote(h, "A1", sha_p, [], expected_history_head_hash=anchor)
         self.check("L146", "baseline promotion requires external history anchor; consistent whole-file rewrite is detected",
                    (False, "PASS", False),
                    (no_anchor["allowed"], internal, anchored["allowed"]))
+
+    def test_owner_token_requires_full_package_sha256(self):
+        full, sha_full = promo_history(self.tmp / "full", "PASS", ["ACCEPT A1 {sha12}"])
+        short, _ = promo_history(self.tmp / "short", "PASS", ["ACCEPT A1 " + ("ab" * 6)])
+        a = I.owner_tokens(full, "A1", sha_full)["accept"]
+        b = I.owner_tokens(short, "A1", sha_full)["accept"]
+        self.check("L147", "owner acceptance requires all 64 SHA-256 hex characters, not a 48-bit prefix",
+                   (True, False), (a, b))
 
     def test_external_manifest_digest(self):
         code, folder, manifest = self.export()
