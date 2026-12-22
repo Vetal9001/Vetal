@@ -631,15 +631,15 @@ def _valid_members(members) -> bool:
         and x["size"] >= 0 for x in members)
 
 
-def verify_package(folder: Path, out=print) -> int:
+def verify_package(folder: Path, out=print, expected_manifest_sha256: str | None = None) -> int:
     try:
-        return _verify_package(folder, out)
+        return _verify_package(folder, out, expected_manifest_sha256)
     except (OSError, UnicodeError, ValueError, TypeError, KeyError, AttributeError) as e:  # fail closed
         out(f"VERIFY {Path(folder).name}\n  INTEGRITY: FAIL\n  - verification could not complete safely: {type(e).__name__}: {e}")
         return 3
 
 
-def _verify_package(folder: Path, out=print) -> int:
+def _verify_package(folder: Path, out=print, expected_manifest_sha256: str | None = None) -> int:
     """Independent re-check of a finished package folder.
 
     INTEGRITY  = the folder is exactly what the sealed manifest describes (seal, sidecar, summary hash,
@@ -666,6 +666,14 @@ def _verify_package(folder: Path, out=print) -> int:
     # --- seal + sidecar + summary
     if not I.verify_manifest_seal(m):
         errs.append("manifest seal mismatch (manifest edited after export)")
+    external_digest_ok = False
+    if expected_manifest_sha256 is not None:
+        if not isinstance(expected_manifest_sha256, str) or not HEX64.fullmatch(expected_manifest_sha256):
+            errs.append("expected out-of-band manifest SHA-256 is malformed")
+        elif expected_manifest_sha256 != m.get("manifest_sha256") or expected_manifest_sha256 != I.manifest_digest(m):
+            errs.append("out-of-band manifest SHA-256 mismatch (package may have been replaced or rewritten)")
+        else:
+            external_digest_ok = True
     side = folder / SIDECAR
     if not side.is_file():
         errs.append(f"{SIDECAR} missing (required)")
@@ -791,6 +799,10 @@ def _verify_package(folder: Path, out=print) -> int:
         out("  - " + e)
     out(f"  PACKAGE STATUS (from manifest): {status} | complete verification: {m.get('complete_verification')} | "
         f"verification levels: {counts}")
+    if expected_manifest_sha256 is None:
+        out("  EXTERNAL AUTHENTICITY: NOT CHECKED (supply --expected-manifest-sha256 copied out-of-band)")
+    else:
+        out(f"  EXTERNAL AUTHENTICITY: {'PASS' if external_digest_ok else 'FAIL'}")
     out(f"  ELIGIBLE FOR AUDIT REVIEW: {'YES' if acceptable else 'NO'}"
         + ("" if acceptable else f" (status {status}{', errors in manifest' if m.get('errors') else ''})"))
     out("  Note: integrity verification is not audit acceptance; acceptance = independent auditor verdict + owner decision.")
@@ -904,9 +916,12 @@ def main(argv=None):
     ap.add_argument("--unknown", choices=["exclude", "include_with_warning"])
     ap.add_argument("--strict", action="store_true", help="anything not fully verified or any warning -> INCOMPLETE")
     ap.add_argument("--verify", metavar="FOLDER", help="re-check a finished export folder and exit")
+    ap.add_argument("--expected-manifest-sha256", help="out-of-band manifest SHA-256 copied from a trusted owner channel; strengthens --verify against whole-package replacement")
     a = ap.parse_args(argv)
+    if a.expected_manifest_sha256 and not a.verify:
+        ap.error("--expected-manifest-sha256 requires --verify")
     if a.verify:
-        return verify_package(Path(a.verify))
+        return verify_package(Path(a.verify), expected_manifest_sha256=a.expected_manifest_sha256)
     return run(a)
 
 

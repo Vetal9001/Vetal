@@ -1428,6 +1428,15 @@ class T12_OwnerHardening(Lab):
 
 
 class T13_FilesystemSnapshotHardening(Lab):
+    def test_external_manifest_digest(self):
+        code, folder, manifest = self.export()
+        good = E.verify_package(folder, out=lambda _: None, expected_manifest_sha256=manifest["manifest_sha256"])
+        bad = E.verify_package(folder, out=lambda _: None, expected_manifest_sha256="0" * 64)
+        malformed = E.verify_package(folder, out=lambda _: None, expected_manifest_sha256="not-a-sha256")
+        self.check("L145", "out-of-band manifest digest accepts exact package and rejects wrong/malformed digest",
+                   (0, 3, 3), (good, bad, malformed))
+
+
     def test_secret_file_same_size_mtime_restore_detected(self):
         root = self.tmp / "snap"; root.mkdir()
         secret = root / ".env"; secret.write_text("TOKEN=AAAA\n")
