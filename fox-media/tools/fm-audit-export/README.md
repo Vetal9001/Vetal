@@ -18,7 +18,7 @@ python3 tools/fm-audit-export/export.py
 
 ```bash
 python3 tools/fm-audit-export/tests/test_export.py   # 13 тестов
-python3 tools/fm-audit-export/tests/test_lab.py      # 133 проверки, таблица «ожидалось / получено»
+python3 tools/fm-audit-export/tests/test_lab.py      # 136 проверок, таблица «ожидалось / получено»
 python3 tools/fm-audit-export/export.py --verify <папка пакета>
 ```
 

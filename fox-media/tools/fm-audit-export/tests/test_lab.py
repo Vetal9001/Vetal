@@ -583,13 +583,10 @@ class T4_GitStale(Lab):
         self.check("L56", "package CURRENT at its commit, STALE after a new commit", ("CURRENT", "STALE"), (before, after))
 
     def test_stale_evidence(self):
-        pkg = {"new_commit": self.c1, "inputs": {"scope/a.py": "h1"}, "snapshot_taken_utc": "2026-12-21T10:00:00+00:00"}
-        ev = [{"id": "E1", "commit": self.c1, "inputs": {"scope/a.py": "h1"}, "produced_utc": "2026-12-21T10:05:00+00:00"},
-              {"id": "E2", "commit": "0" * 40, "produced_utc": "2026-12-21T10:05:00+00:00"},
-              {"id": "E3", "commit": self.c1, "inputs": {"scope/a.py": "old"}, "produced_utc": "2026-12-21T10:05:00+00:00"},
-              {"id": "E4", "commit": self.c1, "produced_utc": "2026-12-20T09:00:00+00:00"}]
-        ev = [ev_item("E1", self.c1, {"scope/a.py": "h1"}), ev_item("E2", "0" * 40, {"scope/a.py": "h1"}),
-              ev_item("E3", self.c1, {"scope/a.py": "old"}), ev_item("E4", self.c1, {"scope/a.py": "h1"}, "2026-12-20T09:00:00+00:00")]
+        A, B = "a" * 64, "b" * 64  # real-format hashes (owner's 1.2.1 fixture fix: placeholders are now INVALID)
+        pkg = {"new_commit": self.c1, "inputs": {"scope/a.py": A}, "snapshot_taken_utc": "2026-12-21T10:00:00+00:00"}
+        ev = [ev_item("E1", self.c1, {"scope/a.py": A}), ev_item("E2", "0" * 40, {"scope/a.py": A}),
+              ev_item("E3", self.c1, {"scope/a.py": B}), ev_item("E4", self.c1, {"scope/a.py": A}, "2026-12-20T09:00:00+00:00")]
         r = I.check_evidence_fresh(pkg, ev)
         self.check("L57", "old commit / old input hash / produced before snapshot -> STALE_EVIDENCE",
                    (["FRESH", "STALE_EVIDENCE", "STALE_EVIDENCE", "STALE_EVIDENCE"], "STALE_EVIDENCE"),
@@ -1283,7 +1280,7 @@ class T11_Baseline(Lab):
 
 
 class T12_OwnerHardening(Lab):
-    """Checks from the owner's commit 5518428 (FOX DELTA 1.2.1), renumbered: L70->L126, L71->L128, L72->L129, L73->L133, L74->L130; L127, L131, L132 extend them."""
+    """Checks from the owner's commit 5518428 (FOX DELTA 1.2.1), renumbered: L70->L126, L71->L128, L72->L129, L73->L133, L74->L130, L75->L135, L76->L136 (from 1e834b5); L127, L131, L132, L134 extend them."""
 
     def test_history_refuses_unverified_actor(self):
         h = I.History(self.tmp / "untrusted.jsonl")
@@ -1339,6 +1336,26 @@ class T12_OwnerHardening(Lab):
         v = I.History(h.path, actor_verifier=TRUST).verify()
         self.check("L134", "OWNER record with a forged proof and a recomputed hash chain -> history BROKEN on re-verification",
                    ("BROKEN", True), (v["status"], any("re-verification" in e for e in v["errors"])))
+
+    def test_evidence_rejects_invalid_hash_format(self):
+        pkg = {"new_commit": "c" * 40, "inputs": {"a.py": "not-a-sha256"}, "snapshot_taken_utc": "2026-12-21T10:00:00+00:00"}
+        r = I.check_evidence_fresh(pkg, [ev_item("E1", "c" * 40, {"a.py": "not-a-sha256"})])
+        pkg2 = {"new_commit": "HEAD", "inputs": {"a.py": "a" * 64}, "snapshot_taken_utc": "2026-12-21T10:00:00+00:00"}
+        r2 = I.check_evidence_fresh(pkg2, [ev_item("E1", "HEAD", {"a.py": "a" * 64})])
+        self.check("L135", "matching placeholder input hashes, or a non-hex package commit -> INVALID (never FRESH)",
+                   ("INVALID", "INVALID"), (r["status"], r2["status"]))
+
+    def test_history_noncanonical_json_is_broken_not_crash(self):
+        h, _ = promo_history(self.tmp / "nan", "PASS", [])
+        lines = h.path.read_text().splitlines()
+        rec = json.loads(lines[0]); rec["data"] = {"not_json_number": float("nan")}
+        lines[0] = json.dumps(rec, sort_keys=True)
+        h.path.write_text("\n".join(lines) + "\n")
+        try:
+            st = I.History(h.path, actor_verifier=TRUST).verify()["status"]
+        except Exception as e:
+            st = f"crash {type(e).__name__}"
+        self.check("L136", "non-finite JSON value in a history record -> BROKEN without exception", "BROKEN", st)
 
     def test_zlib_metadata_rejects_trailing_stream_bytes(self):
         try:

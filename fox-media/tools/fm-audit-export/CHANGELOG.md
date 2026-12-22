@@ -6,8 +6,8 @@
 - `--verify` rewritten: sidecar required (seal + summary hash), status/consistency checks, split parts reassembled and verified, unmanifested files detected, integrity reported separately from acceptance (exit 0/1/3/4).
 - FULL only when every metadata section is inspected: new parsers for C2PA/JUMBF, CBOR, ICC, ISO-BMFF (MP4/MOV/M4A), WAV; EXIF strict (all ASCII tags, XP*/UserComment UTF-16, IFD1 thumbnail, XMP, ICC); new class `MEDIA_META_PARTIAL` (NONE). zlib unused data -> UNVERIFIED.
 - `fmae_integrity`: verify_parts index/count checks; evidence freshness (real output, output hash, complete input coverage, timestamps) returns an overall status; DEEP completeness recomputes real hashes from a checkout; baseline promotion needs owner tokens bound to the package hash; ACCEPTED_RISK needs a WAIVER token; P0 never waivable.
-- Merged the owner's commit 5518428 (1.2.1, below): its PNG/JPEG/WEBP checks, path-safe and fail-closed `--verify`, trusted `actor_verifier` for the history and its tests are kept; its test_lab checks were renumbered (L70->L126, L71->L128, L72->L129, L73->L133, L74->L130) and adapted to the 1.3 APIs; its test_export split test now builds a real format-3 package.
-- Tests: test_lab 133 checks (69 at 1.2.0), test_export 13. Mutation check: 41 mutants.
+- Merged the owner's commit 5518428 (1.2.1, below): its PNG/JPEG/WEBP checks, path-safe and fail-closed `--verify`, trusted `actor_verifier` for the history and its tests are kept, and so are its follow-up commits up to a4ae7cb (evidence hash-format checks, non-canonical history JSON, CI workflow) are kept; its test_lab checks were renumbered (L70->L126, L71->L128, L72->L129, L73->L133, L74->L130, L75->L135, L76->L136) and adapted to the 1.3 APIs; its test_export split test now builds a real format-3 package.
+- Tests: test_lab 136 checks (69 at 1.2.0), test_export 13. Mutation check: 49 mutants (48 killed, G28 equivalent).
 
 ### Migration notes 1.2 -> 1.3
 - Manifest `manifest_format` 3: new `fs_snapshot` (start entries, end summary, diff), `archives[].join_sha256` for split. `--verify` accepts only format 3.
@@ -25,13 +25,13 @@
 - EXIF: remove lossy `errors="ignore"` decoding; malformed UTF-16/UserComment data fails closed.
 - WEBP: validate chunk padding bounds and reject non-zero padding.
 - Git snapshot comparison now includes ignored paths.
-- Evidence freshness requires complete input-hash coverage by default (or explicit `required_evidence_inputs`).
+- Evidence freshness requires complete input-hash coverage and valid 40/64-character commit IDs plus 64-character SHA-256 input hashes by default (or explicit `required_evidence_inputs`).
 - DEEP gate validates SHA-256 syntax and checks critical full-source text against its checksum; placeholders no longer satisfy completeness.
-- History append and verification require a trusted external `actor_verifier` to authenticate actor proofs; caller-supplied role strings and confirmation references are not authentication.
+- History append and verification require a trusted external `actor_verifier` to authenticate actor proofs; caller-supplied role strings and confirmation references are not authentication. Malformed/non-canonical history records fail closed rather than crashing.
 - Baseline promotion requires an external owner-proof verifier.
 - `--verify` requires the manifest sidecar, validates manifest/member/path structures, rejects path traversal and symlink escapes, and reconstructs split archives to verify joined size/hash, ZIP CRC and member hashes.
 - ZIP duplicate-member detection is linear-time (`Counter`).
-- Added adversarial tests for actor spoofing, missing evidence inputs, JPEG early EOI, trailing zlib data, malformed PNG IHDR, and split-package reassembly/corruption.
+- Added adversarial tests for actor spoofing, missing/invalid evidence hashes, malformed history JSON, JPEG early EOI, trailing zlib data, malformed PNG IHDR, and split-package reassembly/corruption.
 - Operational FOX DELTA remains disabled; no baseline promotion or deployment is authorized.
 
 ## 1.2.0 — 2026-12-21 (FM-DELTA-001-R1.1, quality upgrade)

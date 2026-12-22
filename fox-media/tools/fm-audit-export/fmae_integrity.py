@@ -210,6 +210,10 @@ def _ts(v):
         return None
 
 
+_COMMIT_RE = re.compile(r"[0-9a-f]{40}|[0-9a-f]{64}")
+_SHA_RE = re.compile(r"[0-9a-f]{64}")
+
+
 def check_evidence_fresh(package: dict, evidence: list[dict]) -> dict:
     """Every evidence item must have been produced for THIS package and must be real output.
 
@@ -240,9 +244,16 @@ def check_evidence_fresh(package: dict, evidence: list[dict]) -> dict:
             why.append(w)
             if rank[s] > rank[st]:
                 st = s
-        if e.get("commit") != package.get("new_commit"):
+        target = package.get("new_commit")
+        if not isinstance(target, str) or not _COMMIT_RE.fullmatch(target):  # from owner's 1.2.1 (1e834b5)
+            worse("INVALID", "package commit is missing or malformed")
+        elif e.get("commit") != target:
             worse("STALE_EVIDENCE", f"evidence commit {str(e.get('commit'))[:7]} != package {str(package.get('new_commit'))[:7]}")
         ins = e.get("inputs") if isinstance(e.get("inputs"), dict) else {}
+        bad_hash = sorted(str(p) for p, h in list(want.items()) + list(ins.items())
+                          if not isinstance(h, str) or not _SHA_RE.fullmatch(h))
+        if bad_hash:  # placeholders such as "h1" or "not-a-sha256" never count as matching hashes (owner's 1.2.1)
+            worse("INVALID", f"input hash is not a 64-hex SHA-256: {sorted(set(bad_hash))[:3]}")
         missing = sorted(set(want) - set(ins))
         if missing:
             worse("STALE_EVIDENCE", f"incomplete input coverage: {len(missing)} of {len(want)} inputs missing, e.g. {missing[:3]}")
@@ -348,9 +359,15 @@ class History:
                 errors.append(f"record {k}: seq {r.get('seq')} (deleted or inserted record)")
             if r.get("prev_hash") != prev:
                 errors.append(f"record {k}: prev_hash does not match record {k - 1}")
-            if sha256_bytes(canonical_json(body)) != r.get("record_hash"):
+            try:
+                computed = sha256_bytes(canonical_json(body))
+            except (TypeError, ValueError, RecursionError):  # non-finite numbers etc. (owner's 1.2.1): BROKEN, not a crash
+                computed = None
+                errors.append(f"record {k}: content is not canonical JSON")
+            if computed != r.get("record_hash"):
                 errors.append(f"record {k}: content changed (hash mismatch)")
-            if r.get("actor") not in ACTORS or r.get("action") not in ACTORS.get(r.get("actor"), ()):
+            actor, action = r.get("actor"), r.get("action")
+            if not isinstance(actor, str) or not isinstance(action, str) or actor not in ACTORS or action not in ACTORS.get(actor, ()):
                 errors.append(f"record {k}: actor/action not allowed")
             if (r.get("actor") == "AUDITOR" or r.get("action") == "baseline_promoted") and not r.get("owner_confirmation"):
                 errors.append(f"record {k}: {r.get('action')} without owner confirmation")
