@@ -2,6 +2,7 @@
 // Setup-only secret: SETUP_KEY. Vars: OWNER_USER_ID, CHANNEL_ID, PUBLISH_ENABLED ("true"/"false"), BOT_ENABLED, SETUP_MODE,
 // WEBHOOK_URL (setup only: the cron registers the webhook itself while SETUP_MODE=true).
 import { handleWebhook, cron, safeEqual } from './desk.js';
+import { MEDIA } from './media.js';
 
 function tgClient(env) {
   return async (method, payload) => {
@@ -34,6 +35,13 @@ export default {
         drop_pending_updates: true,
       });
       return new Response(JSON.stringify({ ok: res.ok, description: res.description }), { headers: { 'content-type': 'application/json' } });
+    }
+    // Cover images of posts, by exact asset name. Telegram fetches them when a photo draft is published.
+    if (url.pathname.startsWith('/media/')) {
+      const name = url.pathname.slice(7);
+      if (Object.hasOwn(MEDIA, name)) {
+        return new Response(Uint8Array.from(atob(MEDIA[name]), (ch) => ch.charCodeAt(0)), { headers: { 'content-type': 'image/jpeg' } });
+      }
     }
     return new Response('not found', { status: 404 });
   },

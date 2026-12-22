@@ -57,6 +57,14 @@ function outboxStmt(db, id, method, payload, cls, now, draftId = null, cond = nu
 }
 const toOwner = (env, text, extra = {}) => ({ chat_id: owner(env), text, ...extra });
 
+// A draft of kind 'photo:<asset>' is a photo with the body as caption. Telegram downloads the asset from this Worker's /media/ path.
+export function publication(env, kind, body) {
+  if (typeof kind === 'string' && kind.startsWith('photo:')) {
+    return { method: 'sendPhoto', payload: { chat_id: env.CHANNEL_ID, photo: `${new URL(env.WEBHOOK_URL).origin}/media/${kind.slice(6)}`, caption: body } };
+  }
+  return { method: 'sendMessage', payload: { chat_id: env.CHANNEL_ID, text: body } };
+}
+
 function whoamiText(d) {
   const lines = [`Your Telegram user id: ${d.user_id}`];
   if (d.fwd_chat_id !== undefined) lines.push(`Forwarded from chat id: ${d.fwd_chat_id} (${d.fwd_type || 'unknown type'})`);
@@ -396,11 +404,12 @@ export async function cron(c) {
         break;
       }
       const prev = await lastAudit(db);
-      const body = (await db.prepare('SELECT body FROM drafts WHERE id=?').bind(d.id).first()).body;
+      const { kind, body } = await db.prepare('SELECT kind, body FROM drafts WHERE id=?').bind(d.id).first();
+      const pub = publication(env, kind, body);
       try {
         await db.batch([
           db.prepare("UPDATE drafts SET status='PUBLISHING' WHERE id=? AND status='APPROVED'").bind(d.id),
-          outboxStmt(db, `cron:${d.id}:${d.version}`, 'sendMessage', { chat_id: env.CHANNEL_ID, text: body }, ONCE, now, d.id,
+          outboxStmt(db, `cron:${d.id}:${d.version}`, pub.method, pub.payload, ONCE, now, d.id,
             "EXISTS (SELECT 1 FROM drafts WHERE id=? AND status='PUBLISHING')", [d.id]),
           auditStmt(db, await auditRow(prev.hash, prev.seq + 1, iso(now), 'cron', 'scheduled', d.id, null)),
         ]);

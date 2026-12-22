@@ -421,3 +421,33 @@ test('U05 OWNER_USER_ID not configured -> no checkpoint/heartbeat rows queued (f
   k.setNow('2026-12-20T08:00:00Z'); await k.cron();
   assert.equal(k.db.one("SELECT COUNT(*) AS n FROM outbox WHERE id LIKE 'cp:%' OR id LIKE 'hb:%'").n, 0);
 });
+
+test('P1 photo draft -> exactly one sendPhoto with caption; failure is not retried', async () => {
+  for (const fail of [false, true]) {
+    const t = makeDesk();
+    t.c.env.WEBHOOK_URL = 'https://desk.example/telegram';
+    const now = new Date(t.c.now()).toISOString();
+    t.db.raw.prepare("INSERT INTO drafts (id, kind, body, target, status, version, created_at, publish_at) VALUES ('p1','photo:a.jpg','cap','channel','APPROVED',1,?,?)").run(now, now);
+    const calls = [];
+    const orig = t.c.tg;
+    t.c.tg = async (m, p) => {
+      if (m !== 'sendPhoto') return orig(m, p);
+      calls.push(p);
+      return fail ? { ok: false, error_code: 400, description: 'bad photo' } : { ok: true, result: { message_id: 77 } };
+    };
+    await t.cron(); await t.cron();
+    assert.deepEqual(calls, [{ chat_id: t.c.env.CHANNEL_ID, photo: 'https://desk.example/media/a.jpg', caption: 'cap' }]);
+    assert.equal(t.draft('p1').status, fail ? 'FAILED' : 'PUBLISHED');
+    assert.ok((await verifyLog(t.db)).ok);
+  }
+});
+
+test('P2 /media serves only listed assets', async () => {
+  const { default: worker } = await import('../src/index.js');
+  const { MEDIA } = await import('../src/media.js');
+  MEDIA['x.jpg'] = btoa('img');
+  const ctx = { waitUntil() {} };
+  assert.equal(await (await worker.fetch(new Request('https://d/media/x.jpg'), {}, ctx)).text(), 'img');
+  for (const n of ['y.jpg', 'toString', '']) assert.equal((await worker.fetch(new Request('https://d/media/' + n), {}, ctx)).status, 404);
+  delete MEDIA['x.jpg'];
+});
