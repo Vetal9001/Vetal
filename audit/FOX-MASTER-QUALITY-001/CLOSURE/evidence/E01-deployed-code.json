@@ -1,0 +1,11 @@
+{
+ "id": "E01-deployed-code",
+ "goal": "which desk.js runs in production",
+ "source": "GET /accounts/{account}/workers/scripts/noct-desk/content/v2",
+ "utc": "2026-12-22T20:14:42Z",
+ "hidden": "account id; script text not stored",
+ "result": {
+  "contains_desk_js_of_d259a10_verbatim": true,
+  "sha256_of_response_text": "82a7329e5483a856d6fae23554f90117958fbc0b80119bee975f99b08cc75e47"
+ }
+}

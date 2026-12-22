@@ -1,0 +1,36 @@
+{
+ "id": "E05-d1-usage",
+ "goal": "account-wide D1 usage against free limits (5,000,000 read, 100,000 written per day)",
+ "source": "POST /graphql d1AnalyticsAdaptiveGroups",
+ "utc": "2026-12-22T20:14:44Z",
+ "hidden": "account id",
+ "result": [
+  {
+   "dimensions": {
+    "date": "2026-12-20"
+   },
+   "sum": {
+    "rowsRead": 207704,
+    "rowsWritten": 8
+   }
+  },
+  {
+   "dimensions": {
+    "date": "2026-12-21"
+   },
+   "sum": {
+    "rowsRead": 213834,
+    "rowsWritten": 8
+   }
+  },
+  {
+   "dimensions": {
+    "date": "2026-12-22"
+   },
+   "sum": {
+    "rowsRead": 145907,
+    "rowsWritten": 35
+   }
+  }
+ ]
+}

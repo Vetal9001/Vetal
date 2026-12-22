@@ -31,7 +31,7 @@ RESULTS = []
 
 def sh(cmd, cwd, log, timeout=900, env=None):
     try:
-        p = subprocess.run(cmd, cwd=cwd, capture_output=True, text=True, timeout=timeout, env=env, stdin=subprocess.DEVNULL)
+        p = subprocess.run(cmd, cwd=cwd, capture_output=True, text=True, errors="replace", timeout=timeout, env=env, stdin=subprocess.DEVNULL)
         out, rc = p.stdout + p.stderr, p.returncode
     except (OSError, subprocess.TimeoutExpired) as e:
         out, rc = str(e), 99

@@ -185,6 +185,22 @@
    "ci_run_id": null,
    "evidence_paths": [],
    "remaining_risks": "Production line, watchdog, radar and architecture exist only in project files; the repository is public."
+  },
+  {
+   "id": "NF-01",
+   "severity": "P2",
+   "title": "One cron run can exceed 50 D1 queries (Workers Free limit)",
+   "initial_state": "OPEN",
+   "final_state": "OPEN",
+   "commit_sha": [],
+   "test_ids": [
+    "statement count in emulation: idle 12, publishing 5 drafts 87"
+   ],
+   "ci_run_id": null,
+   "evidence_paths": [
+    "audit/FOX-MASTER-QUALITY-001/CLOSURE/D1_TEST_PROTOCOL.md"
+   ],
+   "remaining_risks": "Found on 22.12. Whether D1 counts each statement of a batch is not confirmed; needs the real D1 test."
   }
  ]
 }

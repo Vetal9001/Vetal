@@ -1,0 +1,129 @@
+{
+ "id": "E03-d1-counts",
+ "goal": "production database state",
+ "source": "POST .../d1/database/{database}/query (SELECT only)",
+ "utc": "2026-12-22T20:14:44Z",
+ "hidden": "account and database ids",
+ "result": {
+  "inbox": {
+   "sql": "SELECT status, COUNT(*) n FROM inbox GROUP BY status",
+   "rows": [],
+   "meta": {
+    "rows_read": 2,
+    "rows_written": 0,
+    "changes": 0
+   }
+  },
+  "drafts": {
+   "sql": "SELECT status, COUNT(*) n FROM drafts GROUP BY status",
+   "rows": [
+    {
+     "status": "PUBLISHED",
+     "n": 3
+    },
+    {
+     "status": "REJECTED",
+     "n": 1
+    }
+   ],
+   "meta": {
+    "rows_read": 8,
+    "rows_written": 0,
+    "changes": 0
+   }
+  },
+  "outbox": {
+   "sql": "SELECT class, status, COUNT(*) n FROM outbox GROUP BY class, status",
+   "rows": [
+    {
+     "class": "ONCE",
+     "status": "SENT",
+     "n": 3
+    },
+    {
+     "class": "SAFE_REPEAT",
+     "status": "FAILED",
+     "n": 1
+    },
+    {
+     "class": "SAFE_REPEAT",
+     "status": "SENT",
+     "n": 38
+    }
+   ],
+   "meta": {
+    "rows_read": 84,
+    "rows_written": 0,
+    "changes": 0
+   }
+  },
+  "explicit_indexes": {
+   "sql": "SELECT COUNT(*) n FROM sqlite_master WHERE type='index' AND sql IS NOT NULL",
+   "rows": [
+    {
+     "n": 0
+    }
+   ],
+   "meta": {
+    "rows_read": 9,
+    "rows_written": 0,
+    "changes": 0
+   }
+  },
+  "paused": {
+   "sql": "SELECT value FROM settings WHERE key='paused'",
+   "rows": [
+    {
+     "value": "0"
+    }
+   ],
+   "meta": {
+    "rows_read": 1,
+    "rows_written": 0,
+    "changes": 0
+   }
+  },
+  "heartbeats": {
+   "sql": "SELECT id, status FROM outbox WHERE id LIKE 'hb:%' OR id LIKE 'cp:%' ORDER BY id DESC LIMIT 8",
+   "rows": [
+    {
+     "id": "hb:2026-12-22",
+     "status": "SENT"
+    },
+    {
+     "id": "hb:2026-12-21",
+     "status": "SENT"
+    },
+    {
+     "id": "hb:2026-12-20",
+     "status": "SENT"
+    },
+    {
+     "id": "hb:2026-12-19",
+     "status": "SENT"
+    },
+    {
+     "id": "cp:2026-12-22",
+     "status": "SENT"
+    },
+    {
+     "id": "cp:2026-12-21",
+     "status": "SENT"
+    },
+    {
+     "id": "cp:2026-12-20",
+     "status": "SENT"
+    },
+    {
+     "id": "cp:2026-12-19",
+     "status": "FAILED"
+    }
+   ],
+   "meta": {
+    "rows_read": 11,
+    "rows_written": 0,
+    "changes": 0
+   }
+  }
+ }
+}
