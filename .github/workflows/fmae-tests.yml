@@ -13,7 +13,7 @@ permissions:
 
 jobs:
   test:
-    name: Run 147 lab checks and 13 exporter tests (148 unittest; L125 skipped)
+    name: Run 148 lab checks and 13 exporter tests (149 unittest; L125 skipped)
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:

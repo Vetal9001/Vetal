@@ -1328,6 +1328,15 @@ class T11_Baseline(Lab):
         self.check("L118", "CONDITIONAL: no owner text / plain ACCEPT / token for other package -> blocked; exact token -> allowed",
                    (False, False, False, True), (a, b, c, d))
 
+    def test_full_token_for_other_package(self):
+        other = "cd" * 32  # well-formed full SHA-256, but of another package
+        h, sha_p = promo_history(self.tmp / "o1", "PASS", [f"ACCEPT A1 {other}"])
+        a = promote(h, "A1", sha_p, [])["allowed"]
+        h, _ = promo_history(self.tmp / "o2", "CONDITIONAL", [f"ACCEPT-CONDITIONAL A1 {other}"])
+        b = promote(h, "A1", sha_p, [])["allowed"]
+        self.check("L149", "well-formed full-SHA owner token for another package -> promotion blocked (PASS and CONDITIONAL)",
+                   (False, False), (a, b))
+
     def test_accepted_risk_needs_waiver(self):
         f = [{"id": "F-7", "severity": "P1", "state": "ACCEPTED_RISK"}]
         h, sha_p = promo_history(self.tmp / "e", "PASS", ["ACCEPT A1 {sha12}"])
