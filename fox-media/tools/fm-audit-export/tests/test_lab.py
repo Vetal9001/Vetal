@@ -1468,7 +1468,7 @@ class T13_FilesystemSnapshotHardening(Lab):
         recs[-1]["record_hash"] = I.sha256_bytes(I.canonical_json(body))
         h.path.write_text("".join(json.dumps(x, sort_keys=True) + "\n" for x in recs), encoding="utf-8")
         internal = h.verify()["status"]
-        anchored = promote(h, "A1", sha_p, [], expected_history_head_hash=anchor)
+        anchored = promote(h, "A1", sha_p, [], anchor=anchor)
         self.check("L146", "baseline promotion requires external history anchor; consistent whole-file rewrite is detected",
                    (False, "PASS", False),
                    (no_anchor["allowed"], internal, anchored["allowed"]))
