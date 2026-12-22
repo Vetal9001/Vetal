@@ -1,13 +1,15 @@
 #!/usr/bin/env python3
 """FOX-QUALITY-TEST-SUITE: run every FOX MEDIA component's tests from one command and record the evidence.
 
-  python3 quality/run_quality.py --out DIR [--project-files /path/to/fox-media] [--wrangler /path/to/wrangler] [--video FILE]
+  python3 quality/run_quality.py --out DIR [--project-files /path/to/fox-media] [--wrangler PATH] [--video FILE]
 
 Repository components are checked out from their git refs into temporary worktrees (nothing in your checkout changes).
-Status per check: PASS, FAIL, NOT_RUN (never counted as a pass). Logs go to DIR/logs, the summary to DIR/results.json
-and DIR/SUMMARY.md. PROBE checks reproduce known defects: FAIL there means "the defect is still present".
+Statuses and the release gate are defined in quality/policy.py. Exit 0 here means only "no unexpected failure and every
+required check ran"; whether a release is allowed is decided by policy.py over results.json and the findings register.
 """
 import argparse, datetime as dt, hashlib, json, os, pathlib, platform, shutil, subprocess, sys, tempfile
+
+import policy
 
 REPO = pathlib.Path(__file__).resolve().parent.parent
 REFS = {  # component -> (branch, pull request)
@@ -19,8 +21,11 @@ REFS = {  # component -> (branch, pull request)
     "distribution-gate": ("fox-media/minimal-monetization-architecture-2026-12-20", 8),
     "qc-hardening": ("fox-media/qc-hardening-2026-12-20", 4),
     "skill-deployer": ("fox-media/skill-deployer-2026-12-20", 7),
+    "distribution-gate-fix": ("claude/qb03-distgate-integrity", 12),
     "image-studio": ("fox-image-mcp", None),
 }
+REGISTER = REPO / "audit/FOX-MASTER-QUALITY-001/CLOSURE/FINDINGS_REGISTER.json"
+OPTIONAL = {"real-d1", "real-telegram", "render", "performance-lab", "real-video", "project-files"}
 RESULTS = []
 
 
@@ -43,9 +48,22 @@ def count(out):
     return None
 
 
-def add(component, check, status, ref="", tests=None, note="", log=""):
-    RESULTS.append(dict(component=component, check=check, status=status, ref=ref, tests=tests, note=note, log=log))
-    print(f"{status:8} {component:20} {check:28} {tests if tests is not None else ''} {note}", flush=True)
+def add(component, check, status, ref="", tests=None, note="", log="", key=None, defect=None):
+    rid = f"{component}/{key or check}"
+    RESULTS.append(dict(id=rid, component=component, check=check, status=status, required=(key or "") not in OPTIONAL,
+                        defect=defect, ref=ref, tests=tests, note=note, log=log))
+    print(f"{status:15} {component:22} {check:28} {tests if tests is not None else ''} {note}", flush=True)
+
+
+def secret_scan(log):
+    """Pattern scan of every commit reachable in this clone. Patterns only: it cannot prove there is no secret."""
+    import re
+    rc, text = sh(["git", "log", "--all", "-p", "--no-color", "--text"], REPO, log)
+    pats = (r"[0-9]{8,10}:[A-Za-z0-9_-]{35}(?![A-Za-z0-9_-])", r"gh[pousr]_[A-Za-z0-9]{36}", r"sk-[A-Za-z0-9]{32,}",
+            r"AKIA[0-9A-Z]{16}", r"-----BEGIN [A-Z ]*PRIVATE KEY-----\n\+[A-Za-z0-9+/]{40}")
+    hits = sum(len(re.findall(p, text)) for p in pats) if rc == 0 else None
+    log.write_text(f"git log rc={rc} bytes={len(text)} hits={hits}\npatterns: {pats}\n")
+    return hits
 
 
 def main():
@@ -58,6 +76,7 @@ def main():
     out = pathlib.Path(a.out).resolve()
     logs = out / "logs"
     logs.mkdir(parents=True, exist_ok=True)
+    findings = policy.load_findings(REGISTER) if REGISTER.exists() else {}
     tmp = pathlib.Path(tempfile.mkdtemp(prefix="fox-quality-"))
     trees, shas, created = {}, {}, []
     try:
@@ -82,10 +101,11 @@ def main():
             log = logs / f"{component}-{check}.log"
             rc, text = sh(cmd, trees[component] / sub, log, timeout, env)
             n = count(text)
-            add(component, check, "PASS" if rc == 0 and n else "FAIL", shas[component], n, "" if n else "no tests detected", log.name)
+            add(component, check, policy.classify(rc == 0 and bool(n), None, findings), shas[component], n, "" if n else "no tests detected", log.name)
 
         py = [sys.executable, "-B"]
         suite("noct-desk", "unit+regression(emulated)", "noct-desk", ["npm", "test"])
+        suite("noct-desk", "quality-policy", "quality", [sys.executable, "-B", "-m", "unittest", "test_policy"])
         suite("noct-desk", "budget-monitor", "noct-desk/tools", py + ["-m", "unittest", "test_d1_budget_monitor"])
         suite("noct-desk-deployed", "own-tests(emulated)", "noct-desk", ["npm", "test"])
         suite("audit-export", "tests", ".", py + ["fox-media/tools/fm-audit-export/tests/test_export.py"])
@@ -93,12 +113,17 @@ def main():
         suite("blender-module", "tests", "fox-media-pipeline/blender", py + ["-m", "unittest", "discover", "-s", "tests"])
         suite("distribution-gate", "tests", ".", py + ["-m", "unittest", "discover", "-s", "tests"])
         suite("qc-hardening", "tests", "fox-media-pipeline/pipeline", py + ["-m", "unittest", "discover", "-s", "tests"])
+        suite("distribution-gate-fix", "tests", ".", py + ["-m", "unittest", "discover", "-s", "tests"])
         suite("skill-deployer", "tests", ".", py + ["-m", "unittest", "tools.test_package_claude_skills", "tools.test_fox_skill_deployer"])  # as in its CI
         if a.wrangler:
             env = {**os.environ, "WRANGLER": a.wrangler}
             suite("noct-desk", "workerd+localD1 e2e+540", "noct-desk", py + ["test-local/run_local.py", "--harness"], env, 900)
         else:
             add("noct-desk", "workerd+localD1 e2e+540", "NOT_RUN", note="wrangler not available")
+        baseline = logs / "baseline-comparison.log"
+        rc, text = sh(py + ["quality/compare_baseline.py", "--out", str(out / "baseline")], REPO, baseline, 600)
+        add("noct-desk", "baseline comparison b6a0cca", policy.classify(rc == 0, None, findings), shas["noct-desk"],
+            note=text.strip().splitlines()[-1] if text.strip() else "", log=baseline.name)
 
         # Image studio: local wrangler dev with fake model and throw-away secrets. Needs `npm ci` (free download).
         if "image-studio" in trees and a.wrangler:
@@ -116,28 +141,36 @@ def main():
                        'BASE=http://localhost:8787 timeout 400 python3 -B test/run_tests.py; rc=$?\nkill -- -$W 2>/dev/null\nexit $rc')
                 rc, text = sh(["bash", "-c", run], d, log, 600)
                 last = text.strip().splitlines()[-1] if text.strip() else ""
-                add("image-studio", "local integration", "PASS" if rc == 0 else "FAIL", shas["image-studio"], note=last, log=log.name)
+                add("image-studio", "local integration", policy.classify(rc == 0, None, findings), shas["image-studio"], note=last, log=log.name)
         else:
             add("image-studio", "local integration", "NOT_RUN", note="wrangler not available")
 
-        # ---- probes: known defects, reproduced ----
-        if "distribution-gate" in trees:
-            code = ("import json,sys; sys.path.insert(0,'tools'); import distribution_gate as g\n"
-                    "m={'release_id':'x','status':'APPROVED_FOR_MANUAL_PUBLISH','assets':[{'platform':'tiktok','file':'no/such/file.mp4','caption':'c','title':'t','source_dossier':'d','qc_status':'PASS','rights_status':'PASS','factual_status':'PASS','file_exists':True}]}\n"
-                    "m['approval']={'approved':True,'release_digest':g.canonical_digest(m),'target_platforms':['tiktok'],'approved_by':'anyone','approved_at':'now'}\n"
-                    "e=g.validate_manifest(m); print(e); sys.exit(1 if not e else 0)")
-            rc, _ = sh(py + ["-c", code], trees["distribution-gate"], logs / "probe-distgate.log")
-            add("distribution-gate", "PROBE missing file rejected", "PASS" if rc == 0 else "FAIL", shas["distribution-gate"],
-                note="" if rc == 0 else "approves a file that does not exist; approval is not bound to file bytes", log="probe-distgate.log")
+        # ---- probes: a known defect, tried against the real command-line gate of each version ----
+        probe = ("import hashlib,json,subprocess,sys,tempfile,pathlib; sys.path.insert(0,'tools'); import distribution_gate as g\n"
+                 "m={'release_id':'x','status':'APPROVED_FOR_MANUAL_PUBLISH','assets':[{'platform':'tiktok','file':'no/such/file.mp4','sha256':'0'*64,'size_bytes':1,'caption':'c','title':'t','source_dossier':'d','qc_status':'PASS','rights_status':'PASS','factual_status':'PASS','file_exists':True}]}\n"
+                 "m['approval']={'approved':True,'release_digest':g.canonical_digest(m),'target_platforms':['tiktok'],'approved_by':'anyone','approved_at':'now'}\n"
+                 "d=pathlib.Path(tempfile.mkdtemp()); (d/'m.json').write_text(json.dumps(m))\n"
+                 "r=subprocess.run([sys.executable,'tools/distribution_gate.py',str(d/'m.json')],capture_output=True,text=True)\n"
+                 "print(r.returncode, r.stdout, r.stderr); sys.exit(0 if r.returncode==1 and 'cannot be read' in r.stderr+r.stdout else 1)")
+        for comp, label in (("distribution-gate", "PR #8 as is"), ("distribution-gate-fix", "fix branch, PR #12")):
+            if comp in trees:
+                log = logs / f"{comp}-probe.log"
+                rc, _ = sh(py + ["-c", probe], trees[comp], log)
+                add(comp, f"missing file refused ({label})", policy.classify(rc == 0, "QB-03", findings), shas[comp],
+                    note="" if rc == 0 else "approves a release whose file does not exist", log=log.name, key="probe", defect="QB-03")
+
+        hits = secret_scan(logs / "secret-scan.log")
+        add("repository", "secret pattern scan", "NOT_RUN" if hits is None else policy.classify(hits == 0, None, findings),
+            head, note=f"{hits} hits", log="secret-scan.log")
 
         video = a.video
         if video and "qc-hardening" in trees:
             log = logs / "qc-real-file.log"
             rc, text = sh(py + [str(trees["qc-hardening"] / "fox-media-pipeline/pipeline/fox_qc.py"), video], REPO, log, 900)
             h = hashlib.sha256(pathlib.Path(video).read_bytes()).hexdigest()
-            add("qc-hardening", "real video file", "PASS" if rc == 0 else "FAIL", shas["qc-hardening"], note=f"{os.path.basename(video)} sha256={h[:16]}", log=log.name)
+            add("qc-hardening", "real video file", policy.classify(rc == 0, None, findings), shas["qc-hardening"], note=f"{os.path.basename(video)} sha256={h[:16]}", log=log.name, key="real-video")
         else:
-            add("qc-hardening", "real video file", "NOT_RUN", note="no --video")
+            add("qc-hardening", "real video file", "NOT_RUN", note="no --video", key="real-video")
 
         # ---- components that exist only in project files (not under version control) ----
         pf = pathlib.Path(a.project_files) if a.project_files else None
@@ -161,29 +194,38 @@ def main():
                 log = logs / f"{component}.log"
                 rc, text = sh(py + cmd, work / sub, log)
                 ref = "file-sha256 " + hashlib.sha256((pf / src).read_bytes()).hexdigest()[:12]
-                add(component, check, "PASS" if rc == 0 else "FAIL", ref, count(text), "NOT in git", log.name)
+                add(component, check, policy.classify(rc == 0, None, findings), ref, count(text), "NOT in git", log.name)
         else:
-            add("project-files components", "all", "NOT_RUN", note="no --project-files")
-        add("production-line", "render integration", "NOT_RUN", note="needs pycairo/Kokoro models and a long render")
-        add("performance-lab", "any", "NOT_RUN", note="component does not exist")
-        add("noct-desk", "real Cloudflare D1", "NOT_RUN", note="needs owner permission for a separate test database")
-        add("noct-desk", "real Telegram (this version)", "NOT_RUN", note="not deployed")
+            add("project-files components", "all", "NOT_RUN", note="no --project-files", key="project-files")
+        add("production-line", "render integration", "NOT_RUN", note="needs pycairo/Kokoro models and a long render", key="render")
+        add("performance-lab", "any", "NOT_RUN", note="component does not exist", key="performance-lab")
+        add("noct-desk", "real Cloudflare D1", "NOT_RUN", note="OWNER APPROVAL REQUIRED: separate test database", key="real-d1")
+        add("noct-desk", "real Telegram (this version)", "NOT_RUN", note="OWNER APPROVAL REQUIRED: not deployed", key="real-telegram")
     finally:
         for d in created:  # only the worktrees this run created
             subprocess.run(["git", "worktree", "remove", "--force", str(d)], cwd=REPO, capture_output=True)
         shutil.rmtree(tmp, ignore_errors=True)
 
     meta = dict(run_utc=dt.datetime.now(dt.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"), python=platform.python_version(),
-                node=subprocess.run(["node", "--version"], capture_output=True, text=True).stdout.strip())
-    (out / "results.json").write_text(json.dumps(dict(meta=meta, refs=shas, results=RESULTS), indent=1, ensure_ascii=False))
-    n = {s: sum(r["status"] == s for r in RESULTS) for s in ("PASS", "FAIL", "NOT_RUN")}
-    lines = [f"# FOX quality run {meta['run_utc']} (node {meta['node']}, python {meta['python']})",
-             f"PASS {n['PASS']} / FAIL {n['FAIL']} / NOT_RUN {n['NOT_RUN']}", "",
-             "| Component | Check | Status | Tests | Version | Note |", "|---|---|---|---|---|---|"]
-    lines += [f"| {r['component']} | {r['check']} | {r['status']} | {r['tests'] or ''} | {r['ref']} | {r['note']} |" for r in RESULTS]
-    (out / "SUMMARY.md").write_text("\n".join(lines) + "\n")
+                node=subprocess.run(["node", "--version"], capture_output=True, text=True).stdout.strip(),
+                head_sha=subprocess.run(["git", "rev-parse", "HEAD"], cwd=REPO, capture_output=True, text=True).stdout.strip(),
+                run_id=os.environ.get("GITHUB_RUN_ID", "local"))
+    n = {s: sum(r["status"] == s for r in RESULTS) for s in policy.STATUSES}
+    (out / "results.json").write_text(json.dumps(dict(meta=meta, refs=shas, counts=n, results=RESULTS), indent=1, ensure_ascii=False))
+    (out / "SUMMARY.md").write_text(summary_md(meta, n, RESULTS))
     print(n)
-    return 0 if all(r["status"] != "FAIL" or r["check"].startswith("PROBE") for r in RESULTS) else 1
+    problems = policy.suite_failures(RESULTS)
+    for x in problems:
+        print("SUITE:", x)
+    return 1 if problems else 0
+
+
+def summary_md(meta, n, results):
+    lines = [f"Run {meta['run_id']}, commit {meta['head_sha']}, {meta['run_utc']} (node {meta['node']}, python {meta['python']})", "",
+             " / ".join(f"{k} {v}" for k, v in n.items()), "",
+             "| Component | Check | Status | Tests | Version | Note |", "|---|---|---|---|---|---|"]
+    lines += [f"| {r['component']} | {r['check']} | {r['status']} | {r['tests'] or ''} | {r['ref']} | {r['note']} |" for r in results]
+    return "\n".join(lines) + "\n"
 
 
 if __name__ == "__main__":

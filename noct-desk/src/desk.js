@@ -519,7 +519,7 @@ export async function cron(c) {
       const still = "EXISTS (SELECT 1 FROM outbox WHERE id=? AND status='SENDING')";
       await db.batch([
         auditStmt(db, await auditRow(prev.hash, prev.seq + 1, iso(now), 'cron', 'unknown', l.draft_id, null), still, [l.id]),
-        outboxStmt(db, `unknown:${l.id}`, 'sendMessage', toOwner(env, `Draft ${l.draft_id}: publication state UNKNOWN for ${l.id} (no answer from Telegram). It may have been published. Check the channel, then send /resolve ${l.draft_id} published or /resolve ${l.draft_id} pending`), SAFE, now, l.draft_id, still, [l.id]),
+        outboxStmt(db, `unknown:${l.id}`, 'sendMessage', toOwner(env, `Draft ${l.draft_id}: publication state UNKNOWN for ${l.id} (no confirmed result from Telegram was recorded). It may or may not have been published. Check the channel, then send /resolve ${l.draft_id} published or /resolve ${l.draft_id} pending`), SAFE, now, l.draft_id, still, [l.id]),
         db.prepare(`UPDATE drafts SET status='UNKNOWN' WHERE id=? AND status='PUBLISHING' AND 'cron:' || id || ':' || version = ? AND ${still}`).bind(l.draft_id, l.id, l.id),
         db.prepare("UPDATE outbox SET status='UNKNOWN' WHERE id=? AND status='SENDING'").bind(l.id),
       ]);

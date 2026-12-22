@@ -12,7 +12,11 @@ class Stmt {
     const r = this.d1.raw.prepare(this.sql).run(...this.params);
     return { meta: { changes: Number(r.changes) } };
   }
-  async run() { return this._exec(); }
+  async run() {
+    const h = (this.d1.runHooks || []).find((x) => x.match.test(this.sql));
+    if (h) { this.d1.runHooks = this.d1.runHooks.filter((x) => x !== h); await h.fn(); }
+    return this._exec();
+  }
   async first() {
     const h = (this.d1.readHooks || []).find((x) => x.match.test(this.sql));
     if (h) { this.d1.readHooks = this.d1.readHooks.filter((x) => x !== h); await h.fn(); }
@@ -38,6 +42,8 @@ export class FakeD1 {
   // Same, but right before the next matching single-row read (e.g. the audit tail read): the other worker commits
   // between this worker's state SELECT and its audit-seq read, so no PRIMARY KEY conflict can mask a duplicate.
   interleaveRead(match, fn) { this.readHooks = [...(this.readHooks || []), { match, fn }]; }
+  // Right before the next matching single-row write. A hook that never resolves models a process killed at that point.
+  interleaveRun(match, fn) { this.runHooks = [...(this.runHooks || []), { match, fn }]; }
   interleave(match, fn) { this.hooks = [...(this.hooks || []), { match, fn }]; }
   async batch(stmts) {
     const sql = stmts.map((s) => s.sql).join(';');
