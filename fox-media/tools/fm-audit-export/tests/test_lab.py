@@ -1043,6 +1043,26 @@ class T8_Verify(Lab):
         self.check("L122", "content changed in place with size+mtime restored -> ctime or staged hash detects it, FAIL",
                    ("FAIL", True), (m["status"], any("changed" in e for e in m["errors"])))
 
+    def test_inplace_change_fuse_ctime(self):
+        """On rclone FUSE (the real project-files mount) ctime == mtime, so restoring mtime hides ctime too.
+        There the staged content hash vs snapshot hash is the only guard; this keeps that gate tested (mutant G06)."""
+        t = self.src / "docs" / "README.md"
+        st = t.stat()
+
+        def change(src):
+            with open(t, "r+b") as f:
+                f.write(b"# Dem0")
+            os.utime(t, ns=(st.st_atime_ns, st.st_mtime_ns))
+        E.HOOKS["after_inventory"] = change
+        real_sig = FS.sig
+        FS.sig = lambda s: {**real_sig(s), "ctime_ns": s.st_mtime_ns}
+        try:
+            code, d, m = self.export()
+        finally:
+            FS.sig = real_sig
+        self.check("L146", "same in-place change with FUSE-like ctime (= mtime) -> caught by staged content hash, FAIL",
+                   ("FAIL", True), (m["status"], any("changed while being staged" in e for e in m["errors"])))
+
     def test_file_record_forged_with_sidecar(self):
         code, d, m = self.export()
         mm = json.loads((d / "AUDIT_MANIFEST.json").read_text())
