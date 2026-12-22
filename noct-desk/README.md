@@ -1,6 +1,6 @@
 # NOCT Desk (DARK TRACE Telegram) — v0.2.0
 
-**Status: v0.1.1 with photo posts is live. v0.2.0 is code with emulated tests only; channel control has not been tested on the real Telegram Bot API.**
+**Status: v0.2.0 is live since 2026-12-22. Checked on the real channel: avatar, title and description change, removal of service lines. Not yet checked there: panel buttons, pin, unpin, delete, auto mode.**
 Design: `FM-TG-SECURITY-001 v1.2` (project files, fox-media/telegram/).
 
 ## What it does
@@ -10,7 +10,7 @@ without two owner taps. Failures end as a visible omission (UNKNOWN / FAILED / D
 
 Owner commands: `/panel`, `/status`, `/pause`, `/resume`, `/reconcile` (after a D1 restore), `/resolve <id> published|pending`.
 
-## Channel control and seasonal design (v0.2.0, not deployed)
+## Channel control and seasonal design (v0.2.0)
 `/panel` opens a button menu for the owner (texts in Russian): subscribers, bot rights, design, recent posts, pause.
 - **Design:** `THEMES` in `src/channel.js` holds base, New Year (22.12-07.01), winter (08.01-29.02) and Halloween (15.10-02.11), Prague dates.
   A theme changes the channel avatar, the mark in the title, the first line of the description and the mark after `— NOCT` in new text drafts.
