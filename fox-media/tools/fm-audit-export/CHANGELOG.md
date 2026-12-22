@@ -6,6 +6,8 @@
 - Added adversarial tests for traversal, symlink escape, stale checkout HEAD, forged diff, empty/non-canonical scope, secret-file ctime changes and directory metadata changes.
 - `--verify --expected-manifest-sha256 <64-hex>` checks the manifest digest against an out-of-band value. Without it, the tool explicitly reports that external authenticity was not checked.
 - Baseline promotion requires an out-of-band history head anchor; owner ACCEPT / ACCEPT-CONDITIONAL / WAIVER tokens now bind to the full 64-character package SHA-256.
+- Config: NOCT `proto/` (11 files) added to the audit scope as archive `04_PROTO` by owner decision 22.12 (closes the scope question of F-R11-08).
+- Test L148: the staged content-hash check stays tested with FUSE-like ctime (= mtime, as on the real rclone mount; verified on the mount 22.12).
 - Latest verified CI: 147 Lab checks PASS; unittest ran 148 tests with 1 skipped (L125: real project-files mount unavailable in GitHub CI); exporter tests 13/13 PASS. L125 remains a separately required environment check.
 
 ## 1.3.0 — 2026-12-22 (FM-DELTA-001-R1.2, independent audit remediation)
@@ -14,7 +16,7 @@
 - `--verify` rewritten: sidecar required (seal + summary hash), status/consistency checks, split parts reassembled and verified, unmanifested files detected, integrity reported separately from acceptance (exit 0/1/3/4).
 - FULL only when every metadata section is inspected: new parsers for C2PA/JUMBF, CBOR, ICC, ISO-BMFF (MP4/MOV/M4A), WAV; EXIF strict (all ASCII tags, XP*/UserComment UTF-16, IFD1 thumbnail, XMP, ICC); new class `MEDIA_META_PARTIAL` (NONE). zlib unused data -> UNVERIFIED.
 - `fmae_integrity`: verify_parts index/count checks; evidence freshness (real output, output hash, complete input coverage, timestamps) returns an overall status; DEEP completeness recomputes real hashes from a checkout; baseline promotion needs owner tokens bound to the package hash; ACCEPTED_RISK needs a WAIVER token; P0 never waivable.
-- Merged the owner's commit 5518428 (1.2.1, below): its PNG/JPEG/WEBP checks, path-safe and fail-closed `--verify`, trusted `actor_verifier` for the history and its tests are kept, and so are its follow-up commits up to a4ae7cb (evidence hash-format checks, non-canonical history JSON, CI workflow) are kept; its test_lab checks were renumbered (L70->L126, L71->L128, L72->L129, L73->L133, L74->L130, L75->L135, L76->L136) and adapted to the 1.3 APIs; its test_export split test now builds a real format-3 package.
+- Merged the owner's commit 5518428 (1.2.1, below): its PNG/JPEG/WEBP checks, path-safe and fail-closed `--verify`, trusted `actor_verifier` for the history and its tests are kept, and so are its follow-up commits up to a4ae7cb (evidence hash-format checks, non-canonical history JSON, CI workflow); its test_lab checks were renumbered (L70->L126, L71->L128, L72->L129, L73->L133, L74->L130, L75->L135, L76->L136) and adapted to the 1.3 APIs; its test_export split test now builds a real format-3 package.
 - Tests: test_lab 136 checks (69 at 1.2.0), test_export 13. Mutation check: 49 mutants (48 killed, G28 equivalent).
 
 ### Migration notes 1.2 -> 1.3

@@ -198,6 +198,13 @@
           "include": [
             "tests/**/*"
           ]
+        },
+        {
+          "id": "04_PROTO",
+          "title": "Prototypes (gait/actions/torso) and their outputs; in audit scope by owner decision 22.12 (F-R11-08)",
+          "include": [
+            "proto/**/*"
+          ]
         }
       ]
     }
