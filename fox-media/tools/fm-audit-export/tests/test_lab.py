@@ -160,6 +160,15 @@ def deep_fixture(tmp: Path):
     return root, pkg
 
 
+def promote(h, audit_id, package_sha, findings, anchor=None):
+    """Test helper: caller supplies the externally stored head hash explicitly."""
+    if anchor is None:
+        recs = h.records()
+        anchor = recs[-1]["record_hash"] if recs else None
+    return I.can_promote_baseline(h, audit_id, package_sha, findings,
+                                  expected_history_head_hash=anchor)
+
+
 def TRUST(actor, action, proof, confirmation):
     """Test stand-in for the trusted external actor verifier (1.2.1 design): accepts 'trusted:<ACTOR>'."""
     return proof == f"trusted:{actor}"
@@ -172,7 +181,7 @@ def promo_history(tmp: Path, verdict: str, owner_quotes: list, waivers: list = (
     h.append("AUDITOR", "verdict", audit_id="A1", verdict=verdict, package_sha256=sha_pkg, owner_confirmation="cmsg_0123456789ab",
              actor_proof="trusted:AUDITOR")
     for q in owner_quotes:
-        h.append("OWNER", "decision", audit_id="A1", owner_confirmation="cmsg_0123456789cd", data={"quote": q.format(sha12=sha_pkg[:12])},
+        h.append("OWNER", "decision", audit_id="A1", owner_confirmation="cmsg_0123456789cd", data={"quote": q.format(sha12=sha_pkg)},
                  actor_proof="trusted:OWNER")
     for q in waivers:
         h.append("OWNER", "risk_accepted", audit_id="A1", owner_confirmation="cmsg_0123456789ef", data={"quote": q.format(sha12=sha_pkg[:12])},
@@ -1313,7 +1322,7 @@ class T11_Baseline(Lab):
 
     def test_forged_owner_record(self):
         h, sha_p = promo_history(self.tmp / "h", "PASS", [])
-        h.append("OWNER", "decision", audit_id="A1", owner_confirmation="ok", data={"quote": f"ACCEPT A1 {sha_p[:12]}"},
+        h.append("OWNER", "decision", audit_id="A1", owner_confirmation="ok", data={"quote": f"ACCEPT A1 {sha_p}"},
                  actor_proof="trusted:OWNER")
         a = I.can_promote_baseline(h, "A1", sha_p, [])["allowed"]
         lines = h.path.read_text().splitlines()
@@ -1428,6 +1437,21 @@ class T12_OwnerHardening(Lab):
 
 
 class T13_FilesystemSnapshotHardening(Lab):
+    def test_history_requires_out_of_band_anchor(self):
+        h, sha_p = promo_history(self.tmp / "anchor", "PASS", ["ACCEPT A1 {sha12}"])
+        anchor = h.records()[-1]["record_hash"]
+        no_anchor = I.can_promote_baseline(h, "A1", sha_p, [])
+        recs = h.records()
+        recs[-1]["data"]["irrelevant_note"] = "whole history file rewritten"
+        body = {k: v for k, v in recs[-1].items() if k != "record_hash"}
+        recs[-1]["record_hash"] = I.sha256_bytes(I.canonical_json(body))
+        h.path.write_text("".join(json.dumps(x, sort_keys=True) + "\n" for x in recs), encoding="utf-8")
+        internal = h.verify()["status"]
+        anchored = I.can_promote_baseline(h, "A1", sha_p, [], expected_history_head_hash=anchor)
+        self.check("L146", "baseline promotion requires external history anchor; consistent whole-file rewrite is detected",
+                   (False, "PASS", False),
+                   (no_anchor["allowed"], internal, anchored["allowed"]))
+
     def test_external_manifest_digest(self):
         code, folder, manifest = self.export()
         good = E.verify_package(folder, out=lambda _: None, expected_manifest_sha256=manifest["manifest_sha256"])
