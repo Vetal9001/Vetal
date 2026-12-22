@@ -1,0 +1,28 @@
+{
+ "id": "E06-repository",
+ "goal": "visibility and security settings",
+ "source": "gh api repos/vetal9001/vetal",
+ "utc": "2026-12-22T20:14:45Z",
+ "hidden": "nothing",
+ "result": {
+  "private": false,
+  "default_branch": "master",
+  "security_and_analysis": {
+   "secret_scanning": {
+    "status": "disabled"
+   },
+   "secret_scanning_push_protection": {
+    "status": "disabled"
+   },
+   "dependabot_security_updates": {
+    "status": "disabled"
+   },
+   "secret_scanning_non_provider_patterns": {
+    "status": "disabled"
+   },
+   "secret_scanning_validity_checks": {
+    "status": "disabled"
+   }
+  }
+ }
+}

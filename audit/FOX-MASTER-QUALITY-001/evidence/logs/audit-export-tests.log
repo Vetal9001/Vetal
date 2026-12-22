@@ -1,0 +1,188 @@
+FM-AUDIT-EXPORT v1.1.0 | project DEMO v0.0
+Source (read-only): /tmp/fmae_test_h7vx64hk/PKG
+
+Output folder: /tmp/fmae_test_h7vx64hk/out/DEMO_v0.0_20261221-225842
+File                                                       Size  Files  Check
+DEMO_01_CODE.zip                                         0.2 KB      1  CRC PASS, SHA-256 1/1 -> PASS
+DEMO_02_DOCS.zip                                         0.3 KB      2  CRC PASS, SHA-256 2/2 -> PASS
+DEMO_03_TESTS.zip                                        0.1 KB      1  CRC PASS, SHA-256 1/1 -> PASS
+
+Files included: 4 | withheld: 0 | review copies: 0 | excluded: 1 | originals unchanged: True
+Scan classes: MEDIA_META_CHECKED 1, TEXT_SCANNED 3
+Warnings: none
+Manifest: /tmp/fmae_test_h7vx64hk/out/DEMO_v0.0_20261221-225842/AUDIT_MANIFEST.json
+Summary:  /tmp/fmae_test_h7vx64hk/out/DEMO_v0.0_20261221-225842/AUDIT_SUMMARY.md
+STATUS: PASS
+FM-AUDIT-EXPORT v1.1.0 | project DEMO v0.0
+Source (read-only): /tmp/fmae_test_vxejssf_/PKG
+
+EXPORT STOPPED: potential secret / personal data found. No archives were created.
+  ! package/NOTES:1  rule=github_token (secret)  value=ghp***
+Fix or remove the value in the source (owner decision), or add a reviewed allowlist entry in config.json.
+Manifest: /tmp/fmae_test_vxejssf_/out/DEMO_v0.0_20261221-225842/AUDIT_MANIFEST.json
+FM-AUDIT-EXPORT v1.1.0 | project DEMO v0.0
+Source (read-only): /tmp/fmae_test_e7ty2mor/PKG
+
+Output folder: /tmp/fmae_test_e7ty2mor/out/DEMO_v0.0_20261221-225842
+File                                                       Size  Files  Check
+DEMO_01_CODE.zip                                         0.2 KB      1  CRC PASS, SHA-256 1/1 -> PASS
+DEMO_02_DOCS.zip                                         0.4 KB      3  CRC PASS, SHA-256 3/3 -> PASS
+DEMO_03_TESTS.zip                                        0.1 KB      1  CRC PASS, SHA-256 1/1 -> PASS
+
+Files included: 5 | withheld: 0 | review copies: 0 | excluded: 1 | originals unchanged: True
+Scan classes: MEDIA_META_CHECKED 1, MEDIA_META_UNCHECKED 1, TEXT_SCANNED 3
+Warnings:
+  - docs/photo.jpg: metadata not verified (no free stdlib checker for this format (EXIF/GPS): metadata not verified) - included
+Manifest: /tmp/fmae_test_e7ty2mor/out/DEMO_v0.0_20261221-225842/AUDIT_MANIFEST.json
+Summary:  /tmp/fmae_test_e7ty2mor/out/DEMO_v0.0_20261221-225842/AUDIT_SUMMARY.md
+STATUS: PASS_WITH_WARNINGS
+FM-AUDIT-EXPORT v1.1.0 | project DEMO v0.0
+Source (read-only): /tmp/fmae_test__6m9qjmp/PKG
+
+EXPORT STOPPED: potential secret / personal data found. No archives were created.
+  ! tests/clip.mp4:5 [container/stream tags]  rule=github_token (secret)  value=ghp***
+Fix or remove the value in the source (owner decision), or add a reviewed allowlist entry in config.json.
+Manifest: /tmp/fmae_test__6m9qjmp/out/DEMO_v0.0_20261221-225842/AUDIT_MANIFEST.json
+FM-AUDIT-EXPORT v1.1.0 | project DEMO v0.0
+Source (read-only): /tmp/fmae_test_9obm2t6x/PKG
+
+Output folder: /tmp/fmae_test_9obm2t6x/out/DEMO_v0.0_20261221-225842
+File                                                       Size  Files  Check
+DEMO_01_CODE.zip                                         0.2 KB      1  CRC PASS, SHA-256 1/1 -> PASS
+DEMO_02_DOCS.zip                                         0.3 KB      2  CRC PASS, SHA-256 2/2 -> PASS
+DEMO_03_TESTS.zip                                        0.1 KB      1  CRC PASS, SHA-256 1/1 -> PASS
+
+Files included: 4 | withheld: 0 | review copies: 0 | excluded: 2 | originals unchanged: True
+Scan classes: MEDIA_META_CHECKED 1, TEXT_SCANNED 3
+Warnings:
+  - tests/inner.zip: UNVERIFIED (nested archive: contents not inspected) - excluded
+Manifest: /tmp/fmae_test_9obm2t6x/out/DEMO_v0.0_20261221-225842/AUDIT_MANIFEST.json
+Summary:  /tmp/fmae_test_9obm2t6x/out/DEMO_v0.0_20261221-225842/AUDIT_SUMMARY.md
+STATUS: PASS_WITH_WARNINGS
+FM-AUDIT-EXPORT v1.1.0 | project DEMO v0.0
+Source (read-only): /tmp/fmae_test_1ib_6cqm/PKG
+
+EXPORT STOPPED: potential secret / personal data found. No archives were created.
+  ! docs/leak.png:1 [PNG tEXt chunk]  rule=email_address (personal_data)  value=tes***
+Fix or remove the value in the source (owner decision), or add a reviewed allowlist entry in config.json.
+Manifest: /tmp/fmae_test_1ib_6cqm/out/DEMO_v0.0_20261221-225842/AUDIT_MANIFEST.json
+FM-AUDIT-EXPORT v1.1.0 | project DEMO v0.0
+Source (read-only): /tmp/fmae_test_h6p0m4cm/PKG
+
+Output folder: /tmp/fmae_test_h6p0m4cm/out/DEMO_v0.0_20261221-225842
+File                                                       Size  Files  Check
+DEMO_01_CODE.zip                                         0.2 KB      1  CRC PASS, SHA-256 1/1 -> PASS
+DEMO_02_DOCS.zip                                         0.3 KB      2  CRC PASS, SHA-256 2/2 -> PASS
+DEMO_03_TESTS.zip                                        0.1 KB      1  CRC PASS, SHA-256 1/1 -> PASS
+
+Files included: 4 | withheld: 0 | review copies: 0 | excluded: 2 | originals unchanged: True
+Scan classes: MEDIA_META_CHECKED 1, TEXT_SCANNED 3
+Warnings:
+  - .env excluded by secret/private-config name rule (not read)
+Manifest: /tmp/fmae_test_h6p0m4cm/out/DEMO_v0.0_20261221-225842/AUDIT_MANIFEST.json
+Summary:  /tmp/fmae_test_h6p0m4cm/out/DEMO_v0.0_20261221-225842/AUDIT_SUMMARY.md
+STATUS: PASS_WITH_WARNINGS
+FM-AUDIT-EXPORT v1.1.0 | project DEMO v0.0
+Source (read-only): /tmp/fmae_test_mczu8u6k/PKG
+
+Output folder: /tmp/fmae_test_mczu8u6k/out/DEMO_v0.0_20261221-225842
+File                                                       Size  Files  Check
+DEMO_01_CODE.zip                                         0.2 KB      1  CRC PASS, SHA-256 1/1 -> PASS
+DEMO_02_DOCS.zip                                         0.3 KB      2  CRC PASS, SHA-256 2/2 -> PASS
+DEMO_03_TESTS.zip                                        0.1 KB      1  CRC PASS, SHA-256 1/1 -> PASS
+DEMO_03_TESTS_BIG_big.zip.001                          102.4 KB      -  part 1/20 of DEMO_03_TESTS_BIG_big.zip
+DEMO_03_TESTS_BIG_big.zip.002                          102.4 KB      -  part 2/20 of DEMO_03_TESTS_BIG_big.zip
+DEMO_03_TESTS_BIG_big.zip.003                          102.4 KB      -  part 3/20 of DEMO_03_TESTS_BIG_big.zip
+DEMO_03_TESTS_BIG_big.zip.004                          102.4 KB      -  part 4/20 of DEMO_03_TESTS_BIG_big.zip
+DEMO_03_TESTS_BIG_big.zip.005                          102.4 KB      -  part 5/20 of DEMO_03_TESTS_BIG_big.zip
+DEMO_03_TESTS_BIG_big.zip.006                          102.4 KB      -  part 6/20 of DEMO_03_TESTS_BIG_big.zip
+DEMO_03_TESTS_BIG_big.zip.007                          102.4 KB      -  part 7/20 of DEMO_03_TESTS_BIG_big.zip
+DEMO_03_TESTS_BIG_big.zip.008                          102.4 KB      -  part 8/20 of DEMO_03_TESTS_BIG_big.zip
+DEMO_03_TESTS_BIG_big.zip.009                          102.4 KB      -  part 9/20 of DEMO_03_TESTS_BIG_big.zip
+DEMO_03_TESTS_BIG_big.zip.010                          102.4 KB      -  part 10/20 of DEMO_03_TESTS_BIG_big.zip
+DEMO_03_TESTS_BIG_big.zip.011                          102.4 KB      -  part 11/20 of DEMO_03_TESTS_BIG_big.zip
+DEMO_03_TESTS_BIG_big.zip.012                          102.4 KB      -  part 12/20 of DEMO_03_TESTS_BIG_big.zip
+DEMO_03_TESTS_BIG_big.zip.013                          102.4 KB      -  part 13/20 of DEMO_03_TESTS_BIG_big.zip
+DEMO_03_TESTS_BIG_big.zip.014                          102.4 KB      -  part 14/20 of DEMO_03_TESTS_BIG_big.zip
+DEMO_03_TESTS_BIG_big.zip.015                          102.4 KB      -  part 15/20 of DEMO_03_TESTS_BIG_big.zip
+DEMO_03_TESTS_BIG_big.zip.016                          102.4 KB      -  part 16/20 of DEMO_03_TESTS_BIG_big.zip
+DEMO_03_TESTS_BIG_big.zip.017                          102.4 KB      -  part 17/20 of DEMO_03_TESTS_BIG_big.zip
+DEMO_03_TESTS_BIG_big.zip.018                          102.4 KB      -  part 18/20 of DEMO_03_TESTS_BIG_big.zip
+DEMO_03_TESTS_BIG_big.zip.019                          102.4 KB      -  part 19/20 of DEMO_03_TESTS_BIG_big.zip
+DEMO_03_TESTS_BIG_big.zip.020                           17.0 KB      -  part 20/20 of DEMO_03_TESTS_BIG_big.zip
+DEMO_03_TESTS_BIG_big.zip.JOIN.txt                            -      -  join instructions; reassembly check PASS
+
+Files included: 5 | withheld: 0 | review copies: 0 | excluded: 1 | originals unchanged: True
+Scan classes: MEDIA_META_CHECKED 2, TEXT_SCANNED 3
+Warnings:
+  - tests/big.mp4 (1.92 MB) exceeds the 1.15 MB limit -> own archive, split into byte chunks
+Manifest: /tmp/fmae_test_mczu8u6k/out/DEMO_v0.0_20261221-225842/AUDIT_MANIFEST.json
+Summary:  /tmp/fmae_test_mczu8u6k/out/DEMO_v0.0_20261221-225842/AUDIT_SUMMARY.md
+STATUS: PASS_WITH_WARNINGS
+FM-AUDIT-EXPORT v1.1.0 | project DEMO v0.0
+Source (read-only): /tmp/fmae_test_v2hzb5yj/PKG
+
+Output folder: /tmp/fmae_test_v2hzb5yj/out/DEMO_v0.0_20261221-225843
+File                                                       Size  Files  Check
+DEMO_01_CODE.zip                                         0.2 KB      1  CRC PASS, SHA-256 1/1 -> PASS
+DEMO_02_DOCS.zip                                         0.3 KB      2  CRC PASS, SHA-256 2/2 -> PASS
+DEMO_03_TESTS.zip                                        0.1 KB      1  CRC PASS, SHA-256 1/1 -> PASS
+
+Files included: 4 | withheld: 0 | review copies: 0 | excluded: 2 | originals unchanged: True
+Scan classes: MEDIA_META_CHECKED 1, TEXT_SCANNED 3
+Warnings:
+  - tests/blob.dat: UNVERIFIED (unknown binary type: content not inspected) - excluded
+Manifest: /tmp/fmae_test_v2hzb5yj/out/DEMO_v0.0_20261221-225843/AUDIT_MANIFEST.json
+Summary:  /tmp/fmae_test_v2hzb5yj/out/DEMO_v0.0_20261221-225843/AUDIT_SUMMARY.md
+STATUS: PASS_WITH_WARNINGS
+FM-AUDIT-EXPORT v1.1.0 | project DEMO v0.0
+Source (read-only): /tmp/fmae_test_a3vda99v/PKG
+
+Output folder: /tmp/fmae_test_a3vda99v/out/DEMO_v0.0_20261221-225843
+File                                                       Size  Files  Check
+DEMO_01_CODE.zip                                         0.2 KB      1  CRC PASS, SHA-256 1/1 -> PASS
+DEMO_02_DOCS.zip                                         0.3 KB      2  CRC PASS, SHA-256 2/2 -> PASS
+DEMO_03_TESTS.zip                                        0.2 KB      2  CRC PASS, SHA-256 2/2 -> PASS
+
+Files included: 5 | withheld: 0 | review copies: 0 | excluded: 1 | originals unchanged: True
+Scan classes: MEDIA_META_CHECKED 1, TEXT_SCANNED 3, UNVERIFIED 1
+Warnings:
+  - tests/blob.dat: UNVERIFIED (unknown binary type: content not inspected) - included because unknown_policy=include_with_warning
+Manifest: /tmp/fmae_test_a3vda99v/out/DEMO_v0.0_20261221-225843/AUDIT_MANIFEST.json
+Summary:  /tmp/fmae_test_a3vda99v/out/DEMO_v0.0_20261221-225843/AUDIT_SUMMARY.md
+STATUS: PASS_WITH_WARNINGS
+FM-AUDIT-EXPORT v1.1.0 | project DEMO v0.0
+Source (read-only): /tmp/fmae_test_sej21n31/PKG
+
+Output folder: /tmp/fmae_test_sej21n31/out/DEMO_v0.0_20261221-225843
+File                                                       Size  Files  Check
+DEMO_01_CODE.zip                                         0.2 KB      1  CRC PASS, SHA-256 1/1 -> PASS
+DEMO_02_DOCS.zip                                         0.3 KB      2  CRC PASS, SHA-256 2/2 -> PASS
+DEMO_03_TESTS.zip                                        0.1 KB      1  CRC PASS, SHA-256 1/1 -> PASS
+DEMO_03_TESTS_REVIEW_demo.zip                          913.3 KB      1  CRC PASS, SHA-256 1/1 -> PASS
+
+Files included: 4 | withheld: 1 | review copies: 1 | excluded: 1 | originals unchanged: True
+Scan classes: MEDIA_META_CHECKED 2, TEXT_SCANNED 3
+Warnings:
+  - tests/demo.mp4 (2.16 MB) exceeds the 1.082 MB limit -> original withheld (SHA-256 in manifest); review copy 913.2 KB added
+Manifest: /tmp/fmae_test_sej21n31/out/DEMO_v0.0_20261221-225843/AUDIT_MANIFEST.json
+Summary:  /tmp/fmae_test_sej21n31/out/DEMO_v0.0_20261221-225843/AUDIT_SUMMARY.md
+STATUS: PASS_WITH_WARNINGS
+test_clean_package_passes (__main__.ExportTests.test_clean_package_passes) ... ok
+test_extensionless_text_with_token_stops (__main__.ExportTests.test_extensionless_text_with_token_stops) ... ok
+test_jpeg_included_with_metadata_warning (__main__.ExportTests.test_jpeg_included_with_metadata_warning) ... ok
+test_mp4_comment_tag_token_stops (__main__.ExportTests.test_mp4_comment_tag_token_stops) ... ok
+test_nested_archive_unverified (__main__.ExportTests.test_nested_archive_unverified) ... ok
+test_png_text_chunk_email_stops (__main__.ExportTests.test_png_text_chunk_email_stops) ... ok
+test_secret_named_file_not_read (__main__.ExportTests.test_secret_named_file_not_read) ... ok
+test_split_bytes_manifest_and_reassembly (__main__.ExportTests.test_split_bytes_manifest_and_reassembly) ... ok
+test_split_verify_detects_corruption (__main__.ExportTests.test_split_verify_detects_corruption)
+T4: corrupted part -> reassembly FAIL. ... ok
+test_unknown_binary_excluded_by_default (__main__.ExportTests.test_unknown_binary_excluded_by_default) ... ok
+test_unknown_binary_include_with_warning (__main__.ExportTests.test_unknown_binary_include_with_warning) ... ok
+test_withhold_review_copy (__main__.ExportTests.test_withhold_review_copy) ... ok
+
+----------------------------------------------------------------------
+Ran 12 tests in 2.499s
+
+OK

@@ -1,0 +1,9 @@
+{"day": "2026-12-21", "rowsWritten": 10, "rowsRead": 10, "over": []}
+{"day": "2026-12-21", "rowsWritten": 60000, "rowsRead": 10, "over": ["rowsWritten"]}
+..refused: that is the production database
+.cannot read analytics: boom
+.
+----------------------------------------------------------------------
+Ran 4 tests in 0.001s
+
+OK

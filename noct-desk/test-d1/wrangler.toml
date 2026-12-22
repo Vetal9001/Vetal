@@ -1,0 +1,18 @@
+# TEST harness only. NOT deployed. Requires the owner's separate permission. Separate Worker, separate database.
+name = "noct-desk-r3-harness"
+main = "worker.js"
+compatibility_date = "2026-12-01"
+[triggers]
+crons = ["* * * * *"]
+[[d1_databases]]
+binding = "DB"
+database_name = "noct-desk-r3-test"
+database_id = "REPLACE_WITH_THE_TEST_DATABASE_ID__NEVER_73250067"
+[vars]
+OWNER_USER_ID = "1001"
+CHANNEL_ID = "CHANNEL"
+PUBLISH_ENABLED = "true"
+BOT_ENABLED = "true"
+SETUP_MODE = "false"
+ROUNDS_PER_RUN = "3"
+HARNESS_ISOLATED = "yes"

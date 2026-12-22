@@ -1,0 +1,42 @@
+[
+ {
+  "id": "E01-deployed-code",
+  "file": "E01-deployed-code.json",
+  "sha256": "db010a58cd824a662a5b7881307c0fb3fc999276f9da902cc6cfec21dd2ddb7a"
+ },
+ {
+  "id": "E02-worker-bindings",
+  "file": "E02-worker-bindings.json",
+  "sha256": "78c0b28640ba48530f129c39ea0801966b03f7d4f182e8592e2133c2b3f0e35c"
+ },
+ {
+  "id": "E03-d1-counts",
+  "file": "E03-d1-counts.json",
+  "sha256": "1e2a93fb55e0323ca122a20f2c77062575b3a0ad4dc8f17a9a6f92f880f0d705"
+ },
+ {
+  "id": "E04-audit-chain",
+  "file": "E04-audit-chain.json",
+  "sha256": "c9089f97f2f925e3c7a4da290c04f2126f1223e6468664b9009f3b12c956b786"
+ },
+ {
+  "id": "E05-d1-usage",
+  "file": "E05-d1-usage.json",
+  "sha256": "0f78cc1a490a39f4275865d08c5414cd0b1fb7aac17fb79731d020de704089b7"
+ },
+ {
+  "id": "E06-repository",
+  "file": "E06-repository.json",
+  "sha256": "a5607d7ac657c71604fa281b891e789f1e1082550725a436d7ba27366b465e5c"
+ },
+ {
+  "id": "E07-branch-protection",
+  "file": "E07-branch-protection.json",
+  "sha256": "d5abff9cce343eaf5d86b64dc6f7115b8ab281b2676dea318c5a23cd5416873d"
+ },
+ {
+  "id": "E08-pull-requests",
+  "file": "E08-pull-requests.json",
+  "sha256": "a985fa43416178bc91bb7e06527b6023fcb51da1f3ce600191f9f01d34143d7c"
+ }
+]

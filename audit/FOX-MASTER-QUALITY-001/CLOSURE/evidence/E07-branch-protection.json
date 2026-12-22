@@ -1,0 +1,11 @@
+{
+ "id": "E07-branch-protection",
+ "goal": "is the default branch protected",
+ "source": "gh api repos/vetal9001/vetal/branches/{default}",
+ "utc": "2026-12-22T20:14:45Z",
+ "hidden": "nothing",
+ "result": {
+  "protected": false,
+  "sha": "bfd2190a8c38929659dddf5ce7ee9c995f55f80f"
+ }
+}
