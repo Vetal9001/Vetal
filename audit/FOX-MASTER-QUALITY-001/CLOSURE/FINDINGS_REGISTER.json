@@ -14,12 +14,13 @@
    "initial_state": "OPEN",
    "final_state": "FIXED_NOT_VERIFIED",
    "commit_sha": [
-    "5fb1b7e"
+    "5fb1b7e",
+    "5b99972"
    ],
    "test_ids": [
     "quality/test_policy.py (8 tests)"
    ],
-   "ci_run_id": null,
+   "ci_run_id": "51160092114",
    "evidence_paths": [
     "audit/FOX-MASTER-QUALITY-001/CLOSURE/TEST_MATRIX.md"
    ],
@@ -37,7 +38,7 @@
    "test_ids": [
     "R5-12 (5 tests, noct-desk/test/r5b.test.js)"
    ],
-   "ci_run_id": null,
+   "ci_run_id": "51160092114",
    "evidence_paths": [
     "audit/FOX-MASTER-QUALITY-001/CLOSURE/TEST_MATRIX.md"
    ],
@@ -55,7 +56,7 @@
    "test_ids": [
     "quality/compare_baseline.py"
    ],
-   "ci_run_id": null,
+   "ci_run_id": "51160092114",
    "evidence_paths": [
     "audit/FOX-MASTER-QUALITY-001/CLOSURE/BASELINE_COMPARISON.md"
    ],
@@ -67,11 +68,13 @@
    "title": "Evidence L1-L11 not primary",
    "initial_state": "OPEN",
    "final_state": "FIXED_NOT_VERIFIED",
-   "commit_sha": [],
+   "commit_sha": [
+    "553d8fc"
+   ],
    "test_ids": [
     "read-only collection, no unit test"
    ],
-   "ci_run_id": null,
+   "ci_run_id": "51160092114",
    "evidence_paths": [
     "audit/FOX-MASTER-QUALITY-001/CLOSURE/PRIMARY_EVIDENCE_INDEX.md",
     "audit/FOX-MASTER-QUALITY-001/CLOSURE/evidence/"
@@ -84,9 +87,11 @@
    "title": "Real D1 test",
    "initial_state": "OPEN",
    "final_state": "BLOCKED_OWNER_APPROVAL",
-   "commit_sha": [],
+   "commit_sha": [
+    "553d8fc"
+   ],
    "test_ids": [],
-   "ci_run_id": null,
+   "ci_run_id": "51160092114",
    "evidence_paths": [
     "audit/FOX-MASTER-QUALITY-001/CLOSURE/D1_TEST_PROTOCOL.md"
    ],
@@ -98,11 +103,13 @@
    "title": "Reports disagreed with CI",
    "initial_state": "OPEN",
    "final_state": "FIXED_NOT_VERIFIED",
-   "commit_sha": [],
+   "commit_sha": [
+    "553d8fc"
+   ],
    "test_ids": [
     "quality/make_report.py"
    ],
-   "ci_run_id": null,
+   "ci_run_id": "51160092114",
    "evidence_paths": [
     "audit/FOX-MASTER-QUALITY-001/FOX-MASTER-QUALITY-001.md"
    ],
@@ -120,7 +127,7 @@
    "test_ids": [
     "R5-01..R5-12"
    ],
-   "ci_run_id": null,
+   "ci_run_id": "51160092114",
    "evidence_paths": [
     "audit/FOX-MASTER-QUALITY-001/CLOSURE/PRIMARY_EVIDENCE_INDEX.md"
    ],
@@ -134,7 +141,7 @@
    "final_state": "OPEN",
    "commit_sha": [],
    "test_ids": [],
-   "ci_run_id": null,
+   "ci_run_id": "51160092114",
    "evidence_paths": [
     "audit/FOX-MASTER-QUALITY-001/evidence/logs/watchdog-min.log"
    ],
@@ -154,7 +161,7 @@
     "tests/test_distribution_gate.py (24, PR #12)",
     "distribution-gate-fix/probe"
    ],
-   "ci_run_id": null,
+   "ci_run_id": "51160092114",
    "evidence_paths": [
     "audit/FOX-MASTER-QUALITY-001/CLOSURE/TEST_MATRIX.md"
    ],
@@ -168,7 +175,7 @@
    "final_state": "BLOCKED_OWNER_APPROVAL",
    "commit_sha": [],
    "test_ids": [],
-   "ci_run_id": null,
+   "ci_run_id": "51160092114",
    "evidence_paths": [
     "audit/FOX-MASTER-QUALITY-001/CLOSURE/PRIMARY_EVIDENCE_INDEX.md"
    ],
@@ -182,7 +189,7 @@
    "final_state": "BLOCKED_OWNER_APPROVAL",
    "commit_sha": [],
    "test_ids": [],
-   "ci_run_id": null,
+   "ci_run_id": "51160092114",
    "evidence_paths": [],
    "remaining_risks": "Production line, watchdog, radar and architecture exist only in project files; the repository is public."
   },
@@ -196,7 +203,7 @@
    "test_ids": [
     "statement count in emulation: idle 12, publishing 5 drafts 87"
    ],
-   "ci_run_id": null,
+   "ci_run_id": "51160092114",
    "evidence_paths": [
     "audit/FOX-MASTER-QUALITY-001/CLOSURE/D1_TEST_PROTOCOL.md"
    ],
