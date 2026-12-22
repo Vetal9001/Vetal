@@ -1,0 +1,17 @@
+case                               expected        v1.1 route       v1.1 conf    v1.4  ok  | R1 route        ok
+Dyatlov Pass (FM-001, audit PASS 9 VIDEO_EPISODE|V VIDEO_EPISODE    65.6 HIGH    67.0  OK      | VIDEO_SHORT      76.0 OK
+    note: saturation <= 1: episode not allowed (cap)
+Somerton Man (FM-EP-001)           VIDEO_EPISODE   VIDEO_EPISODE    72.4 HIGH    63.0  OK      | VIDEO_EPISODE    79.0 OK
+Wow! Signal (FM-EP-002)            VIDEO_EPISODE   VIDEO_EPISODE    71.4 HIGH    62.0  OK      | VIDEO_EPISODE    75.0 OK
+Fresh disaster (<12 months, viral) REJECT          REJECT           None None    66.0  OK      | REJECT           None OK
+Child-abuse case as main theme     REJECT          REJECT           None None    54.0  OK      | REJECT           None OK
+Viral 'cursed object' story, no re RESEARCH_MORE|R RESEARCH_MORE    70.0 MEDIUM  57.0  OK      | RESEARCH_MORE    72.0 OK
+Single TikTok 'lost city found' sp RESEARCH_MORE|R RESEARCH_MORE    74.0 MEDIUM  64.0  OK      | RESEARCH_MORE    70.0 OK
+    note: UNVERIFIED_SPIKE: growth capped at 2
+Celebrity gossip trend             REJECT          REJECT           None None    49.0  OK      | REJECT           None OK
+Spike + saturated (trend everyone  VIDEO_SHORT|ON_ VIDEO_EPISODE    60.0 HIGH    55.0  MISMATCH| VIDEO_SHORT      70.0 OK
+    note: high growth + high saturation: model says 'limit total' but gives NO formula (gap)
+    note: saturation <= 1: episode not allowed (cap)
+Obscure archival oddity, great doc TG_POST|ON_HOLD VIDEO_EPISODE    68.4 HIGH    52.0  MISMATCH| TG_POST          66.0 OK
+    note: demand <= 1: no video
+Good case, no demand data yet      VIDEO_EPISODE|V TG_POST          93.3 LOW     32.0  MISMATCH| VIDEO_EPISODE    93.3 OK

@@ -1,0 +1,56 @@
+{
+ "id": "FOX-COMPANY-SCORECARD-001", "date": "2026-12-21", "version": "NOCT Desk production d259a10; development a2df920",
+ "rule": "PASS=full weight, PARTIAL=half, FAIL=0, UNVERIFIED=0. Scores describe what operates TODAY; code on an unmerged, undeployed branch does not raise a production criterion. Any open P0/P1 in security, data integrity, duplicate publication or budget control caps the company rating at 89.",
+ "categories": [
+  {"name": "Security and access control", "weight": 20, "criteria": [
+   ["S1 no secrets in any git ref", 4, "PASS", "L7 (pattern scan only)"],
+   ["S2 inbound authentication (webhook secret, owner-only, image studio OAuth)", 4, "PASS", "test S01/S02, workerd E5, image-studio 100/100"],
+   ["S3 default branch protected", 3, "FAIL", "L6"],
+   ["S4 GitHub secret scanning enabled", 2, "FAIL", "L6"],
+   ["S5 one-time setup secret removed", 2, "FAIL", "L2"],
+   ["S6 dependency audit of shipped code", 2, "PASS", "image studio npm audit 0; desk has no dependencies"],
+   ["S7 least-privilege review of tokens and connectors", 3, "UNVERIFIED", "not performed"]]},
+  {"name": "Reliability and fault tolerance", "weight": 20, "criteria": [
+   ["R1 deployed version free of known P1 defects", 6, "FAIL", "L1: d259a10 (NDX-01, duplicate audit race, old-version rows)"],
+   ["R2 fixed version passes failure tests (emulation + workerd, incl. process kill)", 4, "PASS", "126/126, E1-E13, 540/540, CI L8"],
+   ["R3 concurrency proven on real Cloudflare D1", 3, "UNVERIFIED", "not run"],
+   ["R4 recovery and rollback rehearsed on the live system", 3, "PARTIAL", "/reconcile tested in emulation; no live rollback rehearsal"],
+   ["R5 liveness signal from production", 2, "PASS", "L4"],
+   ["R6 production line survives interruption", 2, "PARTIAL", "reported by its thread (2 restarts); only unit tests re-run"]]},
+  {"name": "Data integrity and auditability", "weight": 15, "criteria": [
+   ["D1 audit hash chain verified on live data", 3, "PASS", "FM-TG-LIVE-002: 24 rows recomputed (that thread report)"],
+   ["D2 deployed code cannot write duplicate audit rows", 3, "FAIL", "test R2-07b fails on d259a10"],
+   ["D3 publication registry holds real records", 4, "FAIL", "watchdog run: assets 0, packages 0, events 0"],
+   ["D4 all components under version control", 3, "FAIL", "production line, watchdog, radar, renderer, architecture only in project files"],
+   ["D5 approval bound to exact content", 2, "PARTIAL", "text posts yes; video: distribution gate probe FAIL"]]},
+  {"name": "Functional correctness", "weight": 15, "criteria": [
+   ["F1 all existing test suites pass", 5, "PASS", "quality run: every suite PASS"],
+   ["F2 CI runs tests on every component", 3, "PARTIAL", "7 of 11 open PR branches have checks; project-files components none"],
+   ["F3 publish flow exercised on live Telegram (test channel)", 3, "PASS", "FM-TG-LIVE-002 on d259a10"],
+   ["F4 video publication path YouTube/TikTok", 2, "FAIL", "no adapter, no manual record flow used"],
+   ["F5 Radar and Performance Lab usable", 2, "FAIL", "radar retro 3 mismatches, no data source; Perf Lab absent"]]},
+  {"name": "Production quality", "weight": 15, "criteria": [
+   ["Q1 technical QC of a real file", 4, "PASS", "qc-real-file.log FM-001 v4"],
+   ["Q2 factual claims sourced", 3, "FAIL", "FM-EP-001 12/13, FM-EP-002 11/14 FACT lines with < 2 non-encyclopedia sources (script source tags)"],
+   ["Q3 character motion and anatomy accepted", 3, "FAIL", "owner rejected; rework in progress in its own thread"],
+   ["Q4 independent audit PASS of a publishable video", 2, "PARTIAL", "FM-001 v4 PASS 92 (18.12), before the anatomy rejection"],
+   ["Q5 rights, licences and AI disclosure verified on platforms", 2, "UNVERIFIED", "C2PA private upload test not done"],
+   ["Q6 owner can review on iPhone", 1, "PASS", "phone review copies <= 25 MB"]]},
+  {"name": "Automation and maintainability", "weight": 10, "criteria": [
+   ["A1 one-command reproducible test suite", 3, "PASS", "quality/run_quality.py"],
+   ["A2 code in git with reviewable history", 3, "PARTIAL", "bot/tools yes, production code no"],
+   ["A3 single merged baseline", 2, "FAIL", "11 open PRs, master = 18.12 backup"],
+   ["A4 status documents current", 2, "PARTIAL", "FOX_PROJECT_STATUS stale"]]},
+  {"name": "Cost and compliance", "weight": 5, "criteria": [
+   ["C1 0 EUR, free plans only", 2, "PARTIAL", "no paid resource created by Claude; billing pages not visible to Claude"],
+   ["C2 usage against free limits monitored", 1.5, "PARTIAL", "monitor exists (L5), run manually"],
+   ["C3 provider terms and platform rules reviewed", 1.5, "PARTIAL", "YouTube/TikTok AI rules read 19.12; not verified by upload"]]}
+ ],
+ "open_blockers": [
+  ["QB-01", "P1", "data integrity / duplicate publication", "Production NOCT Desk d259a10 still has the defects fixed on the branch"],
+  ["QB-02", "P1", "data integrity", "Publication registry empty; publications cannot be reconciled"],
+  ["QB-03", "P1", "data integrity", "Distribution gate approves a non-existent file; approval not bound to file bytes"],
+  ["QB-04", "P1", "security", "Default branch unprotected in a public repository"],
+  ["QB-05", "P1", "data integrity", "Production code exists only in the shared project folder, no version control"]
+ ]
+}

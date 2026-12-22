@@ -1,0 +1,132 @@
+23:04:18 STATE loaded rev 319 from STATE.r00319.json
+u1 done 25.3 s
+u2 done 15.3 s
+u3 done 4.3 s
+23:05:02 STATE rejected STATE.r00002.json: unreadable: Expecting value: line 1 column 83 (char 82)
+23:05:02 STATE loaded rev 1 from STATE.r00001.json
+23:05:02 STATE rejected STATE.r00002.json: unreadable: Expecting value: line 1 column 83 (char 82)
+23:05:02 STATE rejected STATE.r00001.json: checksum mismatch
+23:05:02 STATE loaded rev 0 from STATE.r00000.json
+23:05:02 STATE rejected STATE.r00007.json: not a v0.3 STATE envelope
+23:05:02 STATE rejected STATE.r00002.json: unreadable: Expecting value: line 1 column 83 (char 82)
+23:05:02 STATE rejected STATE.r00001.json: checksum mismatch
+23:05:02 STATE loaded rev 0 from STATE.r00000.json
+23:05:02 STATE rejected STATE.r00000.json: unreadable: Expecting value: line 1 column 1 (char 0)
+23:05:02 STATE rejected STATE.r00007.json: not a v0.3 STATE envelope
+23:05:02 STATE rejected STATE.r00002.json: unreadable: Expecting value: line 1 column 83 (char 82)
+23:05:02 STATE rejected STATE.r00001.json: checksum mismatch
+u4 done 0.0 s
+{
+ "U1_v03": {
+  "threads": 8,
+  "saves": 320,
+  "exceptions": [],
+  "loaded": true,
+  "segments_ok": true,
+  "events": 320,
+  "invalid_revisions": 0,
+  "PASS": true
+ },
+ "U1_v02_repro": {
+  "race_reproduced": false,
+  "first_error": [],
+  "seconds": 23.6
+ },
+ "U2_v02": {
+  "jobs": 10,
+  "callbacks_run": 10,
+  "callback_errors_recorded": 5,
+  "workers_alive": 2,
+  "ok": 10,
+  "join_returned": true,
+  "error_example": "RuntimeError: callback boom",
+  "PASS": true
+ },
+ "U2_v011_repro": {
+  "jobs": 6,
+  "callbacks_run": 2,
+  "join_hung_15s": true,
+  "workers_alive": 0
+ },
+ "U3a": {
+  "transient_x3": [
+   "VERIFIED",
+   4
+  ],
+  "down_budget3s": [
+   "FAILED",
+   4,
+   1.4,
+   "OSError: storage unavailable after 4 attempts: EIO: TEST HOOK: storage unavailable"
+  ],
+  "enospc": [
+   "FAILED",
+   "OSError: storage unavailable after 4 attempts: ENOSPC: TEST HOOK: no space left on store"
+  ],
+  "PASS": true
+ },
+ "U4_unit": {
+  "a_torn_newest": {
+   "loaded_segments": [
+    "0001",
+    "0002"
+   ],
+   "next_rev": 3,
+   "PASS": true
+  },
+  "b_checksum_mismatch": {
+   "loaded_segments": [
+    "0001"
+   ],
+   "rejected": [
+    "unreadable: Expecting value: line 1 column 83 (char 82)",
+    "checksum mismatch"
+   ],
+   "PASS": true
+  },
+  "c_old_format": {
+   "rejected": [
+    "STATE.r00001.json: checksum mismatch",
+    "STATE.r00002.json: unreadable: Expecting value: line 1 column 83 (char 82)",
+    "STATE.r00007.json: not a v0.3 STATE envelope"
+   ],
+   "next_rev": 8,
+   "PASS": true
+  },
+  "d_all_corrupt": {
+   "loaded": false,
+   "rejected": 4,
+   "PASS": true
+  }
+ }
+}
+Exception in thread Thread-12 (_run):
+Exception in thread Thread-13 (_run):
+Traceback (most recent call last):
+Traceback (most recent call last):
+  File "/usr/local/lib/python3.13/threading.py", line 1044, in _bootstrap_inner
+    self.run()
+    ~~~~~~~~^^
+  File "/usr/local/lib/python3.13/threading.py", line 1044, in _bootstrap_inner
+    self.run()
+    ~~~~~~~~^^
+  File "/usr/local/lib/python3.13/threading.py", line 995, in run
+    self._target(*self._args, **self._kwargs)
+    ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/tmp/fox-quality-geho1fbb/pf/line/versions/fox_storage_v0.1.1.py", line 186, in _run
+    self.on_done(e, job)
+    ~~~~~~~~~~~~^^^^^^^^
+  File "/tmp/fox-quality-geho1fbb/pf/line/tests/test_v03_units.py", line 102, in cb2
+    n[0] += 1; raise RuntimeError("boom")
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^
+RuntimeError: boom
+  File "/usr/local/lib/python3.13/threading.py", line 995, in run
+    self._target(*self._args, **self._kwargs)
+    ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/tmp/fox-quality-geho1fbb/pf/line/versions/fox_storage_v0.1.1.py", line 186, in _run
+    self.on_done(e, job)
+    ~~~~~~~~~~~~^^^^^^^^
+  File "/tmp/fox-quality-geho1fbb/pf/line/tests/test_v03_units.py", line 102, in cb2
+    n[0] += 1; raise RuntimeError("boom")
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^
+RuntimeError: boom

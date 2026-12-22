@@ -1,0 +1,209 @@
+{
+ "meta": {
+  "run_utc": "2026-12-21T23:05:04Z",
+  "python": "3.13.18",
+  "node": "v22.23.5"
+ },
+ "refs": {
+  "noct-desk": "a2df920",
+  "noct-desk-deployed": "d259a10",
+  "audit-export": "f6618a3",
+  "compute-mesh": "9cc4e92",
+  "blender-module": "f3c7604",
+  "distribution-gate": "d80dcac",
+  "qc-hardening": "8fa2213",
+  "skill-deployer": "d4a648f",
+  "image-studio": "1e3b9fe"
+ },
+ "results": [
+  {
+   "component": "noct-desk",
+   "check": "unit+regression(emulated)",
+   "status": "PASS",
+   "ref": "a2df920",
+   "tests": 126,
+   "note": "",
+   "log": "noct-desk-unit+regression(emulated).log"
+  },
+  {
+   "component": "noct-desk",
+   "check": "budget-monitor",
+   "status": "PASS",
+   "ref": "a2df920",
+   "tests": 4,
+   "note": "",
+   "log": "noct-desk-budget-monitor.log"
+  },
+  {
+   "component": "noct-desk-deployed",
+   "check": "own-tests(emulated)",
+   "status": "PASS",
+   "ref": "d259a10",
+   "tests": 38,
+   "note": "",
+   "log": "noct-desk-deployed-own-tests(emulated).log"
+  },
+  {
+   "component": "audit-export",
+   "check": "tests",
+   "status": "PASS",
+   "ref": "f6618a3",
+   "tests": 12,
+   "note": "",
+   "log": "audit-export-tests.log"
+  },
+  {
+   "component": "compute-mesh",
+   "check": "tests",
+   "status": "PASS",
+   "ref": "9cc4e92",
+   "tests": 31,
+   "note": "",
+   "log": "compute-mesh-tests.log"
+  },
+  {
+   "component": "blender-module",
+   "check": "tests",
+   "status": "PASS",
+   "ref": "f3c7604",
+   "tests": 7,
+   "note": "",
+   "log": "blender-module-tests.log"
+  },
+  {
+   "component": "distribution-gate",
+   "check": "tests",
+   "status": "PASS",
+   "ref": "d80dcac",
+   "tests": 12,
+   "note": "",
+   "log": "distribution-gate-tests.log"
+  },
+  {
+   "component": "qc-hardening",
+   "check": "tests",
+   "status": "PASS",
+   "ref": "8fa2213",
+   "tests": 16,
+   "note": "",
+   "log": "qc-hardening-tests.log"
+  },
+  {
+   "component": "skill-deployer",
+   "check": "tests",
+   "status": "PASS",
+   "ref": "d4a648f",
+   "tests": 8,
+   "note": "",
+   "log": "skill-deployer-tests.log"
+  },
+  {
+   "component": "noct-desk",
+   "check": "workerd+localD1 e2e+540",
+   "status": "PASS",
+   "ref": "a2df920",
+   "tests": 14,
+   "note": "",
+   "log": "noct-desk-workerd+localD1 e2e+540.log"
+  },
+  {
+   "component": "image-studio",
+   "check": "local integration",
+   "status": "PASS",
+   "ref": "1e3b9fe",
+   "tests": null,
+   "note": "100/100 passed",
+   "log": "image-studio-tests.log"
+  },
+  {
+   "component": "distribution-gate",
+   "check": "PROBE missing file rejected",
+   "status": "FAIL",
+   "ref": "d80dcac",
+   "tests": null,
+   "note": "approves a file that does not exist; approval is not bound to file bytes",
+   "log": "probe-distgate.log"
+  },
+  {
+   "component": "qc-hardening",
+   "check": "real video file",
+   "status": "PASS",
+   "ref": "8fa2213",
+   "tests": null,
+   "note": "FM-001.mp4 sha256=e591174807adb283",
+   "log": "qc-real-file.log"
+  },
+  {
+   "component": "watchdog-min",
+   "check": "tests",
+   "status": "PASS",
+   "ref": "file-sha256 1ad35ed4379c",
+   "tests": 22,
+   "note": "NOT in git",
+   "log": "watchdog-min.log"
+  },
+  {
+   "component": "production-line",
+   "check": "unit tests (no render)",
+   "status": "PASS",
+   "ref": "file-sha256 e175d7133fed",
+   "tests": null,
+   "note": "NOT in git",
+   "log": "production-line.log"
+  },
+  {
+   "component": "architecture",
+   "check": "schema examples",
+   "status": "PASS",
+   "ref": "file-sha256 180f22b55638",
+   "tests": null,
+   "note": "NOT in git",
+   "log": "architecture.log"
+  },
+  {
+   "component": "trend-radar",
+   "check": "retro reproducible",
+   "status": "PASS",
+   "ref": "file-sha256 97a32bbb6980",
+   "tests": null,
+   "note": "NOT in git",
+   "log": "trend-radar.log"
+  },
+  {
+   "component": "production-line",
+   "check": "render integration",
+   "status": "NOT_RUN",
+   "ref": "",
+   "tests": null,
+   "note": "needs pycairo/Kokoro models and a long render",
+   "log": ""
+  },
+  {
+   "component": "performance-lab",
+   "check": "any",
+   "status": "NOT_RUN",
+   "ref": "",
+   "tests": null,
+   "note": "component does not exist",
+   "log": ""
+  },
+  {
+   "component": "noct-desk",
+   "check": "real Cloudflare D1",
+   "status": "NOT_RUN",
+   "ref": "",
+   "tests": null,
+   "note": "needs owner permission for a separate test database",
+   "log": ""
+  },
+  {
+   "component": "noct-desk",
+   "check": "real Telegram (this version)",
+   "status": "NOT_RUN",
+   "ref": "",
+   "tests": null,
+   "note": "not deployed",
+   "log": ""
+  }
+ ]
+}

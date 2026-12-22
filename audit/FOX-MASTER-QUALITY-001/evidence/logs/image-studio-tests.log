@@ -1,0 +1,103 @@
+PASS [auth] no credentials -> 401 with OAuth resource_metadata 
+PASS [auth] wrong x-api-key -> 401 
+PASS [auth] x-api-key differing in last char -> 401 
+PASS [mcp] initialize 
+PASS [mcp] tools/list has 7 tools 
+PASS [mcp] GET /mcp -> 405 
+PASS [budget] failed model call returns reservation (usage stays 0) 
+PASS [image] ref 496x496 generated, inline preview present 
+PASS [image] unknown/non-ref reference rejected 
+PASS [image] 5 references rejected 
+PASS [image] draft + 1 ref: cost 109.57 
+PASS [image] final_lite 864x1536: generated, no inline image, link serves exact bytes 
+PASS [image] final 1088x1920: generated, no inline image, link serves exact bytes 
+PASS [errors] KV write failure -> error, no index entry, budget stays spent (model was called) 
+PASS [usage] get_usage reports image cap and images_left = cap - images 
+PASS [usage] fit counts never exceed images_left 
+PASS [hmac] server signature equals independent HMAC-SHA256 
+PASS [hmac] valid link -> 200 
+PASS [hmac] tampered signature -> 403 
+PASS [hmac] signature reused for another image -> 403 
+PASS [hmac] extended expiry with old signature -> 403 
+PASS [hmac] correctly signed but expired -> 403 
+PASS [hmac] missing signature -> 403 
+PASS [hmac] non-integer exp -> 403 
+PASS [hmac] link TTL is 24 h 
+PASS [export] no export key -> 401 
+PASS [export] API key is not an export key -> 401 
+PASS [export] secret in URL is ignored -> 401 
+PASS [export] list empty before approval 
+PASS [export] unapproved image -> 403 
+PASS [export] approve_image 
+PASS [export] approved image listed 
+PASS [export] export returns stored Base64 unchanged 
+PASS [export] mark exported; list empty again 
+PASS [export] /export/ping accepts 'Authorization: Bearer <export key>' too 
+PASS [export] /export/ping accepts the key without echoing it 
+PASS [approval] unapprove after export -> refused (locked) 
+PASS [approval] unapprove before export -> ok 
+PASS [approval] unapproved image is not exportable 
+PASS [pull] pull --ping confirms the key, key not printed 
+PASS [pull] pre-existing wrong file: not overwritten, not marked done, exit 1 
+PASS [pull] clean pull: file + sidecar written, hashes verified, then marked done 
+PASS [pull] no temp files left behind 
+PASS [archive] unapproved image refused 
+PASS [archive] bad name '../x' refused 
+PASS [archive] bad name 'a/b' refused 
+PASS [archive] bad name 'xxxxxxxxxxxx' refused 
+PASS [archive] bad name '' refused 
+PASS [archive] bad folder '../../etc' refused 
+PASS [archive] bad folder '/abs' refused 
+PASS [archive] bad folder 'a/../b' refused 
+PASS [archive] bad folder 'a/b/c/d' refused 
+PASS [archive] bad folder 'a.b' refused 
+PASS [archive] GitHub failure releases the path claim (no ghost archive) 
+PASS [archive] image not marked archived after failure 
+PASS [budget] ledger equals sum of successful generations 
+PASS [budget] 20 parallel finals vs budget 2000: accepted exactly 4 
+PASS [budget] after parallel burst (budget 2000) reserved <= limit and == before + accepted*cost 
+PASS [budget] 20 parallel finals vs hard cap 2500 (use_reserve): accepted exactly 1 
+PASS [budget] after parallel burst (hard cap 2500 (use_reserve)) reserved <= limit and == before + accepted*cost 
+PASS [budget] after the burst, a small image is allowed only if it still fits under the hard cap 
+PASS [oauth] dynamic client registration 
+PASS [oauth] AS metadata: S256 only, CIMD supported, DCR endpoint, no implicit grant 
+PASS [oauth] DCR refuses redirect_uri javascript: 
+PASS [oauth] DCR refuses redirect_uri data: 
+PASS [oauth] unknown CIMD client (unreachable metadata) -> local error, no redirect 
+PASS [oauth] authorize without PKCE refused (invalid_request, no code) 
+PASS [oauth] authorize with PKCE plain refused (invalid_request, no code) 
+PASS [oauth] S256 page shown with CSP and no framing 
+PASS [oauth] wrong password -> 401 
+PASS [oauth] deny -> redirect with access_denied 
+PASS [oauth] approval without the browser-binding cookie refused 
+PASS [oauth] correct password -> code to claude.ai callback 
+PASS [oauth] consent handle works only once 
+PASS [oauth] wrong PKCE verifier -> invalid_grant 
+PASS [oauth] token issued (access + refresh), expires_in = 60 in test config 
+PASS [oauth] bearer token works on /mcp 
+PASS [oauth] authorization code reuse -> invalid_grant 
+PASS [oauth] code reuse revokes the grant (old access token rejected) 
+PASS [oauth] refresh token -> new access token 
+PASS [oauth] forged refresh token -> rejected 
+waiting 65 s for access-token expiry ...
+PASS [oauth] access token expired after TTL -> 401 
+PASS [oauth] refresh still works after access expiry 
+PASS [oauth] admin revoke without key -> 401 
+PASS [oauth] admin revoke with export key -> 401 
+PASS [oauth] admin revoke-all with API key 
+PASS [oauth] access token rejected after revoke-all 
+PASS [oauth] refresh token rejected after revoke-all 
+PASS [csrf] consent cookie is HttpOnly and SameSite 
+PASS [csrf] consent page forbids framing (X-Frame-Options or CSP frame-ancestors) 
+PASS [csrf] handle from page A + cookie from page B -> refused 
+PASS [csrf] cross-site form post without valid binding cannot complete (handle already consumed or bound) 
+PASS [redirect_uri] unregistered redirect_uri -> local error, never redirected 
+PASS [redirect_uri] token exchange with a different redirect_uri -> invalid_grant 
+PASS [refresh] refresh rotates the refresh token 
+PASS [refresh] token two rotations old is rejected 
+INFO previous refresh reuse: 200
+INFO refresh after reuse: 400
+PASS [refresh] refresh token presented by another client_id -> rejected 
+PASS [oauth] after 5 wrong passwords even the right one -> 429 
+
+100/100 passed
