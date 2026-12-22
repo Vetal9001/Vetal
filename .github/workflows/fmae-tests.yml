@@ -69,3 +69,5 @@ jobs:
           path: ${{ runner.temp }}/fmae-results/
           if-no-files-found: warn
           retention-days: 30
+
+# Trigger this workflow through the GitHub Contents API push event.
