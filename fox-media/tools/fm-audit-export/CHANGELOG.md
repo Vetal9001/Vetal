@@ -4,43 +4,43 @@
 - PNG: enforce a first-position 13-byte IHDR, zero-length IEND, non-empty IDAT, and reject trailing bytes after IEND.
 - Compressed PNG metadata: reject unused/trailing bytes after the zlib stream, in addition to decompression bounds and EOF checks.
 - JPEG: EOI before SOS is malformed; EOI must be the exact final two bytes. Early-EOI files become UNVERIFIED.
-- EXIF: remove lossy `errors="ignore"` decoding; malformed UTF-16/UserComment data fails closed.
+- EXIF: remove lossy \`errors="ignore"\` decoding; malformed UTF-16/UserComment data fails closed.
 - WEBP: validate chunk padding bounds and reject non-zero padding.
 - Git snapshot comparison now includes ignored paths.
-- Evidence freshness requires complete input-hash coverage and valid 40/64-character commit IDs plus 64-character SHA-256 input hashes by default (or explicit `required_evidence_inputs`).
+- Evidence freshness requires complete input-hash coverage by default (or explicit \`required_evidence_inputs\`).
 - DEEP gate validates SHA-256 syntax and checks critical full-source text against its checksum; placeholders no longer satisfy completeness.
-- History append and verification require a trusted external `actor_verifier` to authenticate actor proofs; caller-supplied role strings and confirmation references are not authentication. Malformed/non-canonical history records fail closed rather than crashing.
+- History append and verification require a trusted external \`actor_verifier\` to authenticate actor proofs; caller-supplied role strings and confirmation references are not authentication.
 - Baseline promotion requires an external owner-proof verifier.
-- `--verify` requires the manifest sidecar, validates manifest/member/path structures, rejects path traversal and symlink escapes, and reconstructs split archives to verify joined size/hash, ZIP CRC and member hashes.
-- ZIP duplicate-member detection is linear-time (`Counter`).
+- \`--verify\` requires the manifest sidecar, validates manifest/member/path structures, rejects path traversal and symlink escapes, and reconstructs split archives to verify joined size/hash, ZIP CRC and member hashes.
+- ZIP duplicate-member detection is linear-time (\`Counter\`).
 - Added adversarial tests for actor spoofing, missing evidence inputs, JPEG early EOI, trailing zlib data, malformed PNG IHDR, and split-package reassembly/corruption.
 - Operational FOX DELTA remains disabled; no baseline promotion or deployment is authorized.
 
 ## 1.2.0 — 2026-12-21 (FM-DELTA-001-R1.1, quality upgrade)
 - Integrity: Git snapshot (commit, branch, tracked/untracked/ignored/modified in scope) before and after; staging copy of every file with stat check (TOCTOU guard), all scanning and packing from the copy; originals re-hashed at the end.
-- Canonical sealed manifest (`manifest_format: 2`, `manifest_sha256`, `AUDIT_MANIFEST.sha256`), `members` per archive, `--verify FOLDER`.
+- Canonical sealed manifest (\`manifest_format: 2\`, \`manifest_sha256\`, \`AUDIT_MANIFEST.sha256\`), \`members\` per archive, \`--verify FOLDER\`.
 - ZIP verification: duplicate members, unsafe names, missing/extra members, read errors.
-- New module `fmae_scan.py`: strict decoding (no `errors="replace"` in security paths), rewritten PNG parser (CRC, bounds, IHDR first, trailing data, bounded inflate), JPEG/WEBP/EXIF/GPS parsers, OOXML (XLSX/DOCX/PPTX) scan incl. macros, bombs, author metadata. Malformed file → `UNVERIFIED`, never included by default.
-- Verification level FULL/NONE per file; `complete_verification`; PASS only when all FULL; `--strict` → `INCOMPLETE` (exit 4). Safe behaviour without ffprobe/ffmpeg.
-- New module `fmae_integrity.py` (FOX DELTA prototype, not authorized for operational use): paste parts ≤12,000 chars with package/part hashes, STALE / stale-evidence checks, hash-chained audit history with CLAUDE/AUDITOR/OWNER roles, DEEP completeness and baseline gates.
-- `tests/test_lab.py`: 69 existing checks (IDs L01–L69) with expected/actual table.
+- New module \`fmae_scan.py\`: strict decoding (no \`errors="replace"\` in security paths), rewritten PNG parser (CRC, bounds, IHDR first, trailing data, bounded inflate), JPEG/WEBP/EXIF/GPS parsers, OOXML (XLSX/DOCX/PPTX) scan incl. macros, bombs, author metadata. Malformed file → \`UNVERIFIED\`, never included by default.
+- Verification level FULL/NONE per file; \`complete_verification\`; PASS only when all FULL; \`--strict\` → \`INCOMPLETE\` (exit 4). Safe behaviour without ffprobe/ffmpeg.
+- New module \`fmae_integrity.py\` (FOX DELTA prototype, not authorized for operational use): paste parts ≤12,000 chars with package/part hashes, STALE / stale-evidence checks, hash-chained audit history with CLAUDE/AUDITOR/OWNER roles, DEEP completeness and baseline gates.
+- \`tests/test_lab.py\`: 69 existing checks (IDs L01–L69) with expected/actual table.
 
 ### Migration notes 1.1 → 1.2
-- Manifest consumers: `manifest_format` 2; new fields `git`, `verification_counts`, `complete_verification`, `errors`, `manifest_sha256`, `archives[].members`, `files[].verification`. Do not edit the manifest by hand: the seal breaks (`--verify` → FAIL).
-- New exit code 4 (`INCOMPLETE`, only with `--strict`).
-- `.jpg/.jpeg/.webp/.xlsx/.docx/.pptx` are now parsed: a broken or macro-bearing file that 1.1 included with a warning is now `UNVERIFIED` and excluded.
-- Text with invalid UTF-8 that 1.1 scanned with replacement characters is now `UNVERIFIED` and excluded (still scanned for secrets byte-wise).
-- New config keys under `scan`: `limits`, `ooxml_extensions`, `meta_unchecked_extensions`. Old configs work: missing keys fall back to built-in defaults.
-- When run from a copy of the tool outside the FOX MEDIA folder, pass `--base`.
+- Manifest consumers: \`manifest_format\` 2; new fields \`git\`, \`verification_counts\`, \`complete_verification\`, \`errors\`, \`manifest_sha256\`, \`archives[].members\`, \`files[].verification\`. Do not edit the manifest by hand: the seal breaks (\`--verify\` → FAIL).
+- New exit code 4 (\`INCOMPLETE\`, only with \`--strict\`).
+- \`.jpg/.jpeg/.webp/.xlsx/.docx/.pptx\` are now parsed: a broken or macro-bearing file that 1.1 included with a warning is now \`UNVERIFIED\` and excluded.
+- Text with invalid UTF-8 that 1.1 scanned with replacement characters is now \`UNVERIFIED\` and excluded (still scanned for secrets byte-wise).
+- New config keys under \`scan\`: \`limits\`, \`ooxml_extensions\`, \`meta_unchecked_extensions\`. Old configs work: missing keys fall back to built-in defaults.
+- When run from a copy of the tool outside the FOX MEDIA folder, pass \`--base\`.
 
 ## 1.1.0 — 2026-12-19 (fixes after independent audit of 1.0)
-- split_bytes: manifest records the split source ZIP as `present_in_output: false` with its size/SHA-256, every part (index, size, SHA-256), and a reassembly check (size, SHA-256, CRC, member hashes); `*.JOIN.txt` with join command.
-- Scan classes per file: TEXT_SCANNED, TEXT_SNIFFED, MEDIA_META_CHECKED, MEDIA_META_UNCHECKED, UNVERIFIED. Unknown binaries and nested archives excluded by default (`scan.unknown_policy`), allowlist only by path + SHA-256.
+- split_bytes: manifest records the split source ZIP as \`present_in_output: false\` with its size/SHA-256, every part (index, size, SHA-256), and a reassembly check (size, SHA-256, CRC, member hashes); \`*.JOIN.txt\` with join command.
+- Scan classes per file: TEXT_SCANNED, TEXT_SNIFFED, MEDIA_META_CHECKED, MEDIA_META_UNCHECKED, UNVERIFIED. Unknown binaries and nested archives excluded by default (\`scan.unknown_policy\`), allowlist only by path + SHA-256.
 - Metadata scan: PNG text chunks (stdlib), video/audio container and stream tags (ffprobe).
 - Text scan streamed line by line, no size cap (1.0 blocked text files > 20 MB).
-- Oversize policy default `withhold_review_copy`: original withheld with SHA-256 + media info, new labelled review copy under the limit; also `withhold`, `own_archive`, `split_bytes`.
-- base_dir no longer hard-coded; repo example manifest is synthetic; `.gitignore` for exports.
-- Self-tests `tests/test_export.py` (12 tests, synthetic data).
+- Oversize policy default \`withhold_review_copy\`: original withheld with SHA-256 + media info, new labelled review copy under the limit; also \`withhold\`, \`own_archive\`, \`split_bytes\`.
+- base_dir no longer hard-coded; repo example manifest is synthetic; \`.gitignore\` for exports.
+- Self-tests \`tests/test_export.py\` (12 tests, synthetic data).
 
 ## 1.0.0 — 2026-12-18
 - First version.

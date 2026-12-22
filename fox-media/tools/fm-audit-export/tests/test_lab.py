@@ -647,7 +647,7 @@ class T5_History(Lab):
         rec = json.loads(lines[0])
         rec["data"] = {"not_json_number": float("nan")}
         lines[0] = json.dumps(rec, sort_keys=True)
-        h.path.write_text("\\n".join(lines) + "\\n")
+        h.path.write_text("\n".join(lines) + "\n")
         self.check("L76", "non-finite JSON value in history -> BROKEN without exception", "BROKEN", h.verify()["status"])
 
     def test_roles(self):

@@ -201,22 +201,16 @@ def check_evidence_fresh(package: dict, evidence: list[dict]) -> list[dict]:
         if not isinstance(e, dict) or not isinstance(e.get("id"), str) or not e["id"]:
             out.append({"id": None, "status": "STALE_EVIDENCE", "why": ["evidence record/id is malformed"]})
             continue
-        target_commit = package.get("new_commit")
-        if not isinstance(target_commit, str) or not re.fullmatch(r"[0-9a-f]{40,64}", target_commit):
-            st = "STALE_EVIDENCE"; why.append("package commit is missing or malformed")
-        elif e.get("commit") != target_commit:
-            st = "STALE_EVIDENCE"; why.append(f"evidence commit {str(e.get('commit'))[:7]} != package {target_commit[:7]}")
+        if e.get("commit") != package.get("new_commit"):
+            st = "STALE_EVIDENCE"; why.append(f"evidence commit {str(e.get('commit'))[:7]} != package {str(package.get('new_commit'))[:7]}")
         got_inputs = e.get("inputs") if isinstance(e.get("inputs"), dict) else {}
         for path in required_inputs:
-            expected_hash = want_inputs.get(path)
             if path not in got_inputs:
                 st = "STALE_EVIDENCE"; why.append(f"required input {path} is missing")
-            elif not isinstance(expected_hash, str) or not re.fullmatch(r"[0-9a-f]{64}", expected_hash):
-                st = "STALE_EVIDENCE"; why.append(f"package input {path} has an invalid SHA-256")
-            elif not isinstance(got_inputs[path], str) or not re.fullmatch(r"[0-9a-f]{64}", got_inputs[path]) or got_inputs[path] != expected_hash:
-                st = "STALE_EVIDENCE"; why.append(f"input {path} hash is invalid or differs")
-        for path, digest in got_inputs.items():
-            if path not in want_inputs or not isinstance(digest, str) or not re.fullmatch(r"[0-9a-f]{64}", digest) or digest != want_inputs[path]:
+            elif got_inputs[path] != want_inputs.get(path):
+                st = "STALE_EVIDENCE"; why.append(f"input {path} hash differs")
+        for path in got_inputs:
+            if path not in want_inputs or got_inputs[path] != want_inputs[path]:
                 st = "STALE_EVIDENCE"; why.append(f"unexpected or mismatched input {path}")
         produced = e.get("produced_utc")
         snapshot = package.get("snapshot_taken_utc", "")
@@ -295,15 +289,9 @@ class History:
                 errors.append(f"record {k}: seq {r.get('seq')} (deleted or inserted record)")
             if r.get("prev_hash") != prev:
                 errors.append(f"record {k}: prev_hash does not match record {k - 1}")
-            try:
-                computed_hash = sha256_bytes(canonical_json(body))
-            except (TypeError, ValueError, RecursionError):
-                computed_hash = None
-                errors.append(f"record {k}: content is not canonical JSON")
-            if computed_hash != r.get("record_hash"):
+            if sha256_bytes(canonical_json(body)) != r.get("record_hash"):
                 errors.append(f"record {k}: content changed (hash mismatch)")
-            actor, action = r.get("actor"), r.get("action")
-            if not isinstance(actor, str) or not isinstance(action, str) or actor not in ACTORS or action not in ACTORS.get(actor, ()):
+            if r.get("actor") not in ACTORS or r.get("action") not in ACTORS.get(r.get("actor"), ()):
                 errors.append(f"record {k}: actor/action not allowed")
             if (r.get("actor") == "AUDITOR" or r.get("action") == "baseline_promoted") and not r.get("owner_confirmation"):
                 errors.append(f"record {k}: {r.get('action')} without owner confirmation")

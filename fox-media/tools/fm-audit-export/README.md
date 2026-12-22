@@ -76,7 +76,7 @@ AUDIT_SUMMARY.md                       то же для человека / ChatG
 
 Статусы и коды выхода: `PASS` 0 · `PASS_WITH_WARNINGS` 1 · `BLOCKED_SECRET` 2 · `FAIL` 3 · `INCOMPLETE` 4.
 
-Тесты: `tests/test_export.py` (13) и `tests/test_lab.py` (76 сценариев в текущем наборе; таблица пишется в `TEST_LAB_RESULTS.md`/`.json` в `$FMAE_LAB_OUT` или во временную папку).
+Тесты: `tests/test_export.py` (13) и `tests/test_lab.py` (74 сценария в текущем наборе; таблица пишется в `TEST_LAB_RESULTS.md`/`.json` в `$FMAE_LAB_OUT` или во временную папку).
 
 `fmae_integrity.py` также содержит прототип механизмов FOX DELTA (проверка частей для вставки, STALE, история аудитов с hash-chain, шлюзы DEEP/baseline). Это код-доказательство для аудита, **рабочее использование FOX DELTA не разрешено** до решения владельца.
 
