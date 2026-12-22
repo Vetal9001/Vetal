@@ -27,7 +27,8 @@ from pathlib import Path
 TOOL_DIR = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(TOOL_DIR))
 import export as E  # noqa: E402
-import fmae_integrity as I  # noqa: E402
+import fmae_integrity as I
+import fmae_sign as SIG  # noqa: E402
 import fmae_scan as S  # noqa: E402
 import fmae_fs as FS  # noqa: E402
 
@@ -161,12 +162,29 @@ def deep_fixture(tmp: Path):
 
 
 def promote(h, audit_id, package_sha, findings, anchor=None):
-    """Test helper: caller supplies the externally stored head hash explicitly."""
+    """Test helper: caller supplies the externally stored head hash explicitly.
+    Promotion itself stays refused by policy (BASELINE_PROMOTION_AUTHORIZED = False, checked in L159);
+    these tests check the gate logic, so 'allowed' here means 'eligible'."""
     if anchor is None:
         recs = h.records()
         anchor = recs[-1]["record_hash"] if recs else None
-    return I.can_promote_baseline(h, audit_id, package_sha, findings,
-                                  expected_history_head_hash=anchor)
+    r = I.can_promote_baseline(h, audit_id, package_sha, findings, expected_history_head_hash=anchor)
+    assert r["allowed"] is False  # policy: never allowed before the owner's decision
+    return {**r, "allowed": r.get("eligible", False)}
+
+
+# TEST-ONLY Ed25519 keys, derived from public labels. They protect nothing and are never used outside the lab.
+TEST_SEEDS = {a: hashlib.sha256(f"fox-delta-lab-test-key-{a}".encode()).digest() for a in ("CLAUDE", "AUDITOR", "OWNER")}
+KEYRING = SIG.Ed25519Keyring([{"actor": a, "key_id": f"lab-{a.lower()}", "public_key": SIG.public_key(sd).hex()}
+                              for a, sd in TEST_SEEDS.items()])
+
+
+def signed_append(h, actor, action, key_actor=None, **kw):
+    """Draft the next record, sign it with the (test) key of key_actor (default: actor), append it."""
+    ka = key_actor or actor
+    draft = h.draft(actor, action, **kw)
+    proof = SIG.make_proof(TEST_SEEDS[ka], draft, f"lab-{ka.lower()}")
+    return h.append(actor, action, at_utc=draft["at_utc"], actor_proof=proof, **kw)
 
 
 def TRUST(actor, action, proof, confirmation):
@@ -176,16 +194,15 @@ def TRUST(actor, action, proof, confirmation):
 
 def promo_history(tmp: Path, verdict: str, owner_quotes: list, waivers: list = (), sha_pkg: str = "ab" * 32):
     tmp.mkdir(parents=True, exist_ok=True)
-    h = I.History(tmp / f"promo_{len(list(tmp.iterdir()))}.jsonl", actor_verifier=TRUST)
-    h.append("CLAUDE", "package_built", audit_id="A1", package_sha256=sha_pkg, actor_proof="trusted:CLAUDE")
-    h.append("AUDITOR", "verdict", audit_id="A1", verdict=verdict, package_sha256=sha_pkg, owner_confirmation="cmsg_0123456789ab",
-             actor_proof="trusted:AUDITOR")
+    h = I.History(tmp / f"promo_{len(list(tmp.iterdir()))}.jsonl", actor_verifier=KEYRING)
+    signed_append(h, "CLAUDE", "package_built", audit_id="A1", package_sha256=sha_pkg)
+    signed_append(h, "AUDITOR", "verdict", audit_id="A1", verdict=verdict, package_sha256=sha_pkg, owner_confirmation="cmsg_0123456789ab")
     for q in owner_quotes:
-        h.append("OWNER", "decision", audit_id="A1", owner_confirmation="cmsg_0123456789cd", data={"quote": q.format(sha12=sha_pkg)},
-                 actor_proof="trusted:OWNER")
+        signed_append(h, "OWNER", "decision", audit_id="A1", package_sha256=sha_pkg, owner_confirmation="cmsg_0123456789cd",
+                      data={"quote": q.format(sha12=sha_pkg)})
     for q in waivers:
-        h.append("OWNER", "risk_accepted", audit_id="A1", owner_confirmation="cmsg_0123456789ef", data={"quote": q.format(sha12=sha_pkg)},
-                 actor_proof="trusted:OWNER")
+        signed_append(h, "OWNER", "risk_accepted", audit_id="A1", package_sha256=sha_pkg, owner_confirmation="cmsg_0123456789ef",
+                      data={"quote": q.format(sha12=sha_pkg)})
     return h, sha_pkg
 
 
@@ -505,14 +522,14 @@ class T3_Integrity(Lab):
     def test_manifest_seal(self):
         code, d, m = self.export()
         with contextlib.redirect_stdout(io.StringIO()):
-            ok = E.verify_package(d)
+            ok = E.verify_package(d, expected_manifest_sha256=m["manifest_sha256"])
         mj = d / "AUDIT_MANIFEST.json"
         mm = json.loads(mj.read_text())
         mm["status"] = "PASS" if mm["status"] != "PASS" else "FAIL"
         mj.write_text(json.dumps(mm))
         with contextlib.redirect_stdout(io.StringIO()):
             bad = E.verify_package(d)
-        self.check("L45", "sealed manifest verifies; edited manifest -> FAIL", (0, 3), (ok, bad))
+        self.check("L45", "sealed manifest verifies (with its out-of-band digest); edited manifest -> FAIL", (0, 3), (ok, bad))
 
     def test_canonical_json_stable(self):
         a = {"b": 1, "a": [1, {"y": "ž", "x": None}]}
@@ -957,9 +974,9 @@ class T7_FsSnapshot(Lab):
 
 
 class T8_Verify(Lab):
-    def _verify(self, d):
+    def _verify(self, d, digest=None):
         buf = io.StringIO()
-        rc = E.verify_package(d, out=lambda x: buf.write(x + "\n"))
+        rc = E.verify_package(d, out=lambda x: buf.write(x + "\n"), expected_manifest_sha256=digest)
         return rc, buf.getvalue()
 
     def test_incomplete_manifest(self):
@@ -997,8 +1014,8 @@ class T8_Verify(Lab):
 
     def test_clean_verify_exit0(self):
         code, d, m = self.export()
-        rc, txt = self._verify(d)
-        self.check("L82", "clean PASS package -> --verify exit 0, integrity PASS, eligible YES",
+        rc, txt = self._verify(d, m["manifest_sha256"])
+        self.check("L82", "clean PASS package with matching out-of-band digest -> --verify exit 0, integrity PASS, eligible YES",
                    (0, True, True), (rc, "INTEGRITY: PASS" in txt, "ELIGIBLE FOR AUDIT REVIEW: YES" in txt))
 
     def _split_pkg(self):
@@ -1012,7 +1029,7 @@ class T8_Verify(Lab):
 
     def test_split_ok(self):
         d, m = self._split_pkg()
-        rc, txt = self._verify(d)
+        rc, txt = self._verify(d, m["manifest_sha256"])
         sp = [a for a in m["archives"] if a["delivery"] == "split"]
         self.check("L83", "split archive: parts verified and reassembled by --verify", (1, True, 1), (len(sp), len(sp[0]["parts"]) >= 3, rc))
 
@@ -1351,8 +1368,8 @@ class T11_Baseline(Lab):
 
     def test_forged_owner_record(self):
         h, sha_p = promo_history(self.tmp / "h", "PASS", [])
-        h.append("OWNER", "decision", audit_id="A1", owner_confirmation="ok", data={"quote": f"ACCEPT A1 {sha_p}"},
-                 actor_proof="trusted:OWNER")
+        signed_append(h, "OWNER", "decision", audit_id="A1", package_sha256=sha_p, owner_confirmation="ok",
+                      data={"quote": f"ACCEPT A1 {sha_p}"})
         a = promote(h, "A1", sha_p, [])["allowed"]
         old_anchor = h.records()[-1]["record_hash"]
         lines = h.path.read_text().splitlines()
@@ -1424,7 +1441,7 @@ class T12_OwnerHardening(Lab):
         body = {x: y for x, y in last.items() if x != "record_hash"}
         last["record_hash"] = I.sha256_bytes(I.canonical_json(body))
         h.path.write_text("".join(json.dumps(r, sort_keys=True) + "\n" for r in recs), encoding="utf-8")
-        v = I.History(h.path, actor_verifier=TRUST).verify()
+        v = I.History(h.path, actor_verifier=KEYRING).verify()
         self.check("L134", "OWNER record with a forged proof and a recomputed hash chain -> history BROKEN on re-verification",
                    ("BROKEN", True), (v["status"], any("re-verification" in e for e in v["errors"])))
 
@@ -1443,7 +1460,7 @@ class T12_OwnerHardening(Lab):
         lines[0] = json.dumps(rec, sort_keys=True)
         h.path.write_text("\n".join(lines) + "\n")
         try:
-            st = I.History(h.path, actor_verifier=TRUST).verify()["status"]
+            st = I.History(h.path, actor_verifier=KEYRING).verify()["status"]
         except Exception as e:
             st = f"crash {type(e).__name__}"
         self.check("L136", "non-finite JSON value in a history record -> BROKEN without exception", "BROKEN", st)
@@ -1471,14 +1488,11 @@ class T13_FilesystemSnapshotHardening(Lab):
         h, sha_p = promo_history(self.tmp / "anchor", "PASS", ["ACCEPT A1 {sha12}"])
         anchor = h.records()[-1]["record_hash"]
         no_anchor = I.can_promote_baseline(h, "A1", sha_p, [])
-        recs = h.records()
-        recs[-1]["data"]["irrelevant_note"] = "whole history file rewritten"
-        body = {k: v for k, v in recs[-1].items() if k != "record_hash"}
-        recs[-1]["record_hash"] = I.sha256_bytes(I.canonical_json(body))
+        recs = h.records()[:-1]  # rollback: last (signed) record removed; the rest stays signed and chained
         h.path.write_text("".join(json.dumps(x, sort_keys=True) + "\n" for x in recs), encoding="utf-8")
         internal = h.verify()["status"]
         anchored = promote(h, "A1", sha_p, [], anchor=anchor)
-        self.check("L146", "baseline promotion requires external history anchor; consistent whole-file rewrite is detected",
+        self.check("L146", "baseline promotion requires external history anchor; a rolled-back (still signed and chained) history is detected only by the anchor",
                    (False, "PASS", False),
                    (no_anchor["allowed"], internal, anchored["allowed"]))
 
@@ -1498,6 +1512,42 @@ class T13_FilesystemSnapshotHardening(Lab):
         self.check("L145", "out-of-band manifest digest accepts exact package and rejects wrong/malformed digest",
                    (0, 3, 3), (good, bad, malformed))
 
+
+    def test_missing_digest_is_unauthenticated(self):
+        code, folder, manifest = self.export()
+        buf = io.StringIO()
+        rc = E.verify_package(folder, out=lambda x: buf.write(x + "\n"))
+        txt = buf.getvalue()
+        self.check("L150", "intact clean package WITHOUT digest -> exit 5, UNAUTHENTICATED, never 'AUTHENTICATED PASS'",
+                   (E.EXIT_UNAUTHENTICATED, True, False, True),
+                   (rc, "UNAUTHENTICATED" in txt, "AUTHENTICATED PASS" in txt.replace("NOT an authenticated PASS", ""),
+                    rc not in (0, 1)))
+
+    def test_digest_cases(self):
+        code, folder, manifest = self.export()
+        q = lambda dg: E.verify_package(folder, out=lambda _: None, expected_manifest_sha256=dg)
+        good = manifest["manifest_sha256"]
+        upper = q(good.upper())            # malformed (only lowercase hex is canonical)
+        short = q(good[:63])               # malformed length
+        empty = q("")                      # malformed, not 'missing'
+        flipped = q(good[:-1] + ("0" if good[-1] != "0" else "1"))
+        summary_sha = hashlib.sha256((folder / "AUDIT_SUMMARY.md").read_bytes()).hexdigest()
+        other = q(summary_sha)             # well-formed digest of another file
+        self.check("L151", "digest: uppercase / 63 chars / empty / one nibble changed / digest of another file -> integrity FAIL (3)",
+                   (3, 3, 3, 3, 3), (upper, short, empty, flipped, other))
+
+    def test_tampered_package_with_old_digest(self):
+        code, folder, manifest = self.export()
+        good = manifest["manifest_sha256"]
+        # attacker rewrites the whole package consistently: edit manifest, re-seal, rewrite sidecar via finish()
+        mm = json.loads((folder / "AUDIT_MANIFEST.json").read_text())
+        mm["export_date_utc"] = "2020-01-01T00:00:00+00:00"  # any consistent rewrite
+        mm.pop("manifest_sha256", None)
+        E.finish(folder, mm)
+        unauth = E.verify_package(folder, out=lambda _: None)
+        auth = E.verify_package(folder, out=lambda _: None, expected_manifest_sha256=good)
+        self.check("L152", "consistently re-sealed (tampered) package: without digest only UNAUTHENTICATED (5); with the owner's digest FAIL (3)",
+                   (E.EXIT_UNAUTHENTICATED, 3), (unauth, auth))
 
     def test_secret_file_same_size_mtime_restore_detected(self):
         root = self.tmp / "snap"; root.mkdir()
@@ -1520,6 +1570,145 @@ class T13_FilesystemSnapshotHardening(Lab):
         diff = FS.diff_snapshots(before, after)
         self.check("L144", "directory mode change is included in snapshot diff",
                    (True, ["child"]), (diff["changed"], diff["modified"]))
+
+
+class T14_Ed25519ActorVerifier(Lab):
+    """R1.3: cryptographic actor verification (fmae_sign). Threat model: THREAT_MODEL_ACTOR_VERIFIER.md."""
+    PKG = "ab" * 32
+
+    def _h(self, name="h.jsonl"):
+        return I.History(self.tmp / name, actor_verifier=KEYRING)
+
+    def test_rfc8032_vectors(self):
+        sk1 = bytes.fromhex("9d61b19deffd5a60ba844af492ec2cc44449c5697b326919703bac031cae7f60")
+        sk2 = bytes.fromhex("4ccd089b28ff96da9db6c346ec114e0f5b8a319f35aba624da8cf6ed4fb8a6fb")
+        pk1, pk2 = SIG.public_key(sk1).hex(), SIG.public_key(sk2).hex()
+        s1, s2 = SIG.sign(sk1, b"").hex(), SIG.sign(sk2, b"\x72").hex()
+        got = (pk1 == "d75a980182b10ab7d54bfed3c964073a0ee172f3daa62325af021a68f707511a",
+               s1 == "e5564300c360ac729086e2cc806e828a84877f1eb8e5d974d873e065224901555fb8821590a33bacc61e39701cf9b46bd25bf5f0595bbe24655141438e7a100b",
+               pk2 == "3d4017c3e843895a92b70aa74d1b7ebc9c982ccf2ec4968cc0cd55f12af4660c",
+               s2 == "92a009a9f0d4cab8720e820b5f642540a2b27b5416503f8fb3762223ebdb69da085ac1e43e15996e458f3613d0f11d8c387b2eaeb4302aeeb00d291612bb0c00",
+               SIG.verify(bytes.fromhex(pk2), b"\x72", bytes.fromhex(s2)), SIG.verify(bytes.fromhex(pk2), b"\x73", bytes.fromhex(s2)))
+        self.check("L153", "Ed25519 matches RFC 8032 test vectors 1 and 2 (keys, signatures); altered message rejected",
+                   (True, True, True, True, True, False), got)
+
+    def test_unsigned_and_invalid_refused(self):
+        h = self._h(); out = []
+        draft = h.draft("OWNER", "decision", audit_id="A1", package_sha256=self.PKG, owner_confirmation="cmsg_0123456789cd")
+        good = SIG.make_proof(TEST_SEEDS["OWNER"], draft, "lab-owner")
+        cases = {"no proof": None, "string proof": "trusted:OWNER",
+                 "random signature": {**good, "sig": os.urandom(64).hex()},
+                 "other actor's key": SIG.make_proof(TEST_SEEDS["CLAUDE"], draft, "lab-claude"),
+                 "unknown key id": {**good, "key_id": "lab-nobody"},
+                 "extra field": {**good, "note": "x"}}
+        for name, proof in cases.items():
+            try:
+                h.append("OWNER", "decision", audit_id="A1", package_sha256=self.PKG, owner_confirmation="cmsg_0123456789cd",
+                         at_utc=draft["at_utc"], actor_proof=proof); out.append("allowed")
+            except PermissionError:
+                out.append("refused")
+        h.append("OWNER", "decision", audit_id="A1", package_sha256=self.PKG, owner_confirmation="cmsg_0123456789cd",
+                 at_utc=draft["at_utc"], actor_proof=good); out.append("valid allowed")
+        self.check("L154", "unsigned / string / random / other actor's key / unknown key / extra field -> refused; valid signature -> appended",
+                   ["refused"] * 6 + ["valid allowed"], out)
+
+    def test_altered_record_broken(self):
+        h, sha_p = promo_history(self.tmp / "alt", "PASS", ["ACCEPT A1 {sha12}"])
+        recs = h.records()
+        recs[1]["verdict"] = "CONDITIONAL"  # alter the auditor's verdict and repair the whole hash chain
+        prev = I.GENESIS
+        for r in recs:
+            r["prev_hash"] = prev
+            r["record_hash"] = I.sha256_bytes(I.canonical_json({k: v for k, v in r.items() if k != "record_hash"}))
+            prev = r["record_hash"]
+        h.path.write_text("".join(json.dumps(r, sort_keys=True) + "\n" for r in recs), encoding="utf-8")
+        v = h.verify()
+        bad = [e for e in v["errors"] if "re-verification" in e]
+        self.check("L155", "verdict altered, hash chain fully recomputed -> BROKEN: signature of that record fails",
+                   ("BROKEN", True), (v["status"], any(e.startswith("record 2") for e in bad)))
+
+    def test_replay_refused(self):
+        h = self._h("r1.jsonl")
+        rec = signed_append(h, "OWNER", "decision", audit_id="A1", package_sha256=self.PKG, owner_confirmation="cmsg_0123456789cd",
+                            data={"quote": f"ACCEPT A1 {self.PKG}"})
+        out = []
+        try:  # same signed record appended again (position 2)
+            h.append("OWNER", "decision", audit_id="A1", package_sha256=self.PKG, owner_confirmation="cmsg_0123456789cd",
+                     data={"quote": f"ACCEPT A1 {self.PKG}"}, at_utc=rec["at_utc"], actor_proof=rec["actor_proof"]); out.append("allowed")
+        except PermissionError:
+            out.append("refused")
+        h2 = self._h("r2.jsonl")
+        signed_append(h2, "CLAUDE", "package_built", audit_id="A1", package_sha256=self.PKG)
+        try:  # copied into another history at another position
+            h2.append("OWNER", "decision", audit_id="A1", package_sha256=self.PKG, owner_confirmation="cmsg_0123456789cd",
+                      data={"quote": f"ACCEPT A1 {self.PKG}"}, at_utc=rec["at_utc"], actor_proof=rec["actor_proof"]); out.append("allowed")
+        except PermissionError:
+            out.append("refused")
+        lines = h.path.read_text().splitlines()  # duplicated line in the file itself
+        h.path.write_text("\n".join(lines + lines) + "\n")
+        out.append(h.verify()["status"])
+        self.check("L156", "replay: signed record re-appended, copied to another history, or duplicated in the file -> refused / BROKEN",
+                   ["refused", "refused", "BROKEN"], out)
+
+    def test_package_binding(self):
+        h = self._h(); out = []
+        draft = h.draft("OWNER", "decision", audit_id="A1", package_sha256=self.PKG, owner_confirmation="cmsg_0123456789cd")
+        proof = SIG.make_proof(TEST_SEEDS["OWNER"], draft, "lab-owner")
+        for pkg in ("cd" * 32, None):
+            try:
+                h.append("OWNER", "decision", audit_id="A1", package_sha256=pkg, owner_confirmation="cmsg_0123456789cd",
+                         at_utc=draft["at_utc"], actor_proof=proof); out.append("allowed")
+            except PermissionError:
+                out.append("refused")
+        d2 = h.draft("OWNER", "decision", audit_id="A1", package_sha256=None, owner_confirmation="cmsg_0123456789cd")
+        try:  # correctly signed, but names no package at all
+            h.append("OWNER", "decision", audit_id="A1", package_sha256=None, owner_confirmation="cmsg_0123456789cd",
+                     at_utc=d2["at_utc"], actor_proof=SIG.make_proof(TEST_SEEDS["OWNER"], d2, "lab-owner")); out.append("allowed")
+        except PermissionError:
+            out.append("refused")
+        self.check("L157", "signature for package A used for package B, or for no package; correctly signed record without package -> refused",
+                   ["refused", "refused", "refused"], out)
+
+    def test_promotion_requires_crypto_and_stays_blocked(self):
+        h, sha_p = promo_history(self.tmp / "pc", "PASS", ["ACCEPT A1 {sha12}"])
+        anchor = h.records()[-1]["record_hash"]
+        crypto = I.can_promote_baseline(h, "A1", sha_p, [], expected_history_head_hash=anchor)
+        legacy = I.can_promote_baseline(I.History(h.path, actor_verifier=TRUST), "A1", sha_p, [], expected_history_head_hash=anchor)
+        self.check("L158", "all checks pass with Ed25519 keyring -> eligible, but allowed=False by policy; callable (non-crypto) verifier -> not eligible",
+                   (True, False, False, False, False), (crypto["eligible"], crypto["allowed"], legacy["eligible"], legacy["allowed"],
+                                                       I.BASELINE_PROMOTION_AUTHORIZED))
+
+    def test_malleable_and_revoked(self):
+        h = self._h(); out = []
+        draft = h.draft("OWNER", "decision", audit_id="A1", package_sha256=self.PKG, owner_confirmation="cmsg_0123456789cd")
+        proof = SIG.make_proof(TEST_SEEDS["OWNER"], draft, "lab-owner")
+        sig = bytes.fromhex(proof["sig"])
+        s_plus_q = (int.from_bytes(sig[32:], "little") + SIG._q).to_bytes(32, "little")
+        for p in ({**proof, "sig": (sig[:32] + s_plus_q).hex()}, {**proof, "sig": proof["sig"].upper()}):
+            out.append(KEYRING.verify_record(draft, p)[0])
+        revoked = SIG.Ed25519Keyring([{"actor": "OWNER", "key_id": "lab-owner", "public_key": SIG.public_key(TEST_SEEDS["OWNER"]).hex(),
+                                       "revoked": True}])
+        out.append(revoked.verify_record(draft, proof)[0])
+        out.append(KEYRING.verify_record(draft, proof)[0])
+        self.check("L159", "malleable signature (s+q), uppercase hex, revoked key -> rejected; original -> accepted",
+                   [False, False, False, True], out)
+
+    def test_keyring_validation(self):
+        out = []
+        for keys in ([], [{"actor": "OWNER", "key_id": "key-1", "public_key": "zz" * 32}],
+                     [{"actor": "ROOT", "key_id": "key-1", "public_key": SIG.public_key(b"\x01" * 32).hex()}],
+                     [{"actor": "OWNER", "key_id": "key-1", "public_key": SIG.public_key(b"\x01" * 32).hex()}] * 2,
+                     [{"actor": "OWNER", "key_id": "key-1", "public_key": "ff" * 32}]):
+            try:
+                SIG.Ed25519Keyring(keys); out.append("accepted")
+            except ValueError:
+                out.append("rejected")
+        f = self.tmp / "keyring.json"
+        f.write_text(json.dumps({"format": "fox-delta-keyring-v1", "keys": [{"actor": "OWNER", "key_id": "key-1",
+                                 "public_key": SIG.public_key(b"\x01" * 32).hex()}]}))
+        out.append(type(SIG.Ed25519Keyring.load(f)).__name__)
+        self.check("L160", "keyring: empty / non-hex / unknown actor / duplicate id / not a curve point -> rejected; valid file loads",
+                   ["rejected"] * 5 + ["Ed25519Keyring"], out)
 
 
 # ---------------------------------------------------------------- runner

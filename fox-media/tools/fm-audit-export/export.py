@@ -18,6 +18,8 @@ Pipeline (v1.2):
   8 manifest  : canonical JSON, sealed with manifest_sha256 (+ AUDIT_MANIFEST.sha256 file)
 
 Exit codes: 0 PASS, 1 PASS_WITH_WARNINGS, 2 BLOCKED_SECRET, 3 FAIL, 4 INCOMPLETE (strict mode).
+--verify: 0 / 1 only with a matching --expected-manifest-sha256 (authenticated); 5 = intact but UNAUTHENTICATED
+(no digest given); 3 = integrity or digest FAIL; 4 = intact but status not acceptable.
 PASS only if every included file is FULLY verified and there is no warning.
 """
 from __future__ import annotations
@@ -46,6 +48,7 @@ TOOL = "FM-AUDIT-EXPORT"
 TOOL_VERSION = "1.3.0"
 MB = 1024 * 1024
 EXIT = {"PASS": 0, "PASS_WITH_WARNINGS": 1, "BLOCKED_SECRET": 2, "FAIL": 3, "INCOMPLETE": 4}
+EXIT_UNAUTHENTICATED = 5  # --verify only: integrity intact, but no out-of-band manifest digest was checked
 
 # Test hooks: tests may register callables to simulate concurrent changes (TOCTOU tests).
 HOOKS: dict = {}
@@ -800,17 +803,26 @@ def _verify_package(folder: Path, out=print, expected_manifest_sha256: str | Non
     out(f"  PACKAGE STATUS (from manifest): {status} | complete verification: {m.get('complete_verification')} | "
         f"verification levels: {counts}")
     if expected_manifest_sha256 is None:
-        out("  EXTERNAL AUTHENTICITY: NOT CHECKED (supply --expected-manifest-sha256 copied out-of-band)")
+        out("  EXTERNAL AUTHENTICITY: UNAUTHENTICATED (no --expected-manifest-sha256 given; a consistently rewritten "
+            "package would pass the integrity checks above)")
     else:
-        out(f"  EXTERNAL AUTHENTICITY: {'PASS' if external_digest_ok else 'FAIL'}")
+        out(f"  EXTERNAL AUTHENTICITY: {'PASS (manifest digest equals the out-of-band value)' if external_digest_ok else 'FAIL'}")
     out(f"  ELIGIBLE FOR AUDIT REVIEW: {'YES' if acceptable else 'NO'}"
         + ("" if acceptable else f" (status {status}{', errors in manifest' if m.get('errors') else ''})"))
     out("  Note: integrity verification is not audit acceptance; acceptance = independent auditor verdict + owner decision.")
     if not integrity:
+        out("  RESULT: FAIL (exit 3)")
         return 3
     if not acceptable:
+        out("  RESULT: NOT ACCEPTABLE (exit 4)")
         return 4
-    return 0 if status == "PASS" and complete else 1
+    if expected_manifest_sha256 is None:
+        # Never an authenticated PASS: exit 0/1 are reserved for packages whose digest matched an out-of-band value.
+        out(f"  RESULT: INTACT BUT UNAUTHENTICATED (exit {EXIT_UNAUTHENTICATED}) - NOT an authenticated PASS")
+        return EXIT_UNAUTHENTICATED
+    rc = 0 if status == "PASS" and complete else 1
+    out(f"  RESULT: AUTHENTICATED {'PASS' if rc == 0 else 'PASS_WITH_WARNINGS'} (exit {rc})")
+    return rc
 
 
 def deliverables(m: dict):

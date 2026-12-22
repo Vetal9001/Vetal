@@ -298,6 +298,11 @@ ACTORS = {
 GENESIS = "0" * 64
 
 
+# Owner decision only, after the independent audit of the Ed25519 verifier (R1.3). Until then every promotion is refused,
+# even when all checks pass ("eligible").
+BASELINE_PROMOTION_AUTHORIZED = False
+
+
 class History:
     """Append-only JSONL. Each record: seq, prev_hash, actor, action, audit_id, commit, package_sha256,
     verdict, open_findings, owner_confirmation, at_utc, data, record_hash = sha256(canonical(record w/o hash))."""
@@ -313,6 +318,16 @@ class History:
             return []
         return [json.loads(l) for l in self.path.read_text(encoding="utf-8").splitlines() if l.strip()]
 
+    def draft(self, actor: str, action: str, *, audit_id: str, commit: str | None = None, package_sha256: str | None = None,
+              verdict: str | None = None, open_findings: list | None = None, owner_confirmation: str | None = None,
+              data: dict | None = None, at_utc: str | None = None) -> dict:
+        """The exact record body that the next append() will store (without proof and hash): sign this."""
+        recs = self.records()
+        return {"seq": len(recs) + 1, "prev_hash": recs[-1]["record_hash"] if recs else GENESIS, "actor": actor,
+                "action": action, "audit_id": audit_id, "commit": commit, "package_sha256": package_sha256,
+                "verdict": verdict, "open_findings": open_findings or [], "owner_confirmation": owner_confirmation,
+                "at_utc": at_utc or dt.datetime.now(dt.timezone.utc).isoformat(timespec="seconds"), "data": data or {}}
+
     def append(self, actor: str, action: str, *, audit_id: str, commit: str | None = None, package_sha256: str | None = None,
                verdict: str | None = None, open_findings: list | None = None, owner_confirmation: str | None = None,
                data: dict | None = None, at_utc: str | None = None, actor_proof=None) -> dict:
@@ -320,12 +335,18 @@ class History:
             raise PermissionError(f"actor {actor} may not perform {action}")
         if self.actor_verifier is None:
             raise PermissionError("actor identity is unverified: configure a trusted actor_verifier")
+        draft = self.draft(actor, action, audit_id=audit_id, commit=commit, package_sha256=package_sha256, verdict=verdict,
+                           open_findings=open_findings, owner_confirmation=owner_confirmation, data=data, at_utc=at_utc)
         try:
-            authenticated = self.actor_verifier(actor, action, actor_proof, owner_confirmation)
+            if getattr(self.actor_verifier, "cryptographic", False):
+                # R1.3: Ed25519 signature over this exact record, its position (seq, prev_hash) and package identity.
+                authenticated, why = self.actor_verifier.verify_record(draft, actor_proof)
+            else:  # 1.2.1 callable adapter (non-cryptographic; refused for baseline promotion)
+                authenticated, why = self.actor_verifier(actor, action, actor_proof, owner_confirmation), "callable verifier"
         except Exception as e:
             raise PermissionError(f"actor identity verification failed: {type(e).__name__}") from e
         if authenticated is not True:
-            raise PermissionError("actor identity/proof was not authenticated")
+            raise PermissionError(f"actor identity/proof was not authenticated ({why})")
         if actor == "AUDITOR" and not owner_confirmation:
             raise PermissionError("an auditor verdict is recorded only with the owner's relay reference")
         if actor == "AUDITOR" and not (package_sha256 and audit_id):
@@ -335,12 +356,9 @@ class History:
         chk = self.verify()
         if chk["status"] != "PASS":
             raise ValueError(f"history chain broken, refusing to append: {chk['errors']}")
-        recs = self.records()
-        rec = {"seq": len(recs) + 1, "prev_hash": recs[-1]["record_hash"] if recs else GENESIS, "actor": actor,
-               "action": action, "audit_id": audit_id, "commit": commit, "package_sha256": package_sha256,
-               "verdict": verdict, "open_findings": open_findings or [], "owner_confirmation": owner_confirmation,
-               "actor_proof": actor_proof, "identity_verified": True,
-               "at_utc": at_utc or dt.datetime.now(dt.timezone.utc).isoformat(timespec="seconds"), "data": data or {}}
+        if self.records() and draft["prev_hash"] != self.records()[-1]["record_hash"]:
+            raise ValueError("history changed while the record was being signed")
+        rec = {**draft, "actor_proof": actor_proof, "identity_verified": True}
         rec["record_hash"] = sha256_bytes(canonical_json(rec))
         with open(self.path, "a", encoding="utf-8") as f:
             f.write(json.dumps(rec, ensure_ascii=False, sort_keys=True) + "\n")
@@ -378,7 +396,10 @@ class History:
                 errors.append(f"record {k}: no trusted actor_verifier configured for re-verification")
             else:
                 try:
-                    okv = self.actor_verifier(r.get("actor"), r.get("action"), r.get("actor_proof"), r.get("owner_confirmation"))
+                    if getattr(self.actor_verifier, "cryptographic", False):
+                        okv, _why = self.actor_verifier.verify_record(r, r.get("actor_proof"))
+                    else:
+                        okv = self.actor_verifier(r.get("actor"), r.get("action"), r.get("actor_proof"), r.get("owner_confirmation"))
                 except Exception:
                     okv = False
                 if okv is not True:
@@ -652,11 +673,14 @@ def can_promote_baseline(history: "History", audit_id: str, package_sha256: str,
     this package (ACCEPT / ACCEPT-CONDITIONAL token); no P0 is open (P0 cannot be waived); every other open
     finding (incl. ACCEPTED_RISK / WONT_FIX) has a verifiable owner WAIVER for this package."""
     why = []
+    if not getattr(history.actor_verifier, "cryptographic", False):
+        return {"allowed": False, "eligible": False,
+                "why": ["history actor verifier is not cryptographic (Ed25519 keyring required)"]}
     if expected_history_head_hash is None:
-        return {"allowed": False, "why": ["out-of-band history head anchor is required"]}
+        return {"allowed": False, "eligible": False, "why": ["out-of-band history head anchor is required"]}
     chk = history.verify(expected_history_head_hash)
     if chk["status"] != "PASS":
-        return {"allowed": False, "why": [f"history chain / anchor {chk['status']}: {chk['errors']}"]}
+        return {"allowed": False, "eligible": False, "why": [f"history chain / anchor {chk['status']}: {chk['errors']}"]}
     verdicts = [r for r in history.records() if r.get("actor") == "AUDITOR" and r.get("action") == "verdict"
                 and r.get("audit_id") == audit_id and r.get("package_sha256") == package_sha256]
     verdict = verdicts[-1]["verdict"] if verdicts else None
@@ -674,4 +698,9 @@ def can_promote_baseline(history: "History", audit_id: str, package_sha256: str,
             why.append(f"open P0 {f['id']} (cannot be waived)")
         elif f["id"] not in tok["waivers"]:
             why.append(f"open {f.get('severity')} {f['id']} ({f.get('state')}) without owner WAIVER for this package")
-    return {"allowed": not why, "why": why, "verdict": verdict, "owner_tokens": {**tok, "waivers": sorted(tok["waivers"])}}
+    eligible = not why
+    if eligible and not BASELINE_PROMOTION_AUTHORIZED:
+        why.append("baseline promotion is not authorized: the Ed25519 verifier still awaits independent audit and the "
+                   "owner's decision (BASELINE_PROMOTION_AUTHORIZED = False)")
+    return {"allowed": eligible and BASELINE_PROMOTION_AUTHORIZED, "eligible": eligible, "why": why, "verdict": verdict,
+            "owner_tokens": {**tok, "waivers": sorted(tok["waivers"])}}

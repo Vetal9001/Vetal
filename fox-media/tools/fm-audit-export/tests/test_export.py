@@ -236,7 +236,8 @@ class ExportTests(unittest.TestCase):
         self.save_cfg()
         code, d, m = self.run_export("--max-mb", str(round(size / 1048576 * 0.6, 3)), "--oversize", "split_bytes")
         split = [a for a in m["archives"] if a["delivery"] == "split"][0]
-        self.assertEqual(export.verify_package(d), 1)  # integrity PASS, package PASS_WITH_WARNINGS (oversize warning)
+        self.assertEqual(export.verify_package(d, expected_manifest_sha256=m["manifest_sha256"]), 1)  # authenticated, PASS_WITH_WARNINGS
+        self.assertEqual(export.verify_package(d), export.EXIT_UNAUTHENTICATED)  # same package without digest: unauthenticated
         first_part = d / split["parts"][0]["file"]
         corrupted = bytearray(first_part.read_bytes())
         corrupted[0] ^= 0x01
