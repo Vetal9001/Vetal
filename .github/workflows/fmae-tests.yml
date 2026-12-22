@@ -49,12 +49,13 @@ jobs:
           EXPORT_RC=${PIPESTATUS[0]}
           set -e
 
+          FFMPEG_VERSION="$(ffmpeg -version | head -n 1)"
           {
             echo "## FM-AUDIT-EXPORT test run"
-            echo "- Commit: `$GITHUB_SHA`"
-            echo "- Lab exit code: `$LAB_RC`"
-            echo "- Exporter exit code: `$EXPORT_RC`"
-            echo "- FFmpeg: `$(ffmpeg -version | head -n 1)`"
+            printf '%s\n' "- Commit: $GITHUB_SHA"
+            printf '%s\n' "- Lab exit code: $LAB_RC"
+            printf '%s\n' "- Exporter exit code: $EXPORT_RC"
+            printf '%s\n' "- FFmpeg: $FFMPEG_VERSION"
           } >> "$GITHUB_STEP_SUMMARY"
 
           if [[ "$LAB_RC" -ne 0 || "$EXPORT_RC" -ne 0 ]]; then
