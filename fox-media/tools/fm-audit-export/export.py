@@ -39,9 +39,10 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 import fmae_scan as S  # noqa: E402
 import fmae_integrity as I  # noqa: E402
+import fmae_fs as FS  # noqa: E402
 
 TOOL = "FM-AUDIT-EXPORT"
-TOOL_VERSION = "1.2.0"
+TOOL_VERSION = "1.3.0"
 MB = 1024 * 1024
 EXIT = {"PASS": 0, "PASS_WITH_WARNINGS": 1, "BLOCKED_SECRET": 2, "FAIL": 3, "INCOMPLETE": 4}
 
@@ -107,67 +108,45 @@ def tool_path(name: str) -> str | None:
     return shutil.which(name)
 
 
-# ---------------------------------------------------------------- inventory
-def inventory(src: Path, cfg: dict):
-    """Walk the source read-only. Returns (candidates, excluded)."""
+# ---------------------------------------------------------------- inventory (from the filesystem snapshot)
+def no_read_rule(cfg: dict):
+    globs = cfg["exclude"]["secret_file_globs"]
+    return lambda rel, name: bool(name_matches(name, globs))
+
+
+def classify_entries(snap: dict, cfg: dict):
+    """Split snapshot entries into export candidates and excluded entries (with reason)."""
     ex = cfg["exclude"]
     cands, excluded = [], []
-    for root, dirs, files in os.walk(src, followlinks=False):
-        rroot = Path(root)
-        keep = []
-        for d in sorted(dirs):
-            rel = (rroot / d).relative_to(src).as_posix()
-            if d in ex["dirs"]:
-                for fr, _, ff in os.walk(rroot / d):
-                    for f in ff:
-                        excluded.append(entry(src, Path(fr) / f, "excluded", "cache/temp directory: " + d))
-            elif (rroot / d).is_symlink():
-                excluded.append({"path": rel + "/", "size": 0, "sha256": None, "status": "excluded", "reason": "symlinked directory (not followed)"})
-            else:
-                keep.append(d)
-        dirs[:] = keep
-        for f in sorted(files):
-            p = rroot / f
-            rel = p.relative_to(src).as_posix()
-            if p.is_symlink():
-                excluded.append({"path": rel, "size": 0, "sha256": None, "status": "excluded", "reason": "symlink (not followed)"})
-                continue
-            hit = name_matches(f, ex["secret_file_globs"])
-            if hit:
-                # never read or hash a file that looks like a credentials store
-                excluded.append({"path": rel, "size": p.stat().st_size, "sha256": None,
-                                 "status": "excluded", "reason": f"secret/private-config file name ({hit}) - not read"})
-                continue
-            hit = name_matches(f, ex["temp_globs"])
-            if hit:
-                excluded.append(entry(src, p, "excluded", f"temp/cache file ({hit})"))
-                continue
-            cands.append(p)
+    for rel, e in sorted(snap["entries"].items()):
+        parts = rel.split("/")
+        name = parts[-1]
+        cache_dir = next((d for d in parts[:-1] if d in ex["dirs"]), None)
+        if e["type"] == "dir":
+            continue
+        base = {"path": rel, "size": e["size"], "sha256": e.get("sha256"), "status": "excluded"}
+        if cache_dir:
+            excluded.append({**base, "reason": "cache/temp directory: " + cache_dir})
+        elif e["type"] == "symlink":
+            excluded.append({**base, "sha256": None, "reason": "symlink (not followed)"})
+        elif e["type"] == "other":
+            excluded.append({**base, "sha256": None, "reason": "special file (fifo/socket/device) - not read"})
+        elif name_matches(name, ex["secret_file_globs"]):
+            hit = name_matches(name, ex["secret_file_globs"])
+            excluded.append({**base, "sha256": None, "reason": f"secret/private-config file name ({hit}) - not read"})
+        elif name_matches(name, ex["temp_globs"]):
+            excluded.append({**base, "reason": f"temp/cache file ({name_matches(name, ex['temp_globs'])})"})
+        else:
+            cands.append(rel)
     return cands, excluded
 
 
-def entry(src: Path, p: Path, status: str, reason: str | None = None) -> dict:
-    e = {"path": p.relative_to(src).as_posix(), "size": p.stat().st_size, "sha256": sha256_file(p), "status": status}
-    if reason:
-        e["reason"] = reason
-    return e
-
-
-# ---------------------------------------------------------------- scanning
-
-def stat_sig(p: Path) -> tuple:
-    st = p.stat()
-    return (st.st_size, st.st_mtime_ns, st.st_ino)
-
-
-def stage_copy(src_file: Path, dst: Path) -> tuple[str, int]:
-    """Copy src -> dst in one read pass, hashing the bytes actually written."""
-    dst.parent.mkdir(parents=True, exist_ok=True)
-    h, n = hashlib.sha256(), 0
-    with open(src_file, "rb") as fi, open(dst, "wb") as fo:
-        for chunk in iter(lambda: fi.read(MB), b""):
-            h.update(chunk); fo.write(chunk); n += len(chunk)
-    return h.hexdigest(), n
+def snapshot_record(snap: dict) -> dict:
+    ents = [{"path": k, "type": v["type"], "size": v["size"], "mtime_ns": v["mtime_ns"], "sha256": v.get("sha256"),
+             **({"target": v["target"]} if v["type"] == "symlink" else {})} for k, v in sorted(snap["entries"].items())]
+    return {"count": snap["count"], "taken_utc": snap["taken_utc"], "fs_type": snap.get("fs_type"),
+            "inode_identity_used": snap.get("inode_stable"),
+            "digest": I.sha256_bytes(I.canonical_json(snap["entries"])), "entries": ents}
 
 
 def find_git_root(p: Path) -> Path | None:
@@ -332,7 +311,7 @@ def split_and_verify(zp: Path, files: list, chunk_mb: float, src_rec: dict) -> d
         f"Join on macOS/Linux:  cat {zp.name}.0* > {zp.name}\n"
         f"Join on Windows:      copy /b " + "+".join(p["file"] for p in parts) + f" {zp.name}\n"
         f"Expected size:    {src_rec['size']} bytes\nExpected SHA-256: {src_rec['sha256']}\n", encoding="utf-8")
-    return {"parts": parts, "reassembly_check": chk, "join_file": join.name,
+    return {"parts": parts, "reassembly_check": chk, "join_file": join.name, "join_sha256": sha256_file(join),
             "join_command": f"cat {zp.name}.0* > {zp.name}"}
 
 
@@ -404,7 +383,7 @@ def run(args) -> int:
     print(f"Source (read-only): {src}")
 
     manifest = {
-        "tool": TOOL, "tool_version": TOOL_VERSION, "manifest_format": 2,
+        "tool": TOOL, "tool_version": TOOL_VERSION, "manifest_format": 3,
         "project": proj["name"], "project_key": args.project, "package_version": version,
         "export_date_utc": now.isoformat(timespec="seconds"),
         "source_folder": proj["source"] if not args.source else "(custom --source)",
@@ -426,21 +405,43 @@ def run(args) -> int:
             manifest["git"]["scope"] = rel_scope
             if not snap["clean"]:
                 manifest["warnings"].append(f"Git scope not clean: modified {len(snap['modified'])}, staged {len(snap['staged'])}, untracked {len(snap['untracked'])}")
-        cands, excluded = inventory(src, cfg)
+        no_read = no_read_rule(cfg)
+        snap0 = FS.fs_snapshot(src, no_read=no_read)
+        manifest["fs_snapshot"] = {"start": snapshot_record(snap0)}
+        cands, excluded = classify_entries(snap0, cfg)
         manifest["excluded"] = excluded
-        sig0 = {p: stat_sig(p) for p in cands}
         _hook("after_inventory", src)
 
-        # 2. staging
+        # 2. staging: open every candidate via directory fds with O_NOFOLLOW, check (dev, inode, size, mtime)
+        #    against the snapshot, copy + hash in one pass; the hash must equal the snapshot hash.
         files = []
-        for p in cands:
-            rel = p.relative_to(src).as_posix()
-            if not p.exists():
-                manifest["errors"].append(f"{rel}: disappeared between inventory and staging"); continue
-            sha, n = stage_copy(p, stage / rel)
-            if stat_sig(p) != sig0[p] or n != sig0[p][0]:
-                manifest["errors"].append(f"{rel}: changed while being staged (size/mtime/inode differ)")
-            files.append({"path": rel, "size": n, "sha256": sha})
+        rfd, rst = FS.open_root(src)
+        try:
+            stable = snap0["inode_stable"]
+            if stable and (rst.st_dev, rst.st_ino) != (snap0["root_dev"], snap0["root_ino"]):
+                manifest["errors"].append("source root folder replaced after the snapshot")
+                cands = []
+            for rel in cands:
+                e0 = snap0["entries"][rel]
+                want = FS.ident(e0, stable)
+                try:
+                    fd = FS.open_nofollow(rfd, rel)
+                except FS.RaceError as ex:
+                    manifest["errors"].append(f"{rel}: missing or replaced between snapshot and staging ({ex})"); continue
+                try:
+                    if FS.ident(FS.sig(os.fstat(fd)), stable) != want:
+                        manifest["errors"].append(f"{rel}: changed between snapshot and staging (size/mtime/inode differ)"); continue
+                    dst = stage / rel
+                    dst.parent.mkdir(parents=True, exist_ok=True)
+                    with open(dst, "wb") as fo:
+                        sha, n = FS.hash_fd(fd, fo)
+                    if sha != e0["sha256"] or n != e0["size"] or FS.ident(FS.sig(os.fstat(fd)), stable) != want:
+                        manifest["errors"].append(f"{rel}: changed while being staged (content differs from snapshot)"); continue
+                finally:
+                    os.close(fd)
+                files.append({"path": rel, "size": n, "sha256": sha})
+        finally:
+            os.close(rfd)
         _hook("after_stage", src)
 
         # 3. classify + scan the STAGED copies
@@ -459,7 +460,7 @@ def run(args) -> int:
                     excluded.append({**f, "status": "excluded", "reason": f"UNVERIFIED: {note}"})
                     manifest["warnings"].append(f"{f['path']}: UNVERIFIED ({note}) - excluded")
                     continue
-            elif cls == S.MEDIA_META_UNCHECKED:
+            elif cls in (S.MEDIA_META_UNCHECKED, S.MEDIA_META_PARTIAL):
                 manifest["warnings"].append(f"{f['path']}: metadata NOT verified ({note}) - included, verification NONE")
             elif cls == S.TEXT_SNIFFED:
                 manifest["warnings"].append(f"{f['path']}: unknown extension, strict text, scanned")
@@ -515,10 +516,14 @@ def run(args) -> int:
                 tmp = work / f"{stem}_REVIEW-COPY.mp4"
                 res = make_review_copy(stage / x["path"], tmp, limit - 64 * 1024, cfg)
                 if res["status"] == "PASS":
+                    rc_cls, rc_found, rc_note = S.classify_and_scan(tmp, rel_rc, cfg, allow)
                     d = {"path": rel_rc, "size": tmp.stat().st_size, "sha256": sha256_file(tmp),
                          "label": "REVIEW COPY - NOT ORIGINAL - not valid for technical QC (bitrate/resolution reduced)",
                          "derived_from": x["path"], "derived_from_sha256": x["sha256"], "encode": res,
-                         "scan_class": S.MEDIA_META_CHECKED, "verification": S.FULL, "scan_note": "created by this tool, metadata stripped"}
+                         "scan_class": rc_cls, "verification": S.LEVEL[rc_cls], "scan_note": "created by this tool; " + rc_note}
+                    if rc_found:
+                        ok = False
+                        manifest["errors"].append(f"review copy {rel_rc}: unexpected metadata finding {[x['rule'] for x in rc_found]}")
                     manifest["derived_files"].append(d)
                     plan.append({"archive": f"{base_name}_REVIEW_{stem}.zip", "group": a["id"],
                                  "title": a["title"] + " (review copy of oversize video)", "files": [d], "kind": "review", "src_path": tmp})
@@ -557,12 +562,16 @@ def run(args) -> int:
         manifest["files"] = [{**f, "status": file_status.get(f["path"], ("not_exported", None))[0],
                               "archive": file_status.get(f["path"], (None, None))[1]} for f in files]
 
-        # 7. originals unchanged? (content + Git state)
-        changed = [f["path"] for f in files if not (src / f["path"]).exists() or sha256_file(src / f["path"]) != f["sha256"]]
-        manifest["originals_unchanged"] = not changed and not manifest["errors"]
-        if changed:
+        # 7. source unchanged? Full second snapshot (every entry, incl. excluded/ignored) + Git state
+        snap1 = FS.fs_snapshot(src, no_read=no_read)
+        d = FS.diff_snapshots(snap0, snap1)
+        manifest["fs_snapshot"]["end"] = {k: v for k, v in snapshot_record(snap1).items() if k != "entries"}
+        manifest["fs_snapshot"]["diff"] = d
+        manifest["originals_unchanged"] = not d["changed"] and not manifest["errors"]
+        if d["changed"]:
             ok = False
-            manifest["errors"].append(f"source files changed during export (archives hold the scanned staged version): {changed}")
+            manifest["errors"].append("source changed during export (archives hold the scanned staged version): "
+                                      + "; ".join(f"{k} {d[k]}" for k in ("added", "deleted", "modified", "renamed", "type_changed") if d[k]))
         if groot and snap:
             same, why = I.snapshot_still_current(groot, snap)
             manifest["git"]["still_current_at_end"] = same
@@ -589,35 +598,153 @@ def run(args) -> int:
         shutil.rmtree(stage, ignore_errors=True)
 
 
-def verify_package(folder: Path) -> int:
-    """Independent re-check of a finished package folder against its sealed manifest."""
+SIDECAR = "AUDIT_MANIFEST.sha256"
+MANIFEST_SEAL_LABEL = "canonical(AUDIT_MANIFEST.json without manifest_sha256)"
+STATUSES = set(EXIT)
+ACCEPTABLE = {"PASS", "PASS_WITH_WARNINGS"}
+
+
+def verify_package(folder: Path, out=print) -> int:
+    """Independent re-check of a finished package folder.
+
+    INTEGRITY  = the folder is exactly what the sealed manifest describes (seal, sidecar, summary hash,
+                 every ZIP / split part / reassembled archive, member hashes, no unmanifested files,
+                 internally consistent counts and status).
+    ACCEPTANCE = what the manifest itself says about the export (status, complete verification).
+    Integrity PASS is NOT audit acceptance: only the independent auditor and the owner accept a package.
+    Exit: 0 integrity PASS + status PASS + complete | 1 integrity PASS + PASS_WITH_WARNINGS or incomplete
+          | 3 integrity FAIL | 4 integrity PASS but the package is not acceptable (FAIL/BLOCKED/INCOMPLETE).
+    """
     folder = Path(folder)
-    m = json.loads((folder / "AUDIT_MANIFEST.json").read_text(encoding="utf-8"))
-    errs = []
+    errs, notes = [], []
+    mp = folder / "AUDIT_MANIFEST.json"
+    try:
+        m = json.loads(mp.read_text(encoding="utf-8"))
+        if not isinstance(m, dict):
+            raise ValueError("manifest is not a JSON object")
+    except (OSError, ValueError) as e:
+        out(f"VERIFY {folder.name}\n  INTEGRITY: FAIL\n  - manifest unreadable: {e}")
+        return 3
+    # --- seal + sidecar + summary
     if not I.verify_manifest_seal(m):
         errs.append("manifest seal mismatch (manifest edited after export)")
-    side = folder / "AUDIT_MANIFEST.sha256"
-    if side.exists() and side.read_text().split()[0] != m.get("manifest_sha256"):
-        errs.append("AUDIT_MANIFEST.sha256 disagrees with manifest")
-    for a in m["archives"]:
+    side = folder / SIDECAR
+    if not side.is_file():
+        errs.append(f"{SIDECAR} missing (required)")
+    else:
+        rows = {}
+        for line in side.read_text(encoding="utf-8").splitlines():
+            h, _, label = line.partition("  ")
+            rows[label.strip()] = h.strip()
+        if rows.get(MANIFEST_SEAL_LABEL) != m.get("manifest_sha256") or rows.get(MANIFEST_SEAL_LABEL) != I.manifest_digest(m):
+            errs.append(f"{SIDECAR}: manifest seal line missing or different")
+        sm = folder / "AUDIT_SUMMARY.md"
+        if not sm.is_file() or rows.get("AUDIT_SUMMARY.md") != sha256_file(sm):
+            errs.append(f"{SIDECAR}: AUDIT_SUMMARY.md missing or changed")
+    if m.get("manifest_format") != 3 or m.get("tool") != TOOL:
+        errs.append(f"unsupported manifest (tool {m.get('tool')}, format {m.get('manifest_format')}); this verifier needs format 3")
+        out(f"VERIFY {folder.name}\n  INTEGRITY: FAIL"); [out("  - " + e) for e in errs]
+        return 3
+    # --- internal consistency
+    status = m.get("status")
+    if status not in STATUSES:
+        errs.append(f"unknown status {status!r}")
+    files = m.get("files", [])
+    included = {f["path"]: f for f in files if f.get("status") == "included"}
+    derived = {d["path"]: d for d in m.get("derived_files", [])}
+    in_archives = {}
+    for a in m.get("archives", []):
+        if a.get("file_count") != len(a.get("members", [])):
+            errs.append(f"{a.get('archive')}: file_count {a.get('file_count')} != {len(a.get('members', []))} members")
+        for mem in a.get("members", []):
+            if mem["path"] in in_archives:
+                errs.append(f"{mem['path']} listed in two archives")
+            in_archives[mem["path"]] = (a["archive"], mem)
+            ref = included.get(mem["path"]) or derived.get(mem["path"])
+            if not ref:
+                errs.append(f"{a['archive']}: member {mem['path']} is not an included file of the manifest")
+            elif (ref["sha256"], ref["size"]) != (mem["sha256"], mem["size"]):
+                errs.append(f"{mem['path']}: member hash/size differs from the file record")
+    for path, f in included.items():
+        if path not in in_archives or in_archives[path][0] != f.get("archive"):
+            errs.append(f"included file {path} is not in its archive {f.get('archive')}")
+    counts = {}
+    for f in included.values():
+        counts[f["verification"]] = counts.get(f["verification"], 0) + 1
+    complete = all(f["verification"] == "FULL" for f in list(included.values()) + list(derived.values()))
+    if m.get("complete_verification") != complete:
+        errs.append(f"complete_verification {m.get('complete_verification')} does not match the file records ({complete})")
+    if m.get("errors") and status != "FAIL":
+        errs.append(f"status {status} although the manifest lists errors")
+    if status == "PASS" and (not complete or m.get("warnings")):
+        errs.append("status PASS although verification is incomplete or warnings exist")
+    if status == "BLOCKED_SECRET" and m.get("archives"):
+        errs.append("BLOCKED_SECRET package contains archives")
+    # --- archives, split parts (reassembled), unmanifested files
+    expected = {"AUDIT_MANIFEST.json", SIDECAR, "AUDIT_SUMMARY.md"}
+    for a in m.get("archives", []):
         if a["delivery"] == "zip":
+            expected.add(a["archive"])
             zp = folder / a["archive"]
-            if not zp.exists():
+            if not zp.is_file():
                 errs.append(f"missing archive {a['archive']}"); continue
             if sha256_file(zp) != a["sha256"]:
                 errs.append(f"{a['archive']}: SHA-256 differs from manifest")
             v = verify_zip(zp, a["members"])
             if v["status"] != "PASS":
                 errs.append(f"{a['archive']}: {v['errors']}")
+        elif a["delivery"] == "split":
+            expected.add(a["join_file"])
+            jf = folder / a["join_file"]
+            if not jf.is_file() or sha256_file(jf) != a.get("join_sha256"):
+                errs.append(f"{a['join_file']} missing or changed")
+            idx = [p["index"] for p in a["parts"]]
+            if idx != list(range(1, len(idx) + 1)):
+                errs.append(f"{a['archive']}: split part indexes {idx} not 1..n")
+            tmpd = Path(tempfile.mkdtemp(prefix="fmae_verify_"))
+            try:
+                joined, h, broken = tmpd / a["archive"], hashlib.sha256(), False
+                with open(joined, "wb") as fo:
+                    for p in a["parts"]:
+                        expected.add(p["file"])
+                        pp = folder / p["file"]
+                        if not pp.is_file():
+                            errs.append(f"split part {p['file']} missing"); broken = True; continue
+                        data = pp.read_bytes()
+                        if hashlib.sha256(data).hexdigest() != p["sha256"] or len(data) != p["size"]:
+                            errs.append(f"split part {p['file']} changed"); broken = True
+                        h.update(data); fo.write(data)
+                src = a["source_archive"]
+                if h.hexdigest() != src["sha256"] or joined.stat().st_size != src["size"]:
+                    errs.append(f"{a['archive']}: reassembled archive does not match the recorded source archive"); broken = True
+                if not broken:
+                    v = verify_zip(joined, a["members"])
+                    if v["status"] != "PASS":
+                        errs.append(f"{a['archive']} (reassembled): {v['errors']}")
+            finally:
+                shutil.rmtree(tmpd, ignore_errors=True)
         else:
-            for p in a["parts"]:
-                pp = folder / p["file"]
-                if not pp.exists() or sha256_file(pp) != p["sha256"]:
-                    errs.append(f"split part {p['file']} missing or changed")
-    print(f"VERIFY {folder.name}: {'PASS' if not errs else 'FAIL'}")
+            errs.append(f"{a.get('archive')}: unknown delivery {a.get('delivery')!r}")
+    present = {p.relative_to(folder).as_posix() + ("/" if p.is_dir() else "") for p in folder.rglob("*")}
+    extra = sorted(present - expected)
+    if extra:
+        errs.append(f"unmanifested files in package folder: {extra}")
+    integrity = not errs
+    acceptable = integrity and status in ACCEPTABLE and not m.get("errors")
+    out(f"VERIFY {folder.name}")
+    out(f"  INTEGRITY: {'PASS' if integrity else 'FAIL'}")
     for e in errs:
-        print("  -", e)
-    return 0 if not errs else 3
+        out("  - " + e)
+    out(f"  PACKAGE STATUS (from manifest): {status} | complete verification: {m.get('complete_verification')} | "
+        f"verification levels: {counts}")
+    out(f"  ELIGIBLE FOR AUDIT REVIEW: {'YES' if acceptable else 'NO'}"
+        + ("" if acceptable else f" (status {status}{', errors in manifest' if m.get('errors') else ''})"))
+    out("  Note: integrity verification is not audit acceptance; acceptance = independent auditor verdict + owner decision.")
+    if not integrity:
+        return 3
+    if not acceptable:
+        return 4
+    return 0 if status == "PASS" and complete else 1
 
 
 def deliverables(m: dict):
@@ -639,7 +766,6 @@ def deliverables(m: dict):
 def finish(out: Path, m: dict):
     I.seal_manifest(m)  # manifest_sha256 = SHA-256 of canonical JSON of everything else
     (out / "AUDIT_MANIFEST.json").write_text(json.dumps(m, indent=2, ensure_ascii=False, sort_keys=True) + "\n", encoding="utf-8")
-    (out / "AUDIT_MANIFEST.sha256").write_text(f"{m['manifest_sha256']}  canonical(AUDIT_MANIFEST.json without manifest_sha256)\n", encoding="utf-8")
     inc = [f for f in m["files"] if f["status"] == "included"]
     L = [f"# AUDIT PACKAGE — {m['project']}", "",
          f"- Tool: {m['tool']} v{m['tool_version']}",
@@ -688,6 +814,8 @@ def finish(out: Path, m: dict):
     L += ["", "## Warnings", ""] + ([f"- {w}" for w in m["warnings"]] or ["- none"])
     L += ["", "_Generated automatically. This is an export check by the CEO tool, not an independent audit verdict._", ""]
     (out / "AUDIT_SUMMARY.md").write_text("\n".join(L), encoding="utf-8")
+    (out / SIDECAR).write_text(f"{m['manifest_sha256']}  {MANIFEST_SEAL_LABEL}\n"
+                               f"{sha256_file(out / 'AUDIT_SUMMARY.md')}  AUDIT_SUMMARY.md\n", encoding="utf-8")
 
 
 def report(out: Path, m: dict):

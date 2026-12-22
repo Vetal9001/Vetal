@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""FM-AUDIT-EXPORT v1.2 / FM-DELTA-001-R1.1 — TEST LAB.
+"""FM-AUDIT-EXPORT 1.3 / FM-DELTA-001-R1.2 — TEST LAB.
 
 Every test records EXPECTED and ACTUAL behaviour; the runner prints a table and writes
 TEST_LAB_RESULTS.md / .json (folder: $FMAE_LAB_OUT or the system temp dir).
@@ -13,6 +13,7 @@ import io
 import json
 import os
 import platform
+import re
 import shutil
 import struct
 import subprocess
@@ -28,6 +29,7 @@ sys.path.insert(0, str(TOOL_DIR))
 import export as E  # noqa: E402
 import fmae_integrity as I  # noqa: E402
 import fmae_scan as S  # noqa: E402
+import fmae_fs as FS  # noqa: E402
 
 HAS_FFMPEG = bool(shutil.which("ffmpeg") and shutil.which("ffprobe"))
 FAKE_TOKEN = "ghp_" + "b" * 36           # built at runtime, not a real token
@@ -120,6 +122,46 @@ def make_video(path: Path, seconds=2, comment=None, size="320x568", rate="4M"):
 
 def git(repo, *a):
     return subprocess.run(["git", "-C", str(repo), *a], capture_output=True, text=True, check=True).stdout.strip()
+
+
+def sha(b: bytes) -> str:
+    return hashlib.sha256(b).hexdigest()
+
+
+UNITTEST_OUT = "......\n----------------------------------------------------------------------\nRan 6 tests in 0.004s\n\nOK\n"
+
+
+def ev_item(i, commit, inputs, produced="2026-12-21T10:05:00+00:00", output=UNITTEST_OUT, kind="test_output"):
+    return {"id": i, "kind": kind, "command": "python3 tests/test_x.py", "commit": commit, "produced_utc": produced,
+            "inputs": dict(inputs), "output": output, "output_sha256": sha(output.encode())}
+
+
+def deep_fixture(tmp: Path):
+    """A small real 'checkout' with two files; returns (root, complete DEEP package)."""
+    root = tmp / "deeproot"
+    (root / "tool").mkdir(parents=True, exist_ok=True)
+    (root / "tool" / "export.py").write_text("print('v2')\n")
+    (root / "tool" / "README.md").write_text("# readme\n")
+    inputs = {p: sha((root / p).read_bytes()) for p in ("tool/export.py", "tool/README.md")}
+    pkg = {"new_commit": "c" * 40, "snapshot_taken_utc": "2026-12-21T10:00:00+00:00", "scope": ["tool"], "inputs": inputs,
+           "changes": [{"path": "tool/export.py", "status": "M", "critical": True}],
+           "full_sources": {"tool/export.py": "print('v2')\n"}, "checksums": {"tool/export.py": inputs["tool/export.py"]},
+           "diff": "diff --git a/tool/export.py b/tool/export.py\n-print('v1')\n+print('v2')\n",
+           "evidence": [ev_item("E1", "c" * 40, inputs)]}
+    pkg["changes"][0]["path"] = "tool/export.py"
+    return root, pkg
+
+
+def promo_history(tmp: Path, verdict: str, owner_quotes: list, waivers: list = (), sha_pkg: str = "ab" * 32):
+    tmp.mkdir(parents=True, exist_ok=True)
+    h = I.History(tmp / f"promo_{len(list(tmp.iterdir()))}.jsonl")
+    h.append("CLAUDE", "package_built", audit_id="A1", package_sha256=sha_pkg)
+    h.append("AUDITOR", "verdict", audit_id="A1", verdict=verdict, package_sha256=sha_pkg, owner_confirmation="cmsg_0123456789ab")
+    for q in owner_quotes:
+        h.append("OWNER", "decision", audit_id="A1", owner_confirmation="cmsg_0123456789cd", data={"quote": q.format(sha12=sha_pkg[:12])})
+    for q in waivers:
+        h.append("OWNER", "risk_accepted", audit_id="A1", owner_confirmation="cmsg_0123456789ef", data={"quote": q.format(sha12=sha_pkg[:12])})
+    return h, sha_pkg
 
 
 # ---------------------------------------------------------------- base
@@ -330,8 +372,8 @@ class T2_Levels(Lab):
             S.shutil.which = real
             E.shutil.which = real
         f = [x for x in m["files"] if x["path"] == "tests/clip.mp4"][0]
-        self.check("L34", "ffprobe missing -> MP4 MEDIA_META_UNCHECKED/NONE, no PASS",
-                   ("MEDIA_META_UNCHECKED", "NONE", "PASS_WITH_WARNINGS"), (f["scan_class"], f["verification"], m["status"]))
+        self.check("L34", "ffprobe missing -> MP4 still fully parsed by own box walker (FULL), PASS allowed",
+                   ("MEDIA_META_CHECKED", "FULL", "PASS"), (f["scan_class"], f["verification"], m["status"]))
 
     @unittest.skipUnless(HAS_FFMPEG, "ffmpeg needed")
     def test_no_ffprobe_oversize(self):
@@ -383,14 +425,14 @@ class T3_Integrity(Lab):
             target.write_text("# Demo changed and longer\n")
         E.HOOKS["after_inventory"] = change
         code, d, m = self.export()
-        self.check("L38", "file changed between inventory and staging -> FAIL with error",
-                   ("FAIL", True), (m["status"], any("changed while being staged" in e for e in m["errors"])))
+        self.check("L38", "file changed between snapshot and staging -> FAIL with error",
+                   ("FAIL", True), (m["status"], any("changed between snapshot and staging" in e for e in m["errors"])))
 
     def test_file_disappears(self):
         E.HOOKS["after_inventory"] = lambda src: (self.src / "tests" / "qc.json").unlink()
         code, d, m = self.export()
         self.check("L39", "file deleted between inventory and staging -> FAIL (missing file)",
-                   ("FAIL", True), (m["status"], any("disappeared" in e for e in m["errors"])))
+                   ("FAIL", True), (m["status"], any("missing or replaced" in e for e in m["errors"])))
 
     def test_zip_corruption_detected(self):
         (self.src / "docs" / "notes.md").write_text("x" * 5000)
@@ -538,9 +580,12 @@ class T4_GitStale(Lab):
               {"id": "E2", "commit": "0" * 40, "produced_utc": "2026-12-21T10:05:00+00:00"},
               {"id": "E3", "commit": self.c1, "inputs": {"scope/a.py": "old"}, "produced_utc": "2026-12-21T10:05:00+00:00"},
               {"id": "E4", "commit": self.c1, "produced_utc": "2026-12-20T09:00:00+00:00"}]
-        r = [x["status"] for x in I.check_evidence_fresh(pkg, ev)]
+        ev = [ev_item("E1", self.c1, {"scope/a.py": "h1"}), ev_item("E2", "0" * 40, {"scope/a.py": "h1"}),
+              ev_item("E3", self.c1, {"scope/a.py": "old"}), ev_item("E4", self.c1, {"scope/a.py": "h1"}, "2026-12-20T09:00:00+00:00")]
+        r = I.check_evidence_fresh(pkg, ev)
         self.check("L57", "old commit / old input hash / produced before snapshot -> STALE_EVIDENCE",
-                   ["FRESH", "STALE_EVIDENCE", "STALE_EVIDENCE", "STALE_EVIDENCE"], r)
+                   (["FRESH", "STALE_EVIDENCE", "STALE_EVIDENCE", "STALE_EVIDENCE"], "STALE_EVIDENCE"),
+                   ([x["status"] for x in r["items"]], r["status"]))
 
     def test_export_inside_git_detects_change(self):
         src = self.repo / "scope"
@@ -559,7 +604,8 @@ class T5_History(Lab):
     def _h(self):
         h = I.History(self.tmp / "history.jsonl")
         h.append("CLAUDE", "package_built", audit_id="A1", commit="c" * 40, package_sha256="p" * 64)
-        h.append("AUDITOR", "verdict", audit_id="A1", verdict="CONDITIONAL", open_findings=["F-1"], owner_confirmation="cmsg_x")
+        h.append("AUDITOR", "verdict", audit_id="A1", verdict="CONDITIONAL", open_findings=["F-1"], owner_confirmation="cmsg_x",
+                 package_sha256="p" * 64)
         h.append("OWNER", "decision", audit_id="A1", owner_confirmation="cmsg_y", data={"text": "fix F-1"})
         return h
 
@@ -614,12 +660,11 @@ class T5_History(Lab):
 # ---------------------------------------------------------------- gates: incomplete DEEP, open P0/P1 baseline
 class T6_Gates(Lab):
     def test_incomplete_deep(self):
-        pkg = {"changes": [{"path": "export.py", "critical": True, "status": "M"}], "diff": "x", "test_output": "y",
-               "checksums": {"export.py": "h"}, "full_sources": {}}
-        a = I.check_deep_complete(pkg)["status"]
-        pkg["full_sources"]["export.py"] = "src"
-        b = I.check_deep_complete(pkg)["status"]
-        self.check("L64", "DEEP without full source of a critical file -> INCOMPLETE; with it -> COMPLETE", ("INCOMPLETE", "COMPLETE"), (a, b))
+        root, pkg = deep_fixture(self.tmp)
+        a = I.check_deep_complete({**pkg, "full_sources": {}}, root)
+        b = I.check_deep_complete(pkg, root)
+        self.check("L64", "DEEP without full source of a critical file -> INCOMPLETE; complete real package -> COMPLETE",
+                   ("INCOMPLETE", True, "COMPLETE"), (a["status"], any("full source of tool/export.py" in x for x in a["missing"]), b["status"]))
 
     def test_open_p1_baseline_escalates(self):
         base = {"verdict": "PASS", "findings": [{"id": "F-1", "severity": "P1", "state": "OPEN"}]}
@@ -628,16 +673,603 @@ class T6_Gates(Lab):
                    (r["mode"], "open P0/P1 finding in baseline" in r["reasons"]))
 
     def test_open_p0_blocks_promotion(self):
+        h, sha = promo_history(self.tmp, "PASS", ["ACCEPT A1 {sha12}"])
         f = [{"id": "F-0", "severity": "P0", "state": "FIX_CLAIMED"}]
-        a = I.can_promote_baseline("PASS", f, "cmsg_owner")["allowed"]
+        a = I.can_promote_baseline(h, "A1", sha, f)["allowed"]
         f[0]["state"] = "VERIFIED_CLOSED"
-        b = I.can_promote_baseline("PASS", f, "cmsg_owner")["allowed"]
-        c = I.can_promote_baseline("PASS", f, None)["allowed"]
-        self.check("L66", "open P0 blocks promotion; closed P0 + owner OK allows; no owner OK blocks", (False, True, False), (a, b, c))
+        b = I.can_promote_baseline(h, "A1", sha, f)["allowed"]
+        h2, _ = promo_history(self.tmp / "x", "PASS", [])
+        c = I.can_promote_baseline(h2, "A1", sha, f)["allowed"]
+        self.check("L66", "open P0 blocks promotion; closed P0 + owner ACCEPT token allows; no owner token blocks", (False, True, False), (a, b, c))
 
     def test_release_event(self):
         r = I.required_mode("DELTA", baseline={"verdict": "PASS"}, changes=[], release_event=True)
         self.check("L67", "merge/deploy/publish -> RELEASE", "RELEASE", r["mode"])
+
+
+
+# ================================================================ R1.2 additions (audit remediation)
+def cbor(o) -> bytes:
+    def head(mt, n):
+        if n < 24:
+            return bytes([mt << 5 | n])
+        for ai, k in ((24, 1), (25, 2), (26, 4), (27, 8)):
+            if n < 1 << (8 * k):
+                return bytes([mt << 5 | ai]) + n.to_bytes(k, "big")
+    if isinstance(o, bool):
+        return b"\xf5" if o else b"\xf4"
+    if isinstance(o, int):
+        return head(0, o) if o >= 0 else head(1, -1 - o)
+    if isinstance(o, bytes):
+        return head(2, len(o)) + o
+    if isinstance(o, str):
+        b = o.encode()
+        return head(3, len(b)) + b
+    if isinstance(o, list):
+        return head(4, len(o)) + b"".join(cbor(x) for x in o)
+    if isinstance(o, dict):
+        return head(5, len(o)) + b"".join(cbor(k) + cbor(v) for k, v in o.items())
+    raise TypeError(o)
+
+
+def box(t: bytes, body: bytes) -> bytes:
+    return struct.pack(">I", 8 + len(body)) + t + body
+
+
+def jumd(label: str, typ: bytes = b"cbor" + b"\x00\x11\x00\x10\x80\x00\x00\xaa\x00\x38\x9b\x71") -> bytes:
+    return box(b"jumd", typ + b"\x03" + label.encode() + b"\x00")
+
+
+def c2pa_store(assertion_cbor: bytes, extra_box: bytes = b"") -> bytes:
+    a = box(b"jumb", jumd("c2pa.actions.v2") + box(b"cbor", assertion_cbor) + extra_box)
+    m = box(b"jumb", jumd("urn:c2pa:test") + box(b"jumb", jumd("c2pa.assertions") + a))
+    return box(b"jumb", jumd("c2pa") + m)
+
+
+def icc(tags: list) -> bytes:
+    """tags: [(sig, body)] -> minimal valid ICC profile."""
+    n = len(tags)
+    off = 128 + 4 + 12 * n
+    table, data = b"", b""
+    for sg, body in tags:
+        table += struct.pack(">4sII", sg, off + len(data), len(body))
+        data += body + b"\x00" * (-len(body) % 4)
+    total = off + len(data)
+    hdr = struct.pack(">I", total) + b"\x00" * 32 + b"acsp" + b"\x00" * (128 - 40)
+    return hdr + struct.pack(">I", n) + table + data
+
+
+def wav(extra_chunks: bytes = b"") -> bytes:
+    fmt = box_le(b"fmt ", struct.pack("<HHIIHH", 1, 1, 8000, 16000, 2, 16))
+    data = box_le(b"data", b"\x00\x00" * 100)
+    body = b"WAVE" + fmt + extra_chunks + data
+    return b"RIFF" + struct.pack("<I", len(body)) + body
+
+
+def box_le(cid: bytes, body: bytes) -> bytes:
+    return cid + struct.pack("<I", len(body)) + body + (b"\x00" if len(body) & 1 else b"")
+
+
+def tiff_raw(entries: list, extra: bytes = b"") -> bytes:
+    """entries: [(tag, type, count, value_bytes)] in IFD0 (little endian); values > 4 bytes go after the IFD."""
+    n = len(entries)
+    data_off = 8 + 2 + 12 * n + 4
+    ifd, data = b"", b""
+    for tag, typ, cnt, val in entries:
+        if len(val) <= 4:
+            ifd += struct.pack("<HHI", tag, typ, cnt) + val.ljust(4, b"\x00")
+        else:
+            ifd += struct.pack("<HHII", tag, typ, cnt, data_off + len(data)); data += val
+    return b"II*\x00" + struct.pack("<I", 8) + struct.pack("<H", n) + ifd + struct.pack("<I", 0) + data + extra
+
+
+def exif_ifd(entries: list) -> bytes:
+    """IFD0 with one EXIF pointer to an EXIF IFD holding `entries`."""
+    exif_off = 8 + 2 + 12 + 4
+    n = len(entries)
+    data_off = exif_off + 2 + 12 * n + 4
+    ifd, data = b"", b""
+    for tag, typ, cnt, val in entries:
+        if len(val) <= 4:
+            ifd += struct.pack("<HHI", tag, typ, cnt) + val.ljust(4, b"\x00")
+        else:
+            ifd += struct.pack("<HHII", tag, typ, cnt, data_off + len(data)); data += val
+    ifd0 = struct.pack("<H", 1) + struct.pack("<HHII", 0x8769, 4, 1, exif_off) + struct.pack("<I", 0)
+    return b"II*\x00" + struct.pack("<I", 8) + ifd0 + struct.pack("<H", n) + ifd + struct.pack("<I", 0) + data
+
+
+def jpeg_seg(marker: int, body: bytes) -> bytes:
+    return bytes([0xFF, marker]) + struct.pack(">H", len(body) + 2) + body
+
+
+def jpeg_with(*segs) -> bytes:
+    return (b"\xff\xd8" + b"".join(segs) + b"\xff\xda" + struct.pack(">H", 8) + b"\x01\x01\x00\x00\x3f\x00"
+            + b"\x12\x34" + b"\xff\xd9")
+
+
+def find(m, path):
+    return [x for x in m["files"] + m["excluded"] if x["path"] == path]
+
+
+class T7_FsSnapshot(Lab):
+    def test_new_file_after_inventory(self):
+        E.HOOKS["after_stage"] = lambda s: (self.src / "docs" / "new.md").write_text("late\n")
+        code, d, m = self.export()
+        self.check("L70", "non-Git: new file created after inventory -> FAIL, listed as added",
+                   ("FAIL", True, False), (m["status"], "docs/new.md" in m["fs_snapshot"]["diff"]["added"], m["originals_unchanged"]))
+
+    def test_ignored_file_added(self):
+        (self.src / "package" / "__pycache__").mkdir()
+        E.HOOKS["after_stage"] = lambda s: (self.src / "package" / "__pycache__" / "x.pyc").write_bytes(b"\x00pyc")
+        code, d, m = self.export()
+        self.check("L71", "ignored/excluded file (__pycache__/x.pyc) added during export -> FAIL, listed as added",
+                   ("FAIL", True), (m["status"], "package/__pycache__/x.pyc" in m["fs_snapshot"]["diff"]["added"]))
+
+    def test_rename_during_export(self):
+        E.HOOKS["after_stage"] = lambda s: os.rename(self.src / "tests" / "qc.json", self.src / "tests" / "qc2.json")
+        code, d, m = self.export()
+        self.check("L72", "rename during export -> FAIL, detected as rename",
+                   ("FAIL", [["tests/qc.json", "tests/qc2.json"]]), (m["status"], m["fs_snapshot"]["diff"]["renamed"]))
+
+    def test_excluded_secret_file_deleted(self):
+        (self.src / "docs" / ".env").write_text("X=1\n")
+        E.HOOKS["after_stage"] = lambda s: (self.src / "docs" / ".env").unlink()
+        code, d, m = self.export()
+        self.check("L73", "excluded secret-named file (never read) deleted during export -> FAIL, listed as deleted",
+                   ("FAIL", ["docs/.env"]), (m["status"], m["fs_snapshot"]["diff"]["deleted"]))
+
+    def test_snapshot_lists_everything(self):
+        (self.src / "docs" / ".env").write_text("X=1\n")
+        (self.src / "docs" / "tmp.log").write_text("log\n")
+        os.symlink("/etc/hostname", self.src / "docs" / "link")
+        code, d, m = self.export()
+        ents = {e["path"]: e for e in m["fs_snapshot"]["start"]["entries"]}
+        self.check("L74", "snapshot records secret-named (not hashed), temp, symlink (target) and dirs",
+                   (None, True, "symlink", "dir"),
+                   (ents["docs/.env"]["sha256"], bool(ents["docs/tmp.log"]["sha256"]), ents["docs/link"]["type"], ents["docs"]["type"]))
+
+    def test_symlink_swap_file(self):
+        outside = self.tmp / "outside.md"
+        outside.write_text(f"secret {FAKE_TOKEN}\n")
+
+        def swap(src):
+            t = src / "docs" / "README.md"
+            t.unlink(); os.symlink(outside, t)
+        E.HOOKS["after_inventory"] = swap
+        code, d, m = self.export()
+        leaked = False
+        for z in d.glob("*.zip"):
+            with zipfile.ZipFile(z) as zz:
+                leaked |= any(FAKE_TOKEN.encode() in zz.read(n) for n in zz.namelist())
+        self.check("L75", "file replaced by symlink between inventory and staging -> FAIL, target never read/packed",
+                   ("FAIL", True, False), (m["status"], any("docs/README.md" in e and "replaced" in e for e in m["errors"]), leaked))
+
+    def test_symlink_swap_dir(self):
+        outdir = self.tmp / "outdir"
+        outdir.mkdir()
+        (outdir / "README.md").write_text(f"secret {FAKE_TOKEN}\n")
+
+        def swap(src):
+            os.rename(src / "docs", self.tmp / "docs_moved"); os.symlink(outdir, src / "docs")
+        E.HOOKS["after_inventory"] = swap
+        code, d, m = self.export()
+        self.check("L76", "directory replaced by symlink between inventory and staging -> FAIL (component not followed)",
+                   ("FAIL", True), (m["status"], any("docs/README.md" in e and "replaced" in e for e in m["errors"])))
+
+    def test_unstable_inode_filesystem(self):
+        real = FS.inode_stable
+        FS.inode_stable = lambda path: False
+        try:
+            code, d, m = self.export()
+            clean = (m["status"], m["fs_snapshot"]["start"]["inode_identity_used"])
+            t = self.src / "docs" / "README.md"
+            st = t.stat()
+
+            def change(src):
+                with open(t, "r+b") as f:
+                    f.write(b"# Dem0")
+                os.utime(t, ns=(st.st_atime_ns, st.st_mtime_ns))
+            E.HOOKS["after_inventory"] = change
+            self.out = self.tmp / "out2"
+            code2, d2, m2 = self.export()
+            E.HOOKS.clear()
+            outside = self.tmp / "o.md"; outside.write_text("x\n")
+            E.HOOKS["after_inventory"] = lambda src: ((src / "tests" / "qc.json").unlink(), os.symlink(outside, src / "tests" / "qc.json"))
+            self.out = self.tmp / "out3"
+            code3, d3, m3 = self.export()
+        finally:
+            FS.inode_stable = real
+        self.check("L124", "FUSE-like fs (inode numbers not trusted): clean run PASS; in-place change and symlink swap still FAIL",
+                   (("PASS", False), "FAIL", "FAIL"), (clean, m2["status"], m3["status"]))
+
+    def test_fuse_detection(self):
+        pf = Path("/mnt/project-files")
+        if not pf.exists():
+            self.skipTest("no project-files mount here")
+        self.check("L125", "fs type detection: project-files mount is FUSE (inodes not trusted), /tmp is not",
+                   (False, True), (FS.inode_stable(pf), FS.inode_stable(tempfile.gettempdir())))
+
+
+class T8_Verify(Lab):
+    def _verify(self, d):
+        buf = io.StringIO()
+        rc = E.verify_package(d, out=lambda x: buf.write(x + "\n"))
+        return rc, buf.getvalue()
+
+    def test_incomplete_manifest(self):
+        (self.src / "docs" / "img.heic").write_bytes(b"\x00\x00\x00\x18ftypheic")
+        code, d, m = self.export("--strict")
+        rc, txt = self._verify(d)
+        self.check("L77", "INCOMPLETE package passed to --verify -> integrity PASS but not eligible, exit 4",
+                   ("INCOMPLETE", 4, True, True), (m["status"], rc, "INTEGRITY: PASS" in txt, "ELIGIBLE FOR AUDIT REVIEW: NO" in txt))
+
+    def test_fail_manifest(self):
+        E.HOOKS["after_stage"] = lambda s: (self.src / "docs" / "new.md").write_text("late\n")
+        code, d, m = self.export()
+        rc, txt = self._verify(d)
+        self.check("L78", "FAIL package passed to --verify -> exit 4 (integrity is not acceptance)", (4, True), (rc, "INTEGRITY: PASS" in txt))
+
+    def test_missing_sidecar(self):
+        code, d, m = self.export()
+        (d / "AUDIT_MANIFEST.sha256").unlink()
+        rc, txt = self._verify(d)
+        self.check("L79", "missing AUDIT_MANIFEST.sha256 -> integrity FAIL", (3, True), (rc, "missing (required)" in txt))
+
+    def test_summary_changed(self):
+        code, d, m = self.export()
+        (d / "AUDIT_SUMMARY.md").write_text("# forged summary\n")
+        rc, txt = self._verify(d)
+        self.check("L80", "edited AUDIT_SUMMARY.md -> integrity FAIL", 3, rc)
+
+    def test_extra_file(self):
+        code, d, m = self.export()
+        (d / "EXTRA_notes.txt").write_text("x")
+        (d / "sub").mkdir(); (d / "sub" / "y.bin").write_bytes(b"y")
+        rc, txt = self._verify(d)
+        self.check("L81", "unmanifested files in package folder -> integrity FAIL, all listed",
+                   (3, True, True), (rc, "EXTRA_notes.txt" in txt, "sub/y.bin" in txt))
+
+    def test_clean_verify_exit0(self):
+        code, d, m = self.export()
+        rc, txt = self._verify(d)
+        self.check("L82", "clean PASS package -> --verify exit 0, integrity PASS, eligible YES",
+                   (0, True, True), (rc, "INTEGRITY: PASS" in txt, "ELIGIBLE FOR AUDIT REVIEW: YES" in txt))
+
+    def _split_pkg(self):
+        idat = chunk(b"IDAT", zlib.compress(os.urandom(1500 * 1024), 0))
+        data = (b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", 1, 1, 8, 0, 0, 0, 0)) + idat + chunk(b"IEND", b""))
+        (self.src / "docs" / "big.png").write_bytes(data)
+        cfg = json.loads(self.cfg_path.read_text()); cfg["split_chunk_mb"] = 0.5
+        self.cfg_path.write_text(json.dumps(cfg))
+        code, d, m = self.export("--max-mb", "1", "--oversize", "split_bytes")
+        return d, m
+
+    def test_split_ok(self):
+        d, m = self._split_pkg()
+        rc, txt = self._verify(d)
+        sp = [a for a in m["archives"] if a["delivery"] == "split"]
+        self.check("L83", "split archive: parts verified and reassembled by --verify", (1, True, 1), (len(sp), len(sp[0]["parts"]) >= 3, rc))
+
+    def test_split_corrupted(self):
+        d, m = self._split_pkg()
+        part = sorted(d.glob("*.zip.0*"))[1]
+        b = bytearray(part.read_bytes()); b[100] ^= 0x01; part.write_bytes(bytes(b))
+        rc, txt = self._verify(d)
+        self.check("L84", "corrupted split part -> integrity FAIL, reassembly mismatch reported",
+                   (3, True, True), (rc, "changed" in txt, "reassembled archive does not match" in txt))
+
+    def test_split_missing(self):
+        d, m = self._split_pkg()
+        sorted(d.glob("*.zip.0*"))[-1].unlink()
+        rc, txt = self._verify(d)
+        self.check("L85", "missing split part -> integrity FAIL", (3, True), (rc, "missing" in txt))
+
+    def test_member_record_forged(self):
+        code, d, m = self.export()
+        mm = json.loads((d / "AUDIT_MANIFEST.json").read_text())
+        mm["archives"][0]["members"][0]["sha256"] = "0" * 64
+        I.seal_manifest(mm)
+        (d / "AUDIT_MANIFEST.json").write_text(json.dumps(mm))
+        rc, txt = self._verify(d)
+        self.check("L86", "manifest re-sealed with a forged member hash -> integrity FAIL (sidecar + member/file mismatch)", 3, rc)
+
+    def test_inplace_change_same_size_mtime(self):
+        t = self.src / "docs" / "README.md"
+        st = t.stat()
+
+        def change(src):
+            with open(t, "r+b") as f:
+                f.write(b"# Dem0")  # same length, same inode
+            os.utime(t, ns=(st.st_atime_ns, st.st_mtime_ns))
+        E.HOOKS["after_inventory"] = change
+        code, d, m = self.export()
+        self.check("L122", "content changed in place with size+mtime restored -> staging hash != snapshot hash, FAIL",
+                   ("FAIL", True), (m["status"], any("changed while being staged" in e for e in m["errors"])))
+
+    def test_file_record_forged_with_sidecar(self):
+        code, d, m = self.export()
+        mm = json.loads((d / "AUDIT_MANIFEST.json").read_text())
+        f = [x for x in mm["files"] if x["status"] == "included"][0]
+        f["sha256"] = "0" * 64
+        E.finish(d, mm)  # attacker re-seals AND rewrites sidecar + summary consistently
+        buf = io.StringIO()
+        rc = E.verify_package(d, out=lambda x: buf.write(x + "\n"))
+        self.check("L123", "file record forged, manifest re-sealed, sidecar rewritten -> FAIL by member/file cross-check",
+                   (3, True), (rc, "member hash/size differs from the file record" in buf.getvalue()))
+
+
+class T9_Metadata(Lab):
+    def test_png_ztxt_unused_data(self):
+        z = zlib.compress(b"hello") + b"hidden " + FAKE_TOKEN.encode()
+        r = self.classify("a.png", png(chunk(b"zTXt", b"Comment\x00\x00" + z)))
+        self.check("L87", "PNG zTXt with unused data after the zlib stream -> UNVERIFIED", ("UNVERIFIED", True), (r[0], "unused data" in r[2]))
+
+    def test_png_c2pa_clean(self):
+        st = c2pa_store(cbor({"actions": [{"action": "c2pa.opened"}]}))
+        r = self.classify("a.png", png(chunk(b"caBX", st)))
+        self.check("L88", "PNG with clean C2PA store (caBX) -> parsed, FULL", ("MEDIA_META_CHECKED", []), cls_rule(r))
+
+    def test_png_c2pa_secret(self):
+        st = c2pa_store(cbor({"actions": [{"action": "c2pa.opened", "softwareAgent": f"by {FAKE_MAIL}"}]}))
+        r = self.classify("a.png", png(chunk(b"caBX", st)))
+        self.check("L89", "e-mail inside C2PA CBOR assertion is found", ("MEDIA_META_CHECKED", ["email_address"]), cls_rule(r))
+
+    def test_png_c2pa_compressed_box(self):
+        st = c2pa_store(cbor({"a": 1}), box(b"brob", b"\x00" * 20))
+        r = self.classify("a.png", png(chunk(b"caBX", st)))
+        self.check("L90", "C2PA with a compressed (brob) box that is not inspected -> PARTIAL/NONE",
+                   ("MEDIA_META_PARTIAL", "NONE", True), (r[0], S.LEVEL[r[0]], "brob" in r[2]))
+
+    def test_png_private_chunk(self):
+        r = self.classify("a.png", png(chunk(b"prVt", b"anything")))
+        self.check("L91", "PNG with unknown private chunk -> PARTIAL (never FULL)", ("MEDIA_META_PARTIAL", True), (r[0], "prVt" in r[2]))
+
+    def test_png_iccp(self):
+        prof = icc([(b"desc", b"desc\x00\x00\x00\x00" + struct.pack(">I", 6) + b"sRGB\x00\x00" + b"\x00" * 8),
+                    (b"cprt", b"text\x00\x00\x00\x00" + f"(c) {FAKE_MAIL}".encode())])
+        r = self.classify("a.png", png(chunk(b"iCCP", b"prof\x00\x00" + zlib.compress(prof))))
+        self.check("L92", "PNG iCCP profile parsed; e-mail in ICC text tag found", ("MEDIA_META_CHECKED", ["email_address"]), cls_rule(r))
+
+    def test_jpeg_app13(self):
+        r = self.classify("a.jpg", jpeg_with(jpeg_seg(0xED, b"Photoshop 3.0\x008BIM\x04\x04\x00\x00\x00\x00\x00\x00")))
+        self.check("L93", "JPEG with APP13 (IPTC) that is not parsed -> PARTIAL/NONE", ("MEDIA_META_PARTIAL", "NONE"), (r[0], S.LEVEL[r[0]]))
+
+    def test_jpeg_makernote(self):
+        t = exif_ifd([(0x927C, 7, 16, b"VENDORBLOB123456")])
+        r = self.classify("a.jpg", jpeg_with(jpeg_seg(0xE1, b"Exif\x00\x00" + t)))
+        self.check("L94", "JPEG EXIF MakerNote (vendor binary) -> PARTIAL, listed as not inspected",
+                   ("MEDIA_META_PARTIAL", True), (r[0], "MakerNote" in r[2]))
+
+    def test_jpeg_icc_incomplete(self):
+        prof = icc([(b"desc", b"desc\x00\x00\x00\x00" + struct.pack(">I", 5) + b"sRGB\x00" + b"\x00" * 8)])
+        seg = jpeg_seg(0xE2, b"ICC_PROFILE\x00" + bytes([1, 2]) + prof[:60])  # chunk 1 of 2, chunk 2 missing
+        r = self.classify("a.jpg", jpeg_with(seg))
+        self.check("L95", "JPEG ICC profile split in 2 chunks, one missing -> UNVERIFIED", ("UNVERIFIED", True), (r[0], "incomplete" in r[2]))
+
+    def test_jpeg_thumbnail_checked(self):
+        thumb = jpeg(com=f"t {FAKE_TOKEN}")
+        ifd0 = struct.pack("<H", 0) + struct.pack("<I", 26)  # IFD0 empty, next -> IFD1 at 26
+        ifd1_off = 8 + len(ifd0)
+        data_off = ifd1_off + 2 + 24 + 4
+        ifd1 = struct.pack("<H", 2) + struct.pack("<HHII", 0x0201, 4, 1, data_off) + struct.pack("<HHII", 0x0202, 4, 1, len(thumb)) + struct.pack("<I", 0)
+        t = b"II*\x00" + struct.pack("<I", 8) + struct.pack("<H", 0) + struct.pack("<I", ifd1_off) + ifd1 + thumb
+        r = self.classify("a.jpg", jpeg_with(jpeg_seg(0xE1, b"Exif\x00\x00" + t)))
+        self.check("L96", "token inside the EXIF IFD1 JPEG thumbnail is found", ["github_token"], cls_rule(r)[1])
+
+    def test_webp_icc_unknown_tag(self):
+        prof = icc([(b"zzzz", b"wxyz\x00\x00\x00\x00abcd")])
+        r = self.classify("a.webp", webp_chunks([(b"ICCP", prof)]))
+        self.check("L97", "WEBP ICC profile with unknown tag type -> PARTIAL/NONE", ("MEDIA_META_PARTIAL", True), (r[0], "ICC tag type" in r[2]))
+
+    def test_webp_c2pa_secret(self):
+        st = c2pa_store(cbor({"x": f"key {FAKE_TOKEN}"}))
+        r = self.classify("a.webp", webp_chunks([(b"C2PA", st)]))
+        self.check("L98", "WEBP C2PA chunk parsed; token found", ("MEDIA_META_CHECKED", ["github_token"]), cls_rule(r))
+
+    def test_exif_xp_odd(self):
+        t = tiff_raw([(0x9C9D, 1, 5, b"A\x00B\x00C")])
+        r = self.classify("a.jpg", jpeg_with(jpeg_seg(0xE1, b"Exif\x00\x00" + t)))
+        self.check("L99", "EXIF XPAuthor UTF-16 with odd length -> UNVERIFIED", ("UNVERIFIED", True), (r[0], "odd length" in r[2]))
+
+    def test_exif_xp_bad_surrogate(self):
+        t = tiff_raw([(0x9C9D, 1, 6, b"A\x00\x00\xd8B\x00")])
+        r = self.classify("a.jpg", jpeg_with(jpeg_seg(0xE1, b"Exif\x00\x00" + t)))
+        self.check("L100", "EXIF XPAuthor with unpaired UTF-16 surrogate -> UNVERIFIED", ("UNVERIFIED", True), (r[0], "invalid UTF-16" in r[2]))
+
+    def test_exif_usercomment_unicode(self):
+        val = b"UNICODE\x00" + f"mail {FAKE_MAIL}".encode("utf-16-le")
+        t = exif_ifd([(0x9286, 7, len(val), val)])
+        r = self.classify("a.jpg", jpeg_with(jpeg_seg(0xE1, b"Exif\x00\x00" + t)))
+        self.check("L101", "EXIF UserComment in UTF-16 decoded strictly; e-mail found", ("MEDIA_META_CHECKED", ["email_address"]), cls_rule(r))
+
+    def test_exif_usercomment_bad(self):
+        val = b"UNICODE\x00" + b"A\x00\x00\xdc"
+        t = exif_ifd([(0x9286, 7, len(val), val)])
+        r = self.classify("a.jpg", jpeg_with(jpeg_seg(0xE1, b"Exif\x00\x00" + t)))
+        self.check("L102", "EXIF UserComment with invalid UTF-16 -> UNVERIFIED", "UNVERIFIED", r[0])
+
+    def test_exif_any_ascii_tag(self):
+        t = tiff_raw([(0x9999, 2, len(FAKE_TOKEN) + 1, FAKE_TOKEN.encode() + b"\x00")])
+        r = self.classify("a.jpg", jpeg_with(jpeg_seg(0xE1, b"Exif\x00\x00" + t)))
+        self.check("L103", "token in an unknown EXIF ASCII tag is found (all ASCII values scanned)", ["github_token"], cls_rule(r)[1])
+
+    def test_wav_info(self):
+        info = box_le(b"LIST", b"INFO" + box_le(b"IART", f"{FAKE_MAIL}\x00".encode()))
+        self.check("L104", "WAV LIST/INFO e-mail found", ("MEDIA_META_CHECKED", ["email_address"]), cls_rule(self.classify("a.wav", wav(info))))
+
+    def test_wav_unknown_chunk(self):
+        r = self.classify("a.wav", wav(box_le(b"zzzz", b"opaque")))
+        self.check("L105", "WAV with unknown chunk -> PARTIAL/NONE", ("MEDIA_META_PARTIAL", True), (r[0], "zzzz" in r[2]))
+
+    @unittest.skipUnless(HAS_FFMPEG, "ffmpeg needed")
+    def test_mp4_ilst_no_ffprobe(self):
+        p = self.tmp / "c.mp4"
+        make_video(p, seconds=1, comment=f"key {FAKE_TOKEN}", rate="300k")
+        real = shutil.which
+        S.shutil.which = lambda n: None if n == "ffprobe" else real(n)
+        try:
+            r = S.classify_and_scan(p, "c.mp4", self.cfg, [])
+        finally:
+            S.shutil.which = real
+        self.check("L106", "MP4 ilst comment with token found by own walker without ffprobe", ("MEDIA_META_CHECKED", ["github_token"]), cls_rule(r))
+
+    @unittest.skipUnless(HAS_FFMPEG, "ffmpeg needed")
+    def test_mp4_unknown_uuid(self):
+        p = self.tmp / "u.mp4"
+        make_video(p, seconds=1, rate="300k")
+        with open(p, "ab") as f:
+            f.write(box(b"uuid", bytes(range(16)) + b"opaque payload"))
+        r = S.classify_and_scan(p, "u.mp4", self.cfg, [])
+        self.check("L107", "MP4 with unknown uuid box -> PARTIAL/NONE", ("MEDIA_META_PARTIAL", True), (r[0], "uuid" in r[2]))
+
+    @unittest.skipUnless(HAS_FFMPEG, "ffmpeg needed")
+    def test_mp4_c2pa_secret(self):
+        p = self.tmp / "k.mp4"
+        make_video(p, seconds=1, rate="300k")
+        st = c2pa_store(cbor({"x": f"by {FAKE_MAIL}"}))
+        with open(p, "ab") as f:
+            f.write(box(b"uuid", bytes.fromhex("d8fec3d61b0e483c92975828877ec481") + b"\x00\x00\x00\x00manifest\x00" + b"\x00" * 8 + st))
+        r = S.classify_and_scan(p, "k.mp4", self.cfg, [])
+        self.check("L108", "MP4 C2PA uuid box parsed; e-mail found", ("MEDIA_META_CHECKED", ["email_address"]), cls_rule(r))
+
+    @unittest.skipUnless(HAS_FFMPEG, "ffmpeg needed")
+    def test_mkv_never_full(self):
+        p = self.tmp / "v.mkv"
+        subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "lavfi", "-i", "testsrc2=size=64x64:rate=5:duration=1",
+                        "-c:v", "libx264", str(p)], check=True)
+        a = S.classify_and_scan(p, "v.mkv", self.cfg, [])[0]
+        real = shutil.which
+        S.shutil.which = lambda n: None if n == "ffprobe" else real(n)
+        try:
+            b = S.classify_and_scan(p, "v.mkv", self.cfg, [])[0]
+        finally:
+            S.shutil.which = real
+        self.check("L109", "MKV (no own parser): ffprobe tags only -> PARTIAL; without ffprobe -> UNCHECKED; never FULL",
+                   ("MEDIA_META_PARTIAL", "MEDIA_META_UNCHECKED"), (a, b))
+
+
+def webp_chunks(chs: list) -> bytes:
+    def ch(f, d):
+        return f + struct.pack("<I", len(d)) + d + (b"\x00" if len(d) & 1 else b"")
+    body = b"WEBP" + ch(b"VP8L", b"\x2f\x00\x00\x00\x00") + b"".join(ch(f, d) for f, d in chs)
+    return b"RIFF" + struct.pack("<I", len(body)) + body
+
+
+class T10_EvidenceParts(Lab):
+    def test_empty_evidence(self):
+        root, pkg = deep_fixture(self.tmp)
+        r = I.check_evidence_fresh(pkg, [])
+        dd = I.check_deep_complete({**pkg, "evidence": []}, root)
+        self.check("L110", "empty evidence list -> MISSING; DEEP -> INCOMPLETE", ("MISSING", "INCOMPLETE"), (r["status"], dd["status"]))
+
+    def test_incomplete_coverage(self):
+        root, pkg = deep_fixture(self.tmp)
+        ev = ev_item("E1", pkg["new_commit"], {"tool/export.py": pkg["inputs"]["tool/export.py"]})
+        r = I.check_evidence_fresh(pkg, [ev])
+        (root / "tool" / "unlisted.py").write_text("x = 1\n")
+        dd = I.check_deep_complete(pkg, root)
+        self.check("L111", "evidence covering 1 of 2 inputs -> STALE_EVIDENCE; unlisted file in scope -> DEEP INCOMPLETE",
+                   ("STALE_EVIDENCE", True, "INCOMPLETE", True),
+                   (r["status"], "incomplete input coverage" in r["items"][0]["why"][0], dd["status"],
+                    any("incomplete input coverage" in x for x in dd["missing"])))
+
+    def test_fabricated_checksums(self):
+        root, pkg = deep_fixture(self.tmp)
+        fake = {**pkg, "checksums": {"tool/export.py": "f" * 64}, "inputs": {**pkg["inputs"], "tool/README.md": "e" * 64}}
+        fake["evidence"] = [ev_item("E1", pkg["new_commit"], fake["inputs"])]
+        dd = I.check_deep_complete(fake, root)
+        self.check("L112", "fabricated checksum + fabricated input hash -> DEEP INCOMPLETE with both mismatches",
+                   ("INCOMPLETE", 2), (dd["status"], len(dd["mismatch"])))
+
+    def test_fake_full_source(self):
+        root, pkg = deep_fixture(self.tmp)
+        dd = I.check_deep_complete({**pkg, "full_sources": {"tool/export.py": "print('something else')\n"}}, root)
+        self.check("L113", "full source that is not the real file -> DEEP INCOMPLETE", ("INCOMPLETE", True),
+                   (dd["status"], any("not the real file content" in x for x in dd["mismatch"])))
+
+    def test_placeholder_output(self):
+        root, pkg = deep_fixture(self.tmp)
+        out = []
+        for text in ("all tests passed", "OK", "<test output here>", "PASS"):
+            r = I.check_evidence_fresh(pkg, [ev_item("E1", pkg["new_commit"], pkg["inputs"], output=text)])
+            out.append(r["status"])
+        bad_hash = ev_item("E2", pkg["new_commit"], pkg["inputs"]); bad_hash["output_sha256"] = "0" * 64
+        out.append(I.check_evidence_fresh(pkg, [bad_hash])["status"])
+        self.check("L114", "placeholder strings or wrong output hash as proof of execution -> INVALID", ["INVALID"] * 5, out)
+
+    def test_real_evidence_fresh(self):
+        root, pkg = deep_fixture(self.tmp)
+        self.check("L115", "real runner output, all inputs, right commit, after snapshot -> FRESH; DEEP COMPLETE",
+                   ("FRESH", "COMPLETE"), (I.check_evidence_fresh(pkg, pkg["evidence"])["status"], I.check_deep_complete(pkg, root)["status"]))
+
+    def _parts(self):
+        text = "# T\n" + "".join(f"## S{i}\n" + ("text line\n" * 400) for i in range(5))
+        return I.split_parts("PKG-9", text, cap=12000)
+
+    def _rehead(self, p, i, n):
+        return re.sub(r"^ЧАСТЬ \d+ ИЗ \d+", f"ЧАСТЬ {i} ИЗ {n}", p)
+
+    def test_part_index_out_of_range(self):
+        parts = self._parts()
+        n = len(parts)
+        bad = parts[:-1] + [self._rehead(parts[-1], n + 1, n)]
+        r1 = I.verify_parts(bad)
+        zero = [self._rehead(parts[0], 0, n)] + parts[1:]
+        r2 = I.verify_parts(zero)
+        self.check("L116", "part index > count or index 0 -> FAIL (invalid part index/count)",
+                   ("FAIL", True, "FAIL", True), (r1["status"], any("invalid part index" in e for e in r1["errors"]),
+                                                  r2["status"], any("invalid part index" in e for e in r2["errors"])))
+
+    def test_part_count_mismatch(self):
+        parts = self._parts()
+        n = len(parts)
+        forged = [self._rehead(p, i, n - 1) for i, p in enumerate(parts, 1)]
+        r = I.verify_parts(forged)
+        self.check("L117", f"{n} parts all declaring 'of {n - 1}' (bodies intact) -> FAIL", ("FAIL", True),
+                   (r["status"], any("parts supplied but headers declare" in e or "invalid part index" in e for e in r["errors"])))
+
+
+class T11_Baseline(Lab):
+    def test_conditional_without_acceptance(self):
+        h, sha_p = promo_history(self.tmp / "a", "CONDITIONAL", [])
+        a = I.can_promote_baseline(h, "A1", sha_p, [])["allowed"]
+        h, _ = promo_history(self.tmp / "b", "CONDITIONAL", ["ACCEPT A1 {sha12}"])
+        b = I.can_promote_baseline(h, "A1", sha_p, [])["allowed"]
+        h, _ = promo_history(self.tmp / "c", "CONDITIONAL", ["ACCEPT-CONDITIONAL A1 0123456789ab"])
+        c = I.can_promote_baseline(h, "A1", sha_p, [])["allowed"]
+        h, _ = promo_history(self.tmp / "d", "CONDITIONAL", ["ACCEPT-CONDITIONAL A1 {sha12}"])
+        d = I.can_promote_baseline(h, "A1", sha_p, [])["allowed"]
+        self.check("L118", "CONDITIONAL: no owner text / plain ACCEPT / token for other package -> blocked; exact token -> allowed",
+                   (False, False, False, True), (a, b, c, d))
+
+    def test_accepted_risk_needs_waiver(self):
+        f = [{"id": "F-7", "severity": "P1", "state": "ACCEPTED_RISK"}]
+        h, sha_p = promo_history(self.tmp / "e", "PASS", ["ACCEPT A1 {sha12}"])
+        a = I.can_promote_baseline(h, "A1", sha_p, f)["allowed"]
+        h, _ = promo_history(self.tmp / "f", "PASS", ["ACCEPT A1 {sha12}"], ["WAIVER F-7 A1 {sha12}"])
+        b = I.can_promote_baseline(h, "A1", sha_p, f)["allowed"]
+        f0 = [{"id": "F-0", "severity": "P0", "state": "ACCEPTED_RISK"}]
+        h, _ = promo_history(self.tmp / "g", "PASS", ["ACCEPT A1 {sha12}"], ["WAIVER F-0 A1 {sha12}"])
+        c = I.can_promote_baseline(h, "A1", sha_p, f0)["allowed"]
+        self.check("L119", "ACCEPTED_RISK P1 without owner WAIVER blocked, with WAIVER allowed; P0 never waivable",
+                   (False, True, False), (a, b, c))
+
+    def test_forged_owner_record(self):
+        h, sha_p = promo_history(self.tmp / "h", "PASS", [])
+        h.append("OWNER", "decision", audit_id="A1", owner_confirmation="ok", data={"quote": f"ACCEPT A1 {sha_p[:12]}"})
+        a = I.can_promote_baseline(h, "A1", sha_p, [])["allowed"]
+        lines = h.path.read_text().splitlines()
+        r = json.loads(lines[1]); r["verdict"] = "PASS"; r["package_sha256"] = "cd" * 32; lines[1] = json.dumps(r)
+        h.path.write_text("\n".join(lines) + "\n")
+        b = I.can_promote_baseline(h, "A1", sha_p, [])["allowed"]
+        self.check("L120", "owner record without a chat message reference ignored; tampered history blocks promotion",
+                   (False, False), (a, b))
+
+    def test_required_mode_waiver(self):
+        base = {"verdict": "PASS", "findings": [{"id": "F-1", "severity": "P1", "state": "ACCEPTED_RISK"}]}
+        a = I.required_mode("DELTA", baseline=base, changes=[])["mode"]
+        b = I.required_mode("DELTA", baseline=base, changes=[], accepted_risks={"F-1"})["mode"]
+        self.check("L121", "ACCEPTED_RISK P1 counts as open (DEEP) unless a verified waiver is passed", ("DEEP", "DELTA"), (a, b))
 
 
 # ---------------------------------------------------------------- runner
@@ -654,7 +1286,7 @@ def main():
     n_pass = sum(r["result"] == "PASS" for r in RESULTS)
     summary = (f"TEST LAB: {len(RESULTS)} checks recorded, {n_pass} PASS, {len(RESULTS) - n_pass} FAIL; "
                f"unittest: ran {res.testsRun}, failures {len(res.failures)}, errors {len(res.errors)}, skipped {len(res.skipped)}")
-    md = f"# FM-AUDIT-EXPORT v1.2 TEST LAB\n\nEnvironment: {env}\n\n{summary}\n\n" + "\n".join(lines) + "\n"
+    md = f"# FM-AUDIT-EXPORT 1.3 TEST LAB\n\nEnvironment: {env}\n\n{summary}\n\n" + "\n".join(lines) + "\n"
     if errors:
         md += "\n## Errors\n" + "\n".join(f"- {t}: {e}" for t, e in errors) + "\n"
     if res.skipped:

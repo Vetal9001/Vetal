@@ -1,5 +1,22 @@
 # FM-AUDIT-EXPORT changelog
 
+## 1.3.0 — 2026-12-22 (FM-DELTA-001-R1.2, independent audit remediation)
+- Non-Git filesystem snapshot (`fmae_fs.py`) of every entry before and after export; diff reports additions, deletions, modifications, renames, type changes, incl. excluded/ignored and secret-named (stat only) entries. Any change -> FAIL.
+- Symlink-race safe access: all reads through directory fds with O_NOFOLLOW; staged hash must equal the snapshot hash. FUSE (rclone) detected: synthetic inode numbers not used as identity.
+- `--verify` rewritten: sidecar required (seal + summary hash), status/consistency checks, split parts reassembled and verified, unmanifested files detected, integrity reported separately from acceptance (exit 0/1/3/4).
+- FULL only when every metadata section is inspected: new parsers for C2PA/JUMBF, CBOR, ICC, ISO-BMFF (MP4/MOV/M4A), WAV; EXIF strict (all ASCII tags, XP*/UserComment UTF-16, IFD1 thumbnail, XMP, ICC); new class `MEDIA_META_PARTIAL` (NONE). zlib unused data -> UNVERIFIED.
+- `fmae_integrity`: verify_parts index/count checks; evidence freshness (real output, output hash, complete input coverage, timestamps) returns an overall status; DEEP completeness recomputes real hashes from a checkout; baseline promotion needs owner tokens bound to the package hash; ACCEPTED_RISK needs a WAIVER token; P0 never waivable.
+- Tests: test_lab 125 scenarios (69 -> 125), test_export 12. Mutation check: 41 mutants.
+
+### Migration notes 1.2 -> 1.3
+- Manifest `manifest_format` 3: new `fs_snapshot` (start entries, end summary, diff), `archives[].join_sha256` for split. `--verify` accepts only format 3.
+- `AUDIT_MANIFEST.sha256` now has two lines (manifest seal, AUDIT_SUMMARY.md hash) and is mandatory.
+- `--verify` exit codes changed: 1 = PASS_WITH_WARNINGS package, 4 = intact but not acceptable package.
+- Files that 1.2 reported as `MEDIA_META_CHECKED`/FULL can now be `MEDIA_META_PARTIAL`/NONE (e.g. JPEG with MakerNote, MKV). MP4 no longer needs ffprobe for FULL.
+- Fake/placeholder JPEGs, PNGs with unknown private chunks or zlib trailing data change class (UNVERIFIED / PARTIAL).
+- `fmae_integrity` API: `check_evidence_fresh` returns a dict; `check_deep_complete(package, root)`; `can_promote_baseline(history, audit_id, package_sha256, findings)`; `required_mode(..., accepted_risks=...)`.
+- New config limits (defaults built in): `scan.limits.icc_max_bytes`, `scan.limits.bmff_max_box_bytes`. POSIX only.
+
 ## 1.2.0 — 2026-12-21 (FM-DELTA-001-R1.1, quality upgrade)
 - Integrity: Git snapshot (commit, branch, tracked/untracked/ignored/modified in scope) before and after; staging copy of every file with stat check (TOCTOU guard), all scanning and packing from the copy; originals re-hashed at the end.
 - Canonical sealed manifest (`manifest_format: 2`, `manifest_sha256`, `AUDIT_MANIFEST.sha256`), `members` per archive, `--verify FOLDER`.
@@ -7,7 +24,7 @@
 - New module `fmae_scan.py`: strict decoding (no `errors="replace"` in security paths), rewritten PNG parser (CRC, bounds, IHDR first, trailing data, bounded inflate), JPEG/WEBP/EXIF/GPS parsers, OOXML (XLSX/DOCX/PPTX) scan incl. macros, bombs, author metadata. Malformed file → `UNVERIFIED`, never included by default.
 - Verification level FULL/NONE per file; `complete_verification`; PASS only when all FULL; `--strict` → `INCOMPLETE` (exit 4). Safe behaviour without ffprobe/ffmpeg.
 - New module `fmae_integrity.py` (FOX DELTA prototype, not authorized for operational use): paste parts ≤12,000 chars with package/part hashes, STALE / stale-evidence checks, hash-chained audit history with CLAUDE/AUDITOR/OWNER roles, DEEP completeness and baseline gates.
-- `tests/test_lab.py`: 67 scenarios with expected/actual table.
+- `tests/test_lab.py`: 69 scenarios with expected/actual table (67 at first commit d5a6c23, 69 at ddb799d).
 
 ### Migration notes 1.1 → 1.2
 - Manifest consumers: `manifest_format` 2; new fields `git`, `verification_counts`, `complete_verification`, `errors`, `manifest_sha256`, `archives[].members`, `files[].verification`. Do not edit the manifest by hand: the seal breaks (`--verify` → FAIL).

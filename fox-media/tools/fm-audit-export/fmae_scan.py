@@ -1,11 +1,12 @@
-"""FM-AUDIT-EXPORT v1.2 — security scanning and file classification.
+"""FM-AUDIT-EXPORT 1.3 — security scanning and file classification.
 
 Every candidate file gets exactly one scan class and one verification level:
 
   scan class            verification   meaning
   TEXT_SCANNED          FULL           strict UTF-8 / UTF-16(BOM) text, every line scanned
   TEXT_SNIFFED          FULL           unknown extension, but strict text -> scanned
-  MEDIA_META_CHECKED    FULL           container parsed with bounds/CRC checks, all text metadata scanned
+  MEDIA_META_CHECKED    FULL           container parsed with bounds/CRC checks, EVERY metadata section inspected
+  MEDIA_META_PARTIAL    NONE           parsed, but at least one metadata section was not inspected (listed in note)
   MEDIA_META_UNCHECKED  NONE           media type without a checker here (or ffprobe missing)
   UNVERIFIED            NONE           malformed, truncated, bomb, invalid encoding, macros, nested archive ...
 
@@ -27,10 +28,12 @@ from pathlib import Path, PurePosixPath
 TEXT_SCANNED = "TEXT_SCANNED"
 TEXT_SNIFFED = "TEXT_SNIFFED"
 MEDIA_META_CHECKED = "MEDIA_META_CHECKED"
+MEDIA_META_PARTIAL = "MEDIA_META_PARTIAL"
 MEDIA_META_UNCHECKED = "MEDIA_META_UNCHECKED"
 UNVERIFIED = "UNVERIFIED"
 FULL, NONE = "FULL", "NONE"
-LEVEL = {TEXT_SCANNED: FULL, TEXT_SNIFFED: FULL, MEDIA_META_CHECKED: FULL, MEDIA_META_UNCHECKED: NONE, UNVERIFIED: NONE}
+LEVEL = {TEXT_SCANNED: FULL, TEXT_SNIFFED: FULL, MEDIA_META_CHECKED: FULL, MEDIA_META_PARTIAL: NONE,
+         MEDIA_META_UNCHECKED: NONE, UNVERIFIED: NONE}
 
 MB = 1024 * 1024
 
@@ -71,6 +74,8 @@ DEFAULT_LIMITS = {
     "ooxml_max_uncompressed_bytes": 200 * MB,
     "ooxml_max_ratio": 200,               # uncompressed / compressed per member
     "sniff_max_bytes": 20 * MB,
+    "icc_max_bytes": 4 * MB,              # decompressed ICC profile
+    "bmff_max_box_bytes": 64 * MB,        # any MP4 box except mdat / any WAV chunk except data
 }
 
 
@@ -132,83 +137,28 @@ def scan_bytes_as_text(data: bytes, rel: str, allow: list, where: str = ""):
     return True, enc, scan_lines(text.splitlines(), rel, allow, where=where)
 
 
-# ---------------------------------------------------------------- EXIF (TIFF) parser
-EXIF_TEXT_TAGS = {0x010E: "ImageDescription", 0x010F: "Make", 0x0110: "Model", 0x0131: "Software",
-                  0x013B: "Artist", 0x8298: "Copyright", 0x9286: "UserComment", 0xA430: "CameraOwnerName",
-                  0xA431: "BodySerialNumber", 0x9C9B: "XPTitle", 0x9C9C: "XPComment", 0x9C9D: "XPAuthor",
-                  0x9C9E: "XPKeywords", 0x9C9F: "XPSubject"}
-TYPE_SIZE = {1: 1, 2: 1, 3: 2, 4: 4, 5: 8, 6: 1, 7: 1, 8: 2, 9: 4, 10: 8, 11: 4, 12: 8}
+# ---------------------------------------------------------------- inspection context
+class Ctx:
+    """Collects metadata sections that exist in a file but were NOT inspected. Any entry -> NONE."""
+
+    def __init__(self):
+        self.uninspected: list[str] = []
+
+    def skip(self, what: str):
+        if what not in self.uninspected:
+            self.uninspected.append(what)
 
 
-def parse_exif(tiff: bytes) -> dict:
-    """Bounds-checked TIFF/EXIF walk. Returns {"texts": [(tag, str)], "gps_entries": int}."""
-    if len(tiff) < 8:
-        raise Malformed("EXIF too short")
-    bo = tiff[:2]
-    if bo == b"II":
-        e = "<"
-    elif bo == b"MM":
-        e = ">"
-    else:
-        raise Malformed("bad EXIF byte order")
-    if struct.unpack(e + "H", tiff[2:4])[0] != 42:
-        raise Malformed("bad TIFF magic")
-    out = {"texts": [], "gps_entries": 0}
-    seen = set()
-    todo = [(struct.unpack(e + "I", tiff[4:8])[0], "IFD0")]
-    while todo:
-        off, kind = todo.pop()
-        if off in seen or len(seen) > 64:
-            continue
-        seen.add(off)
-        if off + 2 > len(tiff):
-            raise Malformed(f"{kind} offset out of bounds")
-        n = struct.unpack(e + "H", tiff[off:off + 2])[0]
-        if n > 1000 or off + 2 + n * 12 + 4 > len(tiff):
-            raise Malformed(f"{kind} entry table out of bounds")
-        if kind == "GPS":
-            out["gps_entries"] += n
-        for i in range(n):
-            p = off + 2 + i * 12
-            tag, typ, cnt = struct.unpack(e + "HHI", tiff[p:p + 8])
-            size = TYPE_SIZE.get(typ, 0) * cnt
-            if size <= 4:
-                raw = tiff[p + 8:p + 8 + size]
-            else:
-                voff = struct.unpack(e + "I", tiff[p + 8:p + 12])[0]
-                if voff + size > len(tiff):
-                    raise Malformed(f"{kind} tag {tag:#06x} value out of bounds")
-                raw = tiff[voff:voff + size]
-            if tag == 0x8769 and typ == 4:
-                todo.append((struct.unpack(e + "I", tiff[p + 8:p + 12])[0], "EXIF"))
-            elif tag == 0x8825 and typ == 4:
-                todo.append((struct.unpack(e + "I", tiff[p + 8:p + 12])[0], "GPS"))
-            elif tag in EXIF_TEXT_TAGS and raw:
-                if tag >= 0x9C9B:  # XP* tags: UTF-16LE
-                    txt = raw.decode("utf-16-le", "ignore")
-                elif tag == 0x9286:  # UserComment: 8-byte charset header
-                    txt = raw[8:].decode("utf-16" if raw[:8].startswith(b"UNICODE") else "latin-1", "ignore")
-                else:
-                    txt = raw.decode("latin-1")
-                out["texts"].append((EXIF_TEXT_TAGS[tag], txt.strip("\x00 ")))
-        nxt = struct.unpack(e + "I", tiff[off + 2 + n * 12:off + 6 + n * 12])[0]
-        if nxt and kind == "IFD0":
-            todo.append((nxt, "IFD1"))
-    return out
+def printable_runs(b: bytes, minlen: int = 4) -> list[str]:
+    return [s.decode("ascii") for s in re.findall(rb"[\x20-\x7e]{%d,}" % minlen, b)]
 
 
-def exif_findings(tiff: bytes, rel: str, allow: list, where: str) -> list:
-    ex = parse_exif(tiff)
-    found = []
-    if ex["gps_entries"]:
-        found.append({"path": rel, "line": 0, "rule": "exif_gps_location", "kind": "personal_data",
-                      "sample": f"{ex['gps_entries']} GPS tags", "location": where})
-    for tag, txt in ex["texts"]:
-        found += scan_lines(txt.splitlines(), rel, allow, where=f"{where} {tag}")
-    return found
+def _need(cond: bool, msg: str):
+    if not cond:
+        raise Malformed(msg)
 
 
-# ---------------------------------------------------------------- PNG
+# ---------------------------------------------------------------- bounded zlib
 def _bounded_inflate(data: bytes, limit: int) -> bytes:
     d = zlib.decompressobj()
     try:
@@ -219,31 +169,321 @@ def _bounded_inflate(data: bytes, limit: int) -> bytes:
         raise Malformed(f"decompressed metadata exceeds {limit} bytes (possible decompression bomb)")
     if not d.eof:
         raise Malformed("truncated zlib stream")
+    if d.unused_data:
+        raise Malformed(f"{len(d.unused_data)} bytes of unused data after the zlib stream")
     return out
 
 
-def check_png(data: bytes, rel: str, allow: list, lim: dict) -> list:
-    if not data.startswith(b"\x89PNG\r\n\x1a\n"):
-        raise Malformed("not a PNG signature")
+# ---------------------------------------------------------------- ICC profiles
+ICC_NUMERIC = {b"XYZ ", b"curv", b"para", b"sf32", b"mft1", b"mft2", b"mAB ", b"mBA ", b"chrm", b"sig ", b"dtim",
+               b"meas", b"view", b"uf32", b"ui08", b"ui16", b"ui32", b"ui64", b"vcgt", b"cicp", b"mpet", b"clro"}
+
+
+def check_icc(prof: bytes, rel: str, allow: list, lim: dict, ctx: Ctx, where: str) -> list:
+    _need(len(prof) >= 132, f"{where}: ICC profile too short")
+    _need(struct.unpack(">I", prof[:4])[0] == len(prof), f"{where}: ICC size field != data size")
+    _need(prof[36:40] == b"acsp", f"{where}: ICC signature missing")
+    n = struct.unpack(">I", prof[128:132])[0]
+    _need(n <= 500 and 132 + 12 * n <= len(prof), f"{where}: ICC tag table out of bounds")
+    texts = []
+    for i in range(n):
+        sig, off, sz = struct.unpack(">4sII", prof[132 + 12 * i:144 + 12 * i])
+        _need(sz >= 8 and off + sz <= len(prof), f"{where}: ICC tag {sig!r} out of bounds")
+        body = prof[off:off + sz]
+        t = body[:4]
+        if t == b"desc":
+            _need(sz >= 12, f"{where}: ICC desc too short")
+            cnt = struct.unpack(">I", body[8:12])[0]
+            _need(12 + cnt + 8 <= sz, f"{where}: ICC desc ascii out of bounds")
+            texts.append(body[12:12 + cnt].rstrip(b"\x00").decode("latin-1"))
+            u = 12 + cnt
+            ucnt = struct.unpack(">I", body[u + 4:u + 8])[0]
+            _need(u + 8 + 2 * ucnt <= sz, f"{where}: ICC desc unicode out of bounds")
+            if ucnt:
+                try:
+                    texts.append(body[u + 8:u + 8 + 2 * ucnt].decode("utf-16-be").rstrip("\x00"))
+                except UnicodeDecodeError:
+                    raise Malformed(f"{where}: ICC desc unicode not valid UTF-16")
+        elif t == b"text":
+            texts.append(body[8:].rstrip(b"\x00").decode("latin-1"))
+        elif t == b"mluc":
+            _need(sz >= 16, f"{where}: ICC mluc too short")
+            nrec, rsz = struct.unpack(">II", body[8:16])
+            _need(rsz == 12 and 16 + nrec * 12 <= sz, f"{where}: ICC mluc records out of bounds")
+            for k in range(nrec):
+                ln, o = struct.unpack(">II", body[16 + 12 * k + 4:16 + 12 * k + 12])
+                _need(o + ln <= sz and ln % 2 == 0, f"{where}: ICC mluc string out of bounds")
+                try:
+                    texts.append(body[o:o + ln].decode("utf-16-be"))
+                except UnicodeDecodeError:
+                    raise Malformed(f"{where}: ICC mluc string not valid UTF-16")
+        elif t in (b"clrt", b"ncl2"):
+            texts += printable_runs(body[8:], 1)
+        elif t not in ICC_NUMERIC:
+            ctx.skip(f"{where} ICC tag type {t!r}")
+    return scan_lines([x for s in texts for x in s.splitlines()], rel, allow, where=f"{where} ICC")
+
+
+# ---------------------------------------------------------------- CBOR (RFC 8949), bounded
+def check_cbor(b: bytes, rel: str, allow: list, where: str) -> list:
+    texts, state = [], {"items": 0}
+
+    def item(pos: int, depth: int) -> int:
+        _need(depth <= 64, f"{where}: CBOR nested too deep")
+        state["items"] += 1
+        _need(state["items"] <= 200_000, f"{where}: too many CBOR items")
+        _need(pos < len(b), f"{where}: CBOR truncated")
+        ib = b[pos]; mt, ai = ib >> 5, ib & 31; pos += 1
+
+        def arg(pos):
+            if ai < 24:
+                return ai, pos
+            if ai in (24, 25, 26, 27):
+                k = 1 << (ai - 24)
+                _need(pos + k <= len(b), f"{where}: CBOR truncated")
+                return int.from_bytes(b[pos:pos + k], "big"), pos + k
+            if ai == 31 and mt in (2, 3, 4, 5, 7):
+                return None, pos
+            raise Malformed(f"{where}: CBOR reserved additional info {ai}")
+
+        if mt == 7:
+            if ai == 31:
+                raise Malformed(f"{where}: unexpected CBOR break")
+            _, pos = arg(pos)
+            return pos
+        n, pos = arg(pos)
+        if mt in (0, 1):
+            return pos
+        if mt in (2, 3):
+            chunks = []
+            if n is None:
+                while True:
+                    _need(pos < len(b), f"{where}: CBOR indefinite string truncated")
+                    if b[pos] == 0xFF:
+                        pos += 1; break
+                    _need(b[pos] >> 5 == mt and b[pos] & 31 != 31, f"{where}: bad CBOR string chunk")
+                    sub_ai = b[pos] & 31
+                    ln, p2 = (sub_ai, pos + 1) if sub_ai < 24 else (int.from_bytes(b[pos + 1:pos + 1 + (1 << (sub_ai - 24))], "big"), pos + 1 + (1 << (sub_ai - 24)))
+                    _need(p2 + ln <= len(b), f"{where}: CBOR string out of bounds")
+                    chunks.append(b[p2:p2 + ln]); pos = p2 + ln
+            else:
+                _need(pos + n <= len(b), f"{where}: CBOR string out of bounds")
+                chunks.append(b[pos:pos + n]); pos += n
+            raw = b"".join(chunks)
+            if mt == 3:
+                try:
+                    texts.append(raw.decode("utf-8"))
+                except UnicodeDecodeError:
+                    raise Malformed(f"{where}: CBOR text string not valid UTF-8")
+            else:
+                texts.extend(printable_runs(raw))  # hashes, DER certificates, signatures: names in DER are plain text
+            return pos
+        if mt == 6:
+            return item(pos, depth + 1)
+        count = None if n is None else (n if mt == 4 else 2 * n)
+        if count is None:
+            while True:
+                _need(pos < len(b), f"{where}: CBOR indefinite container truncated")
+                if b[pos] == 0xFF:
+                    return pos + 1
+                pos = item(pos, depth + 1)
+        _need(count <= len(b), f"{where}: CBOR container count larger than data")
+        for _ in range(count):
+            pos = item(pos, depth + 1)
+        return pos
+
+    end = item(0, 0)
+    _need(end == len(b), f"{where}: {len(b) - end} bytes after the CBOR item")
+    return scan_lines([x for s in texts for x in s.splitlines()], rel, allow, where=f"{where} CBOR")
+
+
+# ---------------------------------------------------------------- JUMBF / C2PA (ISO 19566-5)
+def check_jumbf(data: bytes, rel: str, allow: list, lim: dict, ctx: Ctx, where: str, depth: int = 0) -> list:
+    _need(depth <= 32, f"{where}: JUMBF nested too deep")
+    pos, found = 0, []
+    while pos < len(data):
+        _need(pos + 8 <= len(data), f"{where}: JUMBF box header truncated")
+        lbox, tbox = struct.unpack(">I4s", data[pos:pos + 8]); h = 8
+        if lbox == 1:
+            _need(pos + 16 <= len(data), f"{where}: JUMBF XLBox truncated")
+            lbox = struct.unpack(">Q", data[pos + 8:pos + 16])[0]; h = 16
+        elif lbox == 0:
+            lbox = len(data) - pos
+        _need(lbox >= h and pos + lbox <= len(data), f"{where}: JUMBF box {tbox!r} out of bounds")
+        body = data[pos + h:pos + lbox]
+        w = f"{where}/{tbox.decode('latin-1')}"
+        if tbox == b"jumb":
+            found += check_jumbf(body, rel, allow, lim, ctx, where, depth + 1)
+        elif tbox == b"jumd":
+            _need(len(body) >= 17, f"{w}: description too short")
+            tog, p = body[16], 17
+            if tog & 0x02:
+                e = body.find(b"\x00", p)
+                _need(e >= 0, f"{w}: label not terminated")
+                try:
+                    found += scan_lines([body[p:e].decode("utf-8")], rel, allow, where=f"{w} label")
+                except UnicodeDecodeError:
+                    raise Malformed(f"{w}: label not valid UTF-8")
+                p = e + 1
+            if tog & 0x04:
+                p += 4
+            if tog & 0x08:
+                p += 32
+            _need(p <= len(body), f"{w}: description fields out of bounds")
+            if tog & 0x10:
+                found += check_jumbf(body[p:], rel, allow, lim, ctx, w, depth + 1)
+            else:
+                _need(p == len(body), f"{w}: {len(body) - p} unexpected bytes")
+        elif tbox in (b"json", b"xml "):
+            ok, enc, f = scan_bytes_as_text(body, rel, allow, w)
+            _need(ok, f"{w}: not decodable ({enc})")
+            found += f
+        elif tbox == b"cbor":
+            found += check_cbor(body, rel, allow, w)
+        elif tbox == b"bfdb":
+            _need(len(body) >= 2, f"{w}: too short")
+            found += scan_lines(printable_runs(body[1:], 1), rel, allow, where=w)
+        elif tbox == b"bidb":
+            if body.startswith(b"\x89PNG\r\n\x1a\n"):
+                found += check_png(body, rel, allow, lim, ctx, depth + 1)
+            elif body.startswith(b"\xff\xd8"):
+                found += check_jpeg(body, rel, allow, lim, ctx, depth + 1)
+            else:
+                ctx.skip(f"{w} embedded file of unknown type")
+        elif tbox == b"c2sh":
+            pass  # salt: random bytes by definition
+        elif tbox in (b"free", b"skip"):
+            if body.strip(b"\x00"):
+                ctx.skip(f"{w} non-zero padding")
+        else:
+            ctx.skip(f"{w} box not inspected")
+        pos += lbox
+    return found
+
+
+# ---------------------------------------------------------------- EXIF (TIFF) parser
+TYPE_SIZE = {1: 1, 2: 1, 3: 2, 4: 4, 5: 8, 6: 1, 7: 1, 8: 2, 9: 4, 10: 8, 11: 4, 12: 8, 13: 4}
+EXIF_UNDEF_NUMERIC = {0x9000, 0xA000, 0x9101, 0xA300, 0xA301, 0xA302, 0x8828, 0xA20C, 0xA40B, 0x0002, 0x9214}
+XP_TAGS = {0x9C9B: "XPTitle", 0x9C9C: "XPComment", 0x9C9D: "XPAuthor", 0x9C9E: "XPKeywords", 0x9C9F: "XPSubject"}
+IFD_POINTERS = {0x8769: "EXIF", 0x8825: "GPS", 0xA005: "INTEROP", 0x014A: "SUBIFD"}
+
+
+def _charset_text(raw: bytes, e: str, what: str, ctx: Ctx, where: str):
+    """UserComment / GPSProcessingMethod style value: 8-byte charset header + data."""
+    head, val = raw[:8], raw[8:]
+    if head.startswith(b"ASCII"):
+        return val.rstrip(b"\x00 ").decode("latin-1")
+    if head.startswith(b"UNICODE"):
+        val = val.rstrip(b"\x00") if len(val.rstrip(b"\x00")) % 2 == 0 else val.rstrip(b"\x00") + b"\x00"
+        if len(val) % 2:
+            raise Malformed(f"{where} {what}: UTF-16 value has odd length")
+        try:
+            return val.decode("utf-16-le" if e == "<" else "utf-16-be")
+        except UnicodeDecodeError:
+            raise Malformed(f"{where} {what}: invalid UTF-16")
+    if head == b"\x00" * 8 or not head:
+        return val.rstrip(b"\x00 ").decode("latin-1")
+    ctx.skip(f"{where} {what} charset {head[:5]!r}")
+    return ""
+
+
+def exif_findings(tiff: bytes, rel: str, allow: list, where: str, lim: dict, ctx: Ctx, depth: int = 0) -> list:
+    """Bounds-checked TIFF/EXIF walk over IFD0/IFD1/EXIF/GPS/INTEROP/SubIFDs. Every ASCII value, XP* (UTF-16),
+    UserComment, XMP, ICC and the IFD1 JPEG thumbnail are inspected; MakerNote and unknown UNDEFINED blobs
+    are recorded as not inspected."""
+    _need(len(tiff) >= 8, f"{where}: EXIF too short")
+    e = {b"II": "<", b"MM": ">"}.get(tiff[:2])
+    _need(e is not None, f"{where}: bad EXIF byte order")
+    _need(struct.unpack(e + "H", tiff[2:4])[0] == 42, f"{where}: bad TIFF magic")
+    texts, found, gps, seen = [], [], 0, set()
+    todo = [(struct.unpack(e + "I", tiff[4:8])[0], "IFD0")]
+    thumb = {}
+    while todo:
+        off, kind = todo.pop()
+        if off in seen:
+            continue
+        _need(len(seen) < 64, f"{where}: too many IFDs")
+        seen.add(off)
+        _need(off + 2 <= len(tiff), f"{where}: {kind} offset out of bounds")
+        n = struct.unpack(e + "H", tiff[off:off + 2])[0]
+        _need(n <= 1000 and off + 2 + n * 12 + 4 <= len(tiff), f"{where}: {kind} entry table out of bounds")
+        if kind == "GPS":
+            gps += n
+        for i in range(n):
+            p = off + 2 + i * 12
+            tag, typ, cnt = struct.unpack(e + "HHI", tiff[p:p + 8])
+            _need(typ in TYPE_SIZE, f"{where}: {kind} tag {tag:#06x} has unknown type {typ}")
+            size = TYPE_SIZE[typ] * cnt
+            if size <= 4:
+                raw = tiff[p + 8:p + 8 + size]
+            else:
+                voff = struct.unpack(e + "I", tiff[p + 8:p + 12])[0]
+                _need(voff + size <= len(tiff), f"{where}: {kind} tag {tag:#06x} value out of bounds")
+                raw = tiff[voff:voff + size]
+            if tag in IFD_POINTERS and typ in (4, 13) and kind in ("IFD0", "EXIF", "IFD1"):
+                for k in range(cnt):
+                    todo.append((struct.unpack(e + "I", raw[4 * k:4 * k + 4])[0], IFD_POINTERS[tag]))
+            elif typ == 2:
+                texts.append((f"{kind} {tag:#06x}", raw.rstrip(b"\x00").decode("latin-1")))
+            elif tag in XP_TAGS and kind == "IFD0":
+                _need(len(raw) % 2 == 0, f"{where}: {XP_TAGS[tag]} UTF-16 value has odd length")
+                try:
+                    texts.append((XP_TAGS[tag], raw.decode("utf-16-le").rstrip("\x00")))
+                except UnicodeDecodeError:
+                    raise Malformed(f"{where}: {XP_TAGS[tag]} invalid UTF-16")
+            elif (tag == 0x9286 and kind == "EXIF") or (tag in (0x001B, 0x001C) and kind == "GPS"):
+                texts.append((f"{kind} {tag:#06x}", _charset_text(raw, e, f"tag {tag:#06x}", ctx, where)))
+            elif tag == 0x927C:
+                ctx.skip(f"{where} MakerNote (vendor binary)")
+            elif tag == 0x02BC:  # XMP packet
+                ok, enc, f = scan_bytes_as_text(raw, rel, allow, f"{where} XMP")
+                _need(ok, f"{where}: XMP not decodable ({enc})")
+                found += f
+            elif tag == 0x8773:  # ICC profile
+                found += check_icc(raw, rel, allow, lim, ctx, f"{where} ICC")
+            elif tag == 0x83BB:
+                ctx.skip(f"{where} IPTC block")
+            elif tag in (0x0201, 0x0202) and kind == "IFD1" and typ in (3, 4):
+                thumb[tag] = struct.unpack(e + ("I" if typ == 4 else "H"), raw[:TYPE_SIZE[typ]])[0]
+            elif typ == 7 and size > 4 and tag not in EXIF_UNDEF_NUMERIC:
+                ctx.skip(f"{where} {kind} UNDEFINED tag {tag:#06x}")
+        nxt = struct.unpack(e + "I", tiff[off + 2 + n * 12:off + 6 + n * 12])[0]
+        if nxt and kind == "IFD0":
+            todo.append((nxt, "IFD1"))
+    if 0x0201 in thumb:
+        o, ln = thumb[0x0201], thumb.get(0x0202, 0)
+        _need(ln and o + ln <= len(tiff), f"{where}: thumbnail out of bounds")
+        found += check_jpeg(tiff[o:o + ln], rel, allow, lim, ctx, depth + 1)
+    if gps:
+        found.append({"path": rel, "line": 0, "rule": "exif_gps_location", "kind": "personal_data",
+                      "sample": f"{gps} GPS tags", "location": where})
+    for tag, txt in texts:
+        found += scan_lines(txt.splitlines(), rel, allow, where=f"{where} {tag}")
+    return found
+
+
+# ---------------------------------------------------------------- PNG
+PNG_NO_TEXT = {"IHDR", "PLTE", "IDAT", "IEND", "tRNS", "cHRM", "gAMA", "sBIT", "sRGB", "bKGD", "hIST", "pHYs",
+               "tIME", "cICP", "mDCV", "mDCv", "cLLI", "cLLi", "acTL", "fcTL", "fdAT", "sCAL", "oFFs"}
+
+
+def check_png(data: bytes, rel: str, allow: list, lim: dict, ctx: Ctx, depth: int = 0) -> list:
+    _need(depth <= 4, "embedded images nested too deep")
+    _need(data.startswith(b"\x89PNG\r\n\x1a\n"), "not a PNG signature")
     pos, first, total_meta, found = 8, True, 0, []
     while True:
-        if pos + 8 > len(data):
-            raise Malformed("truncated PNG: chunk header missing (no IEND)")
+        _need(pos + 8 <= len(data), "truncated PNG: chunk header missing (no IEND)")
         length, ctype = struct.unpack(">I4s", data[pos:pos + 8])
-        if length > lim["png_max_chunk_bytes"] or length > 0x7FFFFFFF:
-            raise Malformed(f"chunk length {length} over limit")
-        if not re.fullmatch(rb"[A-Za-z]{4}", ctype):
-            raise Malformed(f"invalid chunk type {ctype!r}")
+        _need(length <= lim["png_max_chunk_bytes"] and length <= 0x7FFFFFFF, f"chunk length {length} over limit")
+        _need(re.fullmatch(rb"[A-Za-z]{4}", ctype) is not None, f"invalid chunk type {ctype!r}")
         end = pos + 12 + length
-        if end > len(data):
-            raise Malformed(f"chunk {ctype.decode()} runs past end of file")
+        _need(end <= len(data), f"chunk {ctype.decode()} runs past end of file")
         body = data[pos + 8:pos + 8 + length]
         crc = struct.unpack(">I", data[pos + 8 + length:end])[0]
         if zlib.crc32(ctype + body) & 0xFFFFFFFF != crc:
             raise Malformed(f"CRC mismatch in chunk {ctype.decode()}")
         t = ctype.decode()
-        if first and t != "IHDR":
-            raise Malformed("first chunk is not IHDR")
+        _need(not first or t == "IHDR", "first chunk is not IHDR")
         first = False
         text = None
         if t == "tEXt":
@@ -251,117 +491,393 @@ def check_png(data: bytes, rel: str, allow: list, lim: dict) -> list:
             text = k.decode("latin-1") + ": " + v.decode("latin-1")
         elif t == "zTXt":
             k, _, rest = body.partition(b"\x00")
-            if not rest or rest[0] != 0:
-                raise Malformed("zTXt: unknown compression method")
+            _need(bool(rest) and rest[0] == 0, "zTXt: unknown compression method")
             text = k.decode("latin-1") + ": " + _bounded_inflate(rest[1:], lim["meta_max_decompressed_bytes"]).decode("latin-1")
         elif t == "iTXt":
             k, _, rest = body.partition(b"\x00")
-            if len(rest) < 2:
-                raise Malformed("iTXt too short")
+            _need(len(rest) >= 2, "iTXt too short")
             flag, method, rest = rest[0], rest[1], rest[2:]
-            _lang, _, rest = rest.partition(b"\x00")
-            _tkey, _, txt = rest.partition(b"\x00")
+            lang, _, rest = rest.partition(b"\x00")
+            tkey, _, txt = rest.partition(b"\x00")
             if flag:
-                if method != 0:
-                    raise Malformed("iTXt: unknown compression method")
+                _need(method == 0, "iTXt: unknown compression method")
                 txt = _bounded_inflate(txt, lim["meta_max_decompressed_bytes"])
             try:
-                text = k.decode("latin-1") + ": " + txt.decode("utf-8")
+                text = k.decode("latin-1") + ": " + lang.decode("ascii") + " " + tkey.decode("utf-8") + " " + txt.decode("utf-8")
             except UnicodeDecodeError:
                 raise Malformed("iTXt text is not valid UTF-8")
         elif t == "eXIf":
-            found += exif_findings(body, rel, allow, "PNG eXIf")
+            found += exif_findings(body, rel, allow, "PNG eXIf", lim, ctx, depth)
+        elif t == "iCCP":
+            name, _, rest = body.partition(b"\x00")
+            _need(bool(rest) and rest[0] == 0, "iCCP: unknown compression method")
+            found += scan_lines([name.decode("latin-1")], rel, allow, where="PNG iCCP name")
+            found += check_icc(_bounded_inflate(rest[1:], lim["icc_max_bytes"]), rel, allow, lim, ctx, "PNG iCCP")
+        elif t == "sPLT":
+            found += scan_lines([body.partition(b"\x00")[0].decode("latin-1")], rel, allow, where="PNG sPLT name")
+        elif t == "pCAL":
+            text = " ".join(x.decode("latin-1") for x in body.split(b"\x00"))
+        elif t == "caBX":
+            found += check_jumbf(body, rel, allow, lim, ctx, "PNG caBX (C2PA)")
+        elif t not in PNG_NO_TEXT:
+            ctx.skip(f"PNG chunk {t}")
         if text is not None:
             total_meta += len(text)
-            if total_meta > lim["meta_max_total_bytes"]:
-                raise Malformed("total PNG text metadata over limit")
+            _need(total_meta <= lim["meta_max_total_bytes"], "total PNG text metadata over limit")
             found += scan_lines(text.splitlines(), rel, allow, where=f"PNG {t} chunk")
         pos = end
         if t == "IEND":
-            if pos != len(data):
-                raise Malformed(f"{len(data) - pos} bytes of trailing data after IEND")
+            _need(pos == len(data), f"{len(data) - pos} bytes of trailing data after IEND")
             return found
 
 
 # ---------------------------------------------------------------- JPEG
-def check_jpeg(data: bytes, rel: str, allow: list, lim: dict) -> list:
-    if not data.startswith(b"\xff\xd8"):
-        raise Malformed("not a JPEG (no SOI)")
+def check_jpeg(data: bytes, rel: str, allow: list, lim: dict, ctx: Ctx, depth: int = 0) -> list:
+    _need(depth <= 4, "embedded images nested too deep")
+    _need(data.startswith(b"\xff\xd8"), "not a JPEG (no SOI)")
     pos, found, total = 2, [], 0
+    icc, xmp_ext, jp = {}, {}, {}
+
+    def finish():
+        out = []
+        if icc:
+            cnt = {c for c, _ in icc.values()}
+            _need(len(cnt) == 1 and sorted(icc) == list(range(1, cnt.pop() + 1)), "JPEG ICC profile chunks incomplete")
+            out += check_icc(b"".join(icc[k][1] for k in sorted(icc)), rel, allow, lim, ctx, "JPEG APP2 ICC")
+        for guid, (full, pieces) in xmp_ext.items():
+            buf = bytearray(full); covered = 0
+            for off, d in sorted(pieces):
+                _need(off == covered and off + len(d) <= full, "JPEG extended XMP chunks overlap or leave gaps")
+                buf[off:off + len(d)] = d; covered += len(d)
+            _need(covered == full, "JPEG extended XMP incomplete")
+            ok, enc, f = scan_bytes_as_text(bytes(buf), rel, allow, "JPEG extended XMP")
+            _need(ok, f"extended XMP not decodable ({enc})")
+            out += f
+        for en, segs in jp.items():
+            seqs = sorted(segs)
+            _need(seqs == list(range(seqs[0], seqs[0] + len(seqs))), "JPEG APP11 JUMBF segments incomplete")
+            payload = segs[seqs[0]] + b"".join(segs[z][8:] for z in seqs[1:])
+            out += check_jumbf(payload, rel, allow, lim, ctx, "JPEG APP11 (C2PA)")
+        return out
+
     while True:
-        if pos + 4 > len(data):
-            raise Malformed("truncated JPEG before SOS/EOI")
-        if data[pos] != 0xFF:
-            raise Malformed(f"expected marker at {pos}")
+        _need(pos + 4 <= len(data), "truncated JPEG before SOS/EOI")
+        _need(data[pos] == 0xFF, f"expected marker at {pos}")
         marker = data[pos + 1]
-        if marker == 0xFF:  # fill byte
-            pos += 1
-            continue
-        if marker == 0xD9:  # EOI without image data
-            return found
+        if marker == 0xFF:
+            pos += 1; continue
+        if marker == 0xD9:
+            return found + finish()
         if 0xD0 <= marker <= 0xD7 or marker == 0x01:
-            pos += 2
-            continue
+            pos += 2; continue
         seglen = struct.unpack(">H", data[pos + 2:pos + 4])[0]
-        if seglen < 2 or pos + 2 + seglen > len(data):
-            raise Malformed(f"segment {marker:#04x} length out of bounds")
+        _need(seglen >= 2 and pos + 2 + seglen <= len(data), f"segment {marker:#04x} length out of bounds")
         seg = data[pos + 4:pos + 2 + seglen]
-        if marker == 0xE1 and seg.startswith(b"Exif\x00\x00"):
-            found += exif_findings(seg[6:], rel, allow, "JPEG APP1 EXIF")
+        if marker == 0xE0:
+            if seg.startswith(b"JFXX\x00") and len(seg) > 5 and seg[5] == 0x10:
+                found += check_jpeg(seg[6:], rel, allow, lim, ctx, depth + 1)
+            elif not (seg.startswith(b"JFIF\x00") or seg.startswith(b"JFXX\x00")):
+                ctx.skip("JPEG APP0 (not JFIF)")
+        elif marker == 0xE1 and seg.startswith(b"Exif\x00\x00"):
+            found += exif_findings(seg[6:], rel, allow, "JPEG APP1 EXIF", lim, ctx, depth)
         elif marker == 0xE1 and seg.startswith(b"http://ns.adobe.com/xap/1.0/\x00"):
-            xmp = seg[29:]
-            total += len(xmp)
-            ok, enc, f = scan_bytes_as_text(xmp, rel, allow, "JPEG XMP")
-            if not ok:
-                raise Malformed(f"XMP not decodable ({enc})")
+            total += len(seg)
+            ok, enc, f = scan_bytes_as_text(seg[29:], rel, allow, "JPEG XMP")
+            _need(ok, f"XMP not decodable ({enc})")
             found += f
+        elif marker == 0xE1 and seg.startswith(b"http://ns.adobe.com/xmp/extension/\x00"):
+            h = seg[35:]
+            _need(len(h) >= 40, "extended XMP header too short")
+            guid, full, off = h[:32], struct.unpack(">I", h[32:36])[0], struct.unpack(">I", h[36:40])[0]
+            _need(full <= lim["meta_max_total_bytes"], "extended XMP over limit")
+            xmp_ext.setdefault(guid, (full, []))[1].append((off, h[40:]))
+            total += len(h)
+        elif marker == 0xE2 and seg.startswith(b"ICC_PROFILE\x00"):
+            _need(len(seg) >= 14, "ICC chunk too short")
+            _need(seg[12] not in icc, "duplicate ICC chunk")
+            icc[seg[12]] = (seg[13], seg[14:])
+            total += len(seg)
+        elif marker == 0xEB and seg.startswith(b"JP"):
+            _need(len(seg) >= 8, "APP11 JUMBF segment too short")
+            en, z = struct.unpack(">HI", seg[2:8])
+            _need(z not in jp.get(en, {}), "duplicate APP11 segment")
+            jp.setdefault(en, {})[z] = seg[8:]
+            total += len(seg)
+        elif marker == 0xEE and seg.startswith(b"Adobe"):
+            pass  # fixed colour-transform flags
         elif marker == 0xFE:
             total += len(seg)
             found += scan_lines(seg.decode("latin-1").splitlines(), rel, allow, where="JPEG COM")
-        elif 0xE2 <= marker <= 0xEF or marker == 0xE0:
-            # other APPn: scan printable strings so no text metadata passes unseen
-            strs = [s.decode("ascii") for s in re.findall(rb"[\x20-\x7e]{6,}", seg)]
-            found += scan_lines(strs, rel, allow, where=f"JPEG APP{marker - 0xE0}")
-        if total > lim["meta_max_total_bytes"]:
-            raise Malformed("JPEG metadata over limit")
-        if marker == 0xDA:  # SOS: entropy-coded data follows, metadata section finished
-            if not data.rstrip(b"\x00").endswith(b"\xff\xd9"):
-                raise Malformed("JPEG has no EOI at end (truncated or trailing data)")
-            return found
+        elif 0xE0 <= marker <= 0xEF:
+            ctx.skip(f"JPEG APP{marker - 0xE0} {printable_runs(seg[:20], 2)[:1]}")
+        _need(total <= lim["meta_max_total_bytes"], "JPEG metadata over limit")
+        if marker == 0xDA:
+            _need(data.rstrip(b"\x00").endswith(b"\xff\xd9"), "JPEG has no EOI at end (truncated or trailing data)")
+            return found + finish()
         pos += 2 + seglen
 
 
 # ---------------------------------------------------------------- WEBP (RIFF)
-def check_webp(data: bytes, rel: str, allow: list, lim: dict) -> list:
-    if len(data) < 12 or data[:4] != b"RIFF" or data[8:12] != b"WEBP":
-        raise Malformed("not a RIFF/WEBP file")
+def check_webp(data: bytes, rel: str, allow: list, lim: dict, ctx: Ctx) -> list:
+    _need(len(data) >= 12 and data[:4] == b"RIFF" and data[8:12] == b"WEBP", "not a RIFF/WEBP file")
     riff_size = struct.unpack("<I", data[4:8])[0]
-    if riff_size + 8 != len(data):
-        raise Malformed(f"RIFF size {riff_size + 8} != file size {len(data)}")
+    _need(riff_size + 8 == len(data), f"RIFF size {riff_size + 8} != file size {len(data)}")
     pos, found, seen_img = 12, [], False
     while pos < len(data):
-        if pos + 8 > len(data):
-            raise Malformed("truncated WEBP chunk header")
+        _need(pos + 8 <= len(data), "truncated WEBP chunk header")
         fourcc, size = data[pos:pos + 4], struct.unpack("<I", data[pos + 4:pos + 8])[0]
         end = pos + 8 + size + (size & 1)
-        if pos + 8 + size > len(data):
-            raise Malformed(f"chunk {fourcc!r} runs past end of file")
+        _need(pos + 8 + size <= len(data), f"chunk {fourcc!r} runs past end of file")
         body = data[pos + 8:pos + 8 + size]
         if fourcc == b"EXIF":
-            tiff = body[6:] if body.startswith(b"Exif\x00\x00") else body
-            found += exif_findings(tiff, rel, allow, "WEBP EXIF")
+            found += exif_findings(body[6:] if body.startswith(b"Exif\x00\x00") else body, rel, allow, "WEBP EXIF", lim, ctx)
         elif fourcc == b"XMP ":
             ok, enc, f = scan_bytes_as_text(body, rel, allow, "WEBP XMP")
-            if not ok:
-                raise Malformed(f"XMP not decodable ({enc})")
+            _need(ok, f"XMP not decodable ({enc})")
             found += f
-        elif fourcc in (b"VP8 ", b"VP8L", b"VP8X", b"ANIM", b"ANMF", b"ICCP", b"ALPH"):
+        elif fourcc == b"ICCP":
+            found += check_icc(body, rel, allow, lim, ctx, "WEBP ICCP")
+        elif fourcc == b"C2PA":
+            found += check_jumbf(body, rel, allow, lim, ctx, "WEBP C2PA")
+        elif fourcc in (b"VP8 ", b"VP8L", b"VP8X", b"ANIM", b"ANMF", b"ALPH"):
             seen_img = seen_img or fourcc in (b"VP8 ", b"VP8L", b"ANMF")
         else:
             raise Malformed(f"unknown WEBP chunk {fourcc!r}")
         pos = end
-    if not seen_img:
-        raise Malformed("WEBP has no image chunk")
+    _need(seen_img, "WEBP has no image chunk")
+    return found
+
+
+# ---------------------------------------------------------------- ISO-BMFF (MP4/MOV/M4A)
+BMFF_CONTAINERS = {b"moov", b"trak", b"mdia", b"minf", b"stbl", b"edts", b"dinf", b"mvex", b"moof", b"traf",
+                   b"mfra", b"tref", b"sinf", b"schi", b"rinf", b"gmhd"}
+BMFF_STRUCT = {b"ftyp", b"mvhd", b"tkhd", b"mdhd", b"hdlr", b"vmhd", b"smhd", b"nmhd", b"sthd", b"hmhd", b"dref",
+               b"stsd", b"stts", b"ctts", b"stss", b"stsc", b"stsz", b"stz2", b"stco", b"co64", b"sbgp", b"sgpd",
+               b"sdtp", b"elst", b"mehd", b"trex", b"mfhd", b"tfhd", b"trun", b"tfdt", b"sidx", b"styp", b"pdin",
+               b"mfro", b"tfra", b"saiz", b"saio", b"subs", b"cslg", b"stps", b"iods", b"tmcd", b"gmin", b"text",
+               b"chap", b"frma", b"schm", b"tenc", b"pssh", b"load", b"clef", b"prof", b"enof", b"tapt", b"kind",
+               b"elng", b"txtC", b"leva", b"ssix", b"prft", b"emsg", b"fiel", b"colr", b"pasp", b"btrt"}
+UUID_C2PA = bytes.fromhex("d8fec3d61b0e483c92975828877ec481")
+UUID_XMP = bytes.fromhex("be7acfcb97a942e89c71999491e3afac")
+
+
+def _bmff_boxes(b: bytes, base_where: str):
+    pos = 0
+    while pos < len(b):
+        _need(pos + 8 <= len(b), f"{base_where}: box header truncated")
+        size, t = struct.unpack(">I4s", b[pos:pos + 8]); h = 8
+        if size == 1:
+            _need(pos + 16 <= len(b), f"{base_where}: largesize truncated")
+            size = struct.unpack(">Q", b[pos + 8:pos + 16])[0]; h = 16
+        elif size == 0:
+            size = len(b) - pos
+        _need(size >= h and pos + size <= len(b), f"{base_where}: box {t!r} out of bounds")
+        if t == b"uuid":
+            _need(size >= h + 16, f"{base_where}: uuid box too short")
+        yield t, b[pos + h:pos + size]
+        pos += size
+
+
+def _bmff_ilst_value(t: bytes, body: bytes, rel, allow, lim, ctx, where) -> list:
+    found = []
+    for dt_, db in _bmff_boxes(body, where):
+        if dt_ == b"data":
+            _need(len(db) >= 8, f"{where}: data box too short")
+            typ = struct.unpack(">I", db[:4])[0] & 0xFFFFFF
+            val = db[8:]
+            if typ == 1:
+                try:
+                    found += scan_lines(val.decode("utf-8").splitlines(), rel, allow, where=where)
+                except UnicodeDecodeError:
+                    raise Malformed(f"{where}: UTF-8 value invalid")
+            elif typ == 2:
+                try:
+                    found += scan_lines(val.decode("utf-16-be").splitlines(), rel, allow, where=where)
+                except UnicodeDecodeError:
+                    raise Malformed(f"{where}: UTF-16 value invalid")
+            elif typ == 13:
+                found += check_jpeg(val, rel, allow, lim, ctx, 1)
+            elif typ == 14:
+                found += check_png(val, rel, allow, lim, ctx, 1)
+            elif typ in (0, 21, 22, 23, 24, 65, 66, 67, 74, 75, 76, 77, 78):
+                found += scan_lines(printable_runs(val), rel, allow, where=where) if typ == 0 else []
+            else:
+                ctx.skip(f"{where} data type {typ}")
+        elif dt_ in (b"mean", b"name"):
+            found += scan_lines(printable_runs(db, 1), rel, allow, where=where)
+        else:
+            ctx.skip(f"{where} item box {dt_!r}")
+    return found
+
+
+def _bmff_walk(b: bytes, rel, allow, lim, ctx, where, depth=0) -> list:
+    _need(depth <= 16, f"{where}: boxes nested too deep")
+    found = []
+    for t, body in _bmff_boxes(b, where):
+        w = f"{where}/{t.decode('latin-1')}"
+        if t in BMFF_CONTAINERS:
+            found += _bmff_walk(body, rel, allow, lim, ctx, w, depth + 1)
+        elif t in BMFF_STRUCT:
+            found += scan_lines(printable_runs(body), rel, allow, where=w)  # handler names, compressor names, URLs
+        elif t in (b"mdat", b"idat"):
+            pass  # media payload, not a metadata section (see README limitations)
+        elif t in (b"free", b"skip", b"wide"):
+            found += scan_lines(printable_runs(body), rel, allow, where=w)
+        elif t == b"udta":
+            found += _bmff_udta(body, rel, allow, lim, ctx, w, depth + 1)
+        elif t == b"meta":
+            _need(len(body) >= 4, f"{w}: too short")
+            found += _bmff_meta(_meta_inner(body), rel, allow, lim, ctx, w, depth + 1)
+        elif t == b"uuid":
+            found += _bmff_uuid(body, rel, allow, lim, ctx, w)
+        else:
+            ctx.skip(f"MP4 box {w}")
+    return found
+
+
+def _meta_inner(body: bytes) -> bytes:
+    """ISO 'meta' is a full box (4 bytes version/flags); QuickTime 'meta' starts directly with a child box."""
+    return body if body[4:8] == b"hdlr" else body[4:]
+
+
+def _bmff_meta(body, rel, allow, lim, ctx, where, depth) -> list:
+    found = []
+    for t, b in _bmff_boxes(body, where):
+        w = f"{where}/{t.decode('latin-1')}"
+        if t == b"hdlr":
+            found += scan_lines(printable_runs(b), rel, allow, where=w)
+        elif t == b"ilst":
+            for it, ib in _bmff_boxes(b, w):
+                found += _bmff_ilst_value(it, ib, rel, allow, lim, ctx, f"{w}/{it.decode('latin-1')}")
+        elif t == b"keys":
+            found += scan_lines(printable_runs(b, 1), rel, allow, where=w)
+        elif t in (b"free", b"skip"):
+            found += scan_lines(printable_runs(b), rel, allow, where=w)
+        else:
+            ctx.skip(f"MP4 box {w}")
+    return found
+
+
+def _bmff_udta(body, rel, allow, lim, ctx, where, depth) -> list:
+    found = []
+    for t, b in _bmff_boxes(body, where):
+        w = f"{where}/{t.decode('latin-1')}"
+        if t == b"meta":
+            _need(len(b) >= 4, f"{w}: too short")
+            found += _bmff_meta(_meta_inner(b), rel, allow, lim, ctx, w, depth + 1)
+        elif t[:1] == b"\xa9":  # QuickTime text atom(s): [len16][lang16][text]
+            p = 0
+            while p + 4 <= len(b):
+                ln = struct.unpack(">H", b[p:p + 2])[0]
+                _need(p + 4 + ln <= len(b), f"{w}: text atom out of bounds")
+                found += scan_lines(b[p + 4:p + 4 + ln].decode("latin-1").splitlines(), rel, allow, where=w)
+                p += 4 + ln
+            _need(p == len(b), f"{w}: trailing bytes in text atom")
+        elif t == b"XMP_":
+            ok, enc, f = scan_bytes_as_text(b, rel, allow, w)
+            _need(ok, f"{w}: not decodable ({enc})")
+            found += f
+        elif t in (b"name", b"free", b"skip"):
+            found += scan_lines(printable_runs(b), rel, allow, where=w)
+        else:
+            ctx.skip(f"MP4 box {w}")
+    return found
+
+
+def _bmff_uuid(body, rel, allow, lim, ctx, where) -> list:
+    u, rest = body[:16], body[16:]
+    if u == UUID_C2PA:
+        _need(len(rest) >= 5, f"{where}: C2PA box too short")
+        e = rest.find(b"\x00", 4)
+        _need(e >= 0, f"{where}: C2PA purpose not terminated")
+        purpose = rest[4:e]
+        if purpose == b"manifest":
+            _need(len(rest) >= e + 9, f"{where}: C2PA manifest box too short")
+            return check_jumbf(rest[e + 9:], rel, allow, lim, ctx, f"{where} (C2PA)")
+        ctx.skip(f"{where} C2PA purpose {purpose!r}")
+        return []
+    if u == UUID_XMP:
+        ok, enc, f = scan_bytes_as_text(rest, rel, allow, f"{where} XMP")
+        _need(ok, f"{where}: XMP not decodable ({enc})")
+        return f
+    ctx.skip(f"MP4 uuid box {u.hex()}")
+    return []
+
+
+def check_bmff(path: Path, rel: str, allow: list, lim: dict, ctx: Ctx) -> list:
+    """Top level read with seeks (mdat is never loaded); every other top-level box is read and walked."""
+    size = path.stat().st_size
+    found, pos, seen_ftyp = [], 0, False
+    with open(path, "rb") as f:
+        while pos < size:
+            f.seek(pos)
+            hdr = f.read(16)
+            _need(len(hdr) >= 8, "MP4 box header truncated")
+            bsz, t = struct.unpack(">I4s", hdr[:8]); h = 8
+            if bsz == 1:
+                _need(len(hdr) == 16, "MP4 largesize truncated")
+                bsz = struct.unpack(">Q", hdr[8:16])[0]; h = 16
+            elif bsz == 0:
+                bsz = size - pos
+            _need(bsz >= h and pos + bsz <= size, f"MP4 top-level box {t!r} out of bounds")
+            _need(re.fullmatch(rb"[\x20-\x7e\xa9]{4}", t) is not None, f"MP4 box type {t!r} invalid")
+            if pos == 0:
+                _need(t in (b"ftyp", b"styp", b"free", b"skip", b"wide", b"moov"), "MP4 does not start with ftyp")
+            seen_ftyp = seen_ftyp or t == b"ftyp"
+            if t not in (b"mdat",):
+                _need(bsz - h <= lim["bmff_max_box_bytes"], f"MP4 box {t!r} larger than limit")
+                f.seek(pos + h)
+                body = f.read(bsz - h)
+                _need(len(body) == bsz - h, "MP4 box truncated")
+                one = struct.pack(">I4s", 8 + len(body), t) + body if h == 8 else struct.pack(">I4sQ", 1, t, 16 + len(body)) + body
+                found += _bmff_walk(one, rel, allow, lim, ctx, "MP4")
+            pos += bsz
+    _need(seen_ftyp, "MP4 has no ftyp box")
+    return found
+
+
+# ---------------------------------------------------------------- WAV (RIFF WAVE)
+def check_wav(path: Path, rel: str, allow: list, lim: dict, ctx: Ctx) -> list:
+    size = path.stat().st_size
+    found = []
+    with open(path, "rb") as f:
+        hdr = f.read(12)
+        _need(len(hdr) == 12 and hdr[:4] == b"RIFF" and hdr[8:12] == b"WAVE", "not a RIFF/WAVE file")
+        _need(struct.unpack("<I", hdr[4:8])[0] + 8 == size, "RIFF size != file size")
+        pos, seen = 12, set()
+        while pos < size:
+            f.seek(pos)
+            ch = f.read(8)
+            _need(len(ch) == 8, "WAV chunk header truncated")
+            cid, csz = ch[:4], struct.unpack("<I", ch[4:8])[0]
+            _need(pos + 8 + csz <= size, f"WAV chunk {cid!r} runs past end")
+            seen.add(cid)
+            w = f"WAV {cid.decode('latin-1')}"
+            if cid != b"data":
+                _need(csz <= lim["bmff_max_box_bytes"], f"{w} larger than limit")
+                body = f.read(csz)
+                if cid in (b"fmt ", b"fact", b"cue ", b"smpl", b"PEAK", b"inst", b"plst"):
+                    pass  # numeric structures
+                elif cid == b"LIST":
+                    _need(csz >= 4, f"{w} too short")
+                    p = 4
+                    while p + 8 <= csz:
+                        sid, ssz = body[p:p + 4], struct.unpack("<I", body[p + 4:p + 8])[0]
+                        _need(p + 8 + ssz <= csz, f"{w} sub-chunk out of bounds")
+                        found += scan_lines(body[p + 8:p + 8 + ssz].rstrip(b"\x00").decode("latin-1").splitlines(),
+                                            rel, allow, where=f"{w} {body[:4].decode('latin-1')}/{sid.decode('latin-1')}")
+                        p += 8 + ssz + (ssz & 1)
+                    _need(p >= csz - 1, f"{w} trailing bytes")
+                elif cid in (b"bext", b"JUNK", b"junk", b"PAD ", b"FLLR"):
+                    found += scan_lines(printable_runs(body), rel, allow, where=w)
+                elif cid == b"iXML":
+                    ok, enc, fx = scan_bytes_as_text(body.rstrip(b"\x00"), rel, allow, w)
+                    _need(ok, f"{w}: not decodable ({enc})")
+                    found += fx
+                else:
+                    ctx.skip(f"WAV chunk {cid!r}")
+            pos += 8 + csz + (csz & 1)
+        _need(b"fmt " in seen and b"data" in seen, "WAV without fmt/data chunk")
     return found
 
 
@@ -369,7 +885,7 @@ def check_webp(data: bytes, rel: str, allow: list, lim: dict) -> list:
 OOXML_TEXT = re.compile(r"\.(xml|rels|vml)$", re.I)
 
 
-def check_ooxml(data: bytes, rel: str, allow: list, lim: dict) -> list:
+def check_ooxml(data: bytes, rel: str, allow: list, lim: dict, ctx: Ctx) -> list:
     try:
         z = zipfile.ZipFile(io.BytesIO(data))
     except zipfile.BadZipFile as e:
@@ -420,7 +936,7 @@ def check_ooxml(data: bytes, rel: str, allow: list, lim: dict) -> list:
             checker = {".png": check_png, ".jpg": check_jpeg, ".jpeg": check_jpeg, ".webp": check_webp}.get(ext)
             if not checker:
                 raise Malformed(f"embedded media {i.filename}: no checker")
-            found += checker(sub, rel, allow, lim)
+            found += checker(sub, rel, allow, lim, ctx)
         else:
             raise Malformed(f"unexpected OOXML part {i.filename}: not inspected")
     return found
@@ -454,11 +970,22 @@ DEFAULT_SCAN = {
 }
 
 
+BMFF_EXT = {".mp4", ".mov", ".m4a", ".m4v", ".3gp"}
+
+
+def _media(cls_ok, found, ctx, note):
+    if ctx.uninspected:
+        shown = "; ".join(ctx.uninspected[:6]) + (f" (+{len(ctx.uninspected) - 6} more)" if len(ctx.uninspected) > 6 else "")
+        return MEDIA_META_PARTIAL, found, f"{note}; NOT inspected: {shown}"
+    return cls_ok, found, note
+
+
 def classify_and_scan(p: Path, rel: str, cfg: dict, allow: list):
     """Classify and scan ONE file (normally the staged copy). Returns (scan_class, findings, note)."""
     sc = {**DEFAULT_SCAN, **cfg.get("scan", {})}   # v1.1 configs lack some keys -> built-in defaults
     lim = {**DEFAULT_LIMITS, **sc.get("limits", {})}
     ext = p.suffix.lower()
+    ctx = Ctx()
     try:
         if ext in cfg["text_extensions"]:
             ok, enc, found = scan_bytes_as_text(p.read_bytes(), rel, allow)
@@ -466,20 +993,33 @@ def classify_and_scan(p: Path, rel: str, cfg: dict, allow: list):
                 return UNVERIFIED, found, f"text file not losslessly decodable ({enc}); raw bytes scanned"
             return TEXT_SCANNED, found, f"full content scanned ({enc})"
         if ext in sc["ooxml_extensions"]:
-            return MEDIA_META_CHECKED, check_ooxml(p.read_bytes(), rel, allow, lim), "OOXML parts parsed and scanned"
+            return _media(MEDIA_META_CHECKED, check_ooxml(p.read_bytes(), rel, allow, lim, ctx), ctx, "OOXML parts parsed and scanned")
         if ext in sc["nested_archive_extensions"]:
             return UNVERIFIED, [], "nested archive: contents not inspected"
         if ext == ".png":
-            return MEDIA_META_CHECKED, check_png(p.read_bytes(), rel, allow, lim), "PNG chunks CRC/bounds checked, text/EXIF scanned"
+            return _media(MEDIA_META_CHECKED, check_png(p.read_bytes(), rel, allow, lim, ctx), ctx,
+                          "PNG chunks CRC/bounds checked; text, EXIF, ICC, C2PA inspected")
         if ext in (".jpg", ".jpeg"):
-            return MEDIA_META_CHECKED, check_jpeg(p.read_bytes(), rel, allow, lim), "JPEG segments bounds checked, EXIF/GPS/XMP/COM scanned"
+            return _media(MEDIA_META_CHECKED, check_jpeg(p.read_bytes(), rel, allow, lim, ctx), ctx,
+                          "JPEG segments bounds checked; EXIF, XMP, ICC, COM, C2PA inspected")
         if ext == ".webp":
-            return MEDIA_META_CHECKED, check_webp(p.read_bytes(), rel, allow, lim), "WEBP chunks bounds checked, EXIF/GPS/XMP scanned"
+            return _media(MEDIA_META_CHECKED, check_webp(p.read_bytes(), rel, allow, lim, ctx), ctx,
+                          "WEBP chunks bounds checked; EXIF, XMP, ICC, C2PA inspected")
+        if ext in BMFF_EXT:
+            found = check_bmff(p, rel, allow, lim, ctx)
+            tags = ffprobe_tags(p)
+            if tags is not None:
+                found += scan_lines(tags, rel, allow, where="ffprobe tags")
+            return _media(MEDIA_META_CHECKED, found, ctx, "MP4 box tree walked (udta/meta/ilst/uuid/C2PA inspected)"
+                          + ("; ffprobe tags also scanned" if tags is not None else "; ffprobe not available (not needed for metadata)"))
+        if ext == ".wav":
+            return _media(MEDIA_META_CHECKED, check_wav(p, rel, allow, lim, ctx), ctx, "WAV chunks walked (LIST/INFO, bext, iXML inspected)")
         if ext in sc["ffprobe_extensions"]:
             tags = ffprobe_tags(p)
             if tags is None:
                 return MEDIA_META_UNCHECKED, [], "ffprobe unavailable or failed: metadata NOT verified"
-            return MEDIA_META_CHECKED, scan_lines(tags, rel, allow, where="container/stream tags"), f"container/stream tags scanned ({len(tags)})"
+            return (MEDIA_META_PARTIAL, scan_lines(tags, rel, allow, where="container/stream tags"),
+                    f"only ffprobe tags scanned ({len(tags)}); container not walked by an own parser")
         if ext in sc["meta_unchecked_extensions"]:
             return MEDIA_META_UNCHECKED, [], "no checker for this format here: metadata NOT verified"
         size = p.stat().st_size

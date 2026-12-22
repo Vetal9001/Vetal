@@ -1,4 +1,4 @@
-"""FM-AUDIT-EXPORT v1.2 — integrity layer (reference implementation for FM-DELTA-001-R1.1).
+"""FM-AUDIT-EXPORT 1.3 — integrity layer (reference implementation for FM-DELTA-001-R1.2).
 
 STATUS: evidence/prototype code. Using it as the operational FOX DELTA component is NOT authorized
 (owner directive 21.12.2026). Nothing here promotes a baseline, merges, publishes or talks to a network.
@@ -149,12 +149,19 @@ def verify_parts(texts: list[str], expected_package: str | None = None) -> dict:
     except ValueError as e:
         res["errors"].append(str(e)); return res
     pk = {p["pkg"] for p in parts}; ns = {p["n"] for p in parts}; fulls = {p["full"] for p in parts}
+    bad_idx = [f"{p['i']}/{p['n']}" for p in parts if not (1 <= p["i"] <= p["n"]) or p["n"] < 1 or p["n"] > 99]
+    if bad_idx:
+        res["errors"].append(f"invalid part index/count: {bad_idx}")
+    if len(ns) == 1 and len(parts) != next(iter(ns)):
+        res["errors"].append(f"{len(parts)} parts supplied but headers declare {next(iter(ns))}")
     if len(pk) != 1 or (expected_package and pk != {expected_package}):
         res["errors"].append(f"package id mismatch: {sorted(pk)}")
     if len(ns) != 1 or len(fulls) != 1:
         res["errors"].append("parts disagree on total count or full hash")
     n = max(ns) if ns else 0
     idx = [p["i"] for p in parts]
+    if not parts:
+        res["errors"].append("no parts supplied")
     if idx != sorted(idx):
         res["order_ok"] = False
         res["errors"].append(f"parts out of order: {idx}")
@@ -185,23 +192,85 @@ def check_stale(repo: Path, package: dict) -> dict:
     return {"status": "STALE" if stale else "CURRENT", "branch_head_now": head, "package_commit": package["new_commit"]}
 
 
-def check_evidence_fresh(package: dict, evidence: list[dict]) -> list[dict]:
-    """Every evidence item must be produced for THIS package: same commit and, for file inputs,
-    same input hash as the package manifest. Reused or older evidence -> STALE_EVIDENCE."""
-    out = []
-    want_inputs = package.get("inputs", {})
+RUNNER_SIGNATURES = [
+    re.compile(r"(?m)^Ran \d+ tests? in \d+(\.\d+)?s\s*$[\s\S]*^(OK|FAILED)\b"),          # unittest
+    re.compile(r"(?m)^TEST LAB: \d+ checks recorded, \d+ PASS, \d+ FAIL; unittest: ran \d+"),  # test_lab
+    re.compile(r"(?m)^VERIFY \S+\n  INTEGRITY: (PASS|FAIL)"),                                  # export.py --verify
+    re.compile(r"(?m)^STATUS: (PASS|PASS_WITH_WARNINGS|BLOCKED_SECRET|FAIL|INCOMPLETE)\s*$"),   # export.py run
+]
+PLACEHOLDER_PROOF = re.compile(r"(?i)^\s*(ok|pass(ed)?|all tests pass(ed)?|tests? pass(ed)?|success|done|green|"
+                               r"see (above|attached|log)|n/?a|tbd|todo|\.\.\.|<[^>]*>|\[[^\]]*\])\s*\.?\s*$")
+
+
+def _ts(v):
+    try:
+        t = dt.datetime.fromisoformat(str(v))
+        return t if t.tzinfo else None
+    except ValueError:
+        return None
+
+
+def check_evidence_fresh(package: dict, evidence: list[dict]) -> dict:
+    """Every evidence item must have been produced for THIS package and must be real output.
+
+    package: {"new_commit", "snapshot_taken_utc", "inputs": {path: sha256} (complete scope),
+              "required_evidence": ["test_output", ...]}
+    item:    {"id", "kind", "command", "commit", "produced_utc", "inputs": {path: sha256},
+              "output": "<verbatim runner output>", "output_sha256"}
+    Overall status: FRESH only if the list is non-empty, every item is FRESH and every required kind exists.
+    MISSING (no evidence / required kind absent) · STALE_EVIDENCE (other commit, other or incomplete inputs,
+    older than the snapshot) · INVALID (bad timestamp, placeholder text, output hash mismatch)."""
+    items, status = [], "FRESH"
+    want = package.get("inputs") or {}
+    snap_t = _ts(package.get("snapshot_taken_utc"))
+    rank = {"FRESH": 0, "STALE_EVIDENCE": 1, "MISSING": 2, "INVALID": 3}
+    if not want:
+        return {"status": "INVALID", "items": [], "why": ["package has no input list (scope hashes)"]}
+    if not evidence:
+        return {"status": "MISSING", "items": [], "why": ["no evidence supplied"]}
     for e in evidence:
-        st = "FRESH"
-        why = []
-        if e.get("commit") != package["new_commit"]:
-            st = "STALE_EVIDENCE"; why.append(f"evidence commit {str(e.get('commit'))[:7]} != package {package['new_commit'][:7]}")
-        for path, h in (e.get("inputs") or {}).items():
-            if want_inputs.get(path) != h:
-                st = "STALE_EVIDENCE"; why.append(f"input {path} hash differs")
-        if e.get("produced_utc", "") < package.get("snapshot_taken_utc", ""):
-            st = "STALE_EVIDENCE"; why.append("produced before the package snapshot")
-        out.append({"id": e["id"], "status": st, "why": why})
-    return out
+        st, why = "FRESH", []
+
+        def worse(s, w):
+            nonlocal st
+            why.append(w)
+            if rank[s] > rank[st]:
+                st = s
+        if e.get("commit") != package.get("new_commit"):
+            worse("STALE_EVIDENCE", f"evidence commit {str(e.get('commit'))[:7]} != package {str(package.get('new_commit'))[:7]}")
+        ins = e.get("inputs") or {}
+        missing = sorted(set(want) - set(ins))
+        if missing:
+            worse("STALE_EVIDENCE", f"incomplete input coverage: {len(missing)} of {len(want)} inputs missing, e.g. {missing[:3]}")
+        diff = sorted(p for p in set(want) & set(ins) if want[p] != ins[p])
+        if diff:
+            worse("STALE_EVIDENCE", f"input hashes differ: {diff[:3]}")
+        extra = sorted(set(ins) - set(want))
+        if extra:
+            worse("STALE_EVIDENCE", f"inputs not in the package: {extra[:3]}")
+        pt = _ts(e.get("produced_utc"))
+        if pt is None or snap_t is None:
+            worse("INVALID", "produced_utc / snapshot time missing or not ISO-8601 with time zone")
+        elif pt < snap_t:
+            worse("STALE_EVIDENCE", "produced before the package snapshot")
+        out = e.get("output")
+        if not isinstance(out, str) or not out.strip():
+            worse("INVALID", "no verbatim output")
+        else:
+            if e.get("output_sha256") != sha256_bytes(out.encode("utf-8")):
+                worse("INVALID", "output_sha256 does not match the output text")
+            if PLACEHOLDER_PROOF.match(out) or not any(r.search(out) for r in RUNNER_SIGNATURES):
+                worse("INVALID", "output is a placeholder / not recognisable runner output")
+        items.append({"id": e.get("id"), "kind": e.get("kind"), "status": st, "why": why})
+        if rank[st] > rank[status]:
+            status = st
+    kinds = {e.get("kind") for e in evidence}
+    for k in package.get("required_evidence", ["test_output"]):
+        if k not in kinds:
+            if rank["MISSING"] > rank[status]:
+                status = "MISSING"
+            items.append({"id": None, "kind": k, "status": "MISSING", "why": [f"required evidence kind {k} absent"]})
+    return {"status": status, "items": items}
 
 
 # ---------------------------------------------------------------- hash-chained history
@@ -232,6 +301,8 @@ class History:
             raise PermissionError(f"actor {actor} may not perform {action}")
         if actor == "AUDITOR" and not owner_confirmation:
             raise PermissionError("an auditor verdict is recorded only with the owner's relay reference")
+        if actor == "AUDITOR" and not (package_sha256 and audit_id):
+            raise PermissionError("an auditor verdict must name the audit id and the package SHA-256")
         if action == "baseline_promoted" and not owner_confirmation:
             raise PermissionError("baseline promotion needs an owner confirmation reference")
         chk = self.verify()
@@ -277,15 +348,19 @@ SECURITY_PATHS = re.compile(r"(scan|secret|exclude|credential|integrity|verify|r
 
 
 def required_mode(requested: str, *, baseline: dict, changes: list[dict], deltas_since_deep: int = 0,
-                  touches_owner_decisions: bool = False, fits_parts: bool = True, release_event: bool = False) -> dict:
-    """changes: [{"path", "lines"}]. Returns {"mode", "reasons"} — never lower than requested."""
+                  touches_owner_decisions: bool = False, fits_parts: bool = True, release_event: bool = False,
+                  accepted_risks: set | None = None) -> dict:
+    """changes: [{"path", "lines"}]. accepted_risks = owner_tokens(...)["waivers"] (verified), never a bare state.
+    Returns {"mode", "reasons"} — never lower than requested."""
     order = ["DELTA", "DEEP", "RELEASE"]
     reasons = []
     if release_event:
         reasons.append("release event (merge/deploy/publish/READY)")
     if baseline.get("verdict") != "PASS":
         reasons.append(f"baseline verdict {baseline.get('verdict')}")
-    if any(f["severity"] in ("P0", "P1") and f["state"] not in ("VERIFIED_CLOSED", "ACCEPTED_RISK", "WONT_FIX")
+    waived = set(accepted_risks or ())
+    if any(f["severity"] in ("P0", "P1") and f["state"] != "VERIFIED_CLOSED"
+           and not (f["state"] in ("ACCEPTED_RISK", "WONT_FIX") and f["id"] in waived and f["severity"] != "P0")
            for f in baseline.get("findings", [])):
         reasons.append("open P0/P1 finding in baseline")
     if any(SECURITY_PATHS.search(c["path"]) for c in changes):
@@ -306,29 +381,111 @@ def required_mode(requested: str, *, baseline: dict, changes: list[dict], deltas
     return {"mode": mode, "reasons": reasons}
 
 
-def check_deep_complete(package: dict) -> dict:
-    """DEEP needs: diff + FULL source of every changed critical file + test output + checksums."""
-    missing = []
-    for c in package.get("changes", []):
-        if c.get("critical") and c["path"] not in package.get("full_sources", {}):
-            missing.append(f"full source of {c['path']}")
-        if c.get("status") != "D" and c["path"] not in package.get("checksums", {}):
-            missing.append(f"checksum of {c['path']}")
-    if not package.get("diff"):
+def check_deep_complete(package: dict, root) -> dict:
+    """DEEP completeness, recomputed from real bytes under `root` (a checkout of package["new_commit"]).
+
+    package: {"new_commit", "snapshot_taken_utc", "inputs": {path: sha256} = COMPLETE scope list,
+              "changes": [{"path", "status" A/M/D, "critical"}], "full_sources": {path: text},
+              "checksums": {path: sha256}, "diff": text, "evidence": [...], "required_evidence": [...]}
+    COMPLETE only if: every scope file exists and hashes to its recorded value; nothing in scope is unlisted;
+    every changed (non-deleted) file is in scope with a correct checksum; every critical changed file has
+    a full source whose bytes hash to the real file; the diff covers every changed path; evidence FRESH."""
+    root = Path(root)
+    missing, mismatch = [], []
+    inputs = package.get("inputs") or {}
+    if not inputs:
+        missing.append("input list (scope hashes)")
+    for path, h in sorted(inputs.items()):
+        fp = root / path
+        if not fp.is_file():
+            missing.append(f"scope file {path} not present"); continue
+        if sha256_bytes(fp.read_bytes()) != h:
+            mismatch.append(f"recorded hash of {path} is not the real content hash")
+    scope = package.get("scope")
+    if scope:
+        real = {p.relative_to(root).as_posix() for s in scope for p in (root / s).rglob("*") if p.is_file()}
+        unlisted = sorted(real - set(inputs))
+        if unlisted:
+            missing.append(f"incomplete input coverage: {len(unlisted)} files in scope not listed, e.g. {unlisted[:3]}")
+    diff = package.get("diff") or ""
+    if not diff.strip():
         missing.append("diff")
-    if not package.get("test_output"):
-        missing.append("test output")
-    return {"status": "COMPLETE" if not missing else "INCOMPLETE", "missing": missing}
+    for c in package.get("changes", []):
+        p = c["path"]
+        if c.get("status") != "D":
+            real_h = sha256_bytes((root / p).read_bytes()) if (root / p).is_file() else None
+            if p not in inputs:
+                missing.append(f"changed file {p} not in input list")
+            ck = (package.get("checksums") or {}).get(p)
+            if ck is None:
+                missing.append(f"checksum of {p}")
+            elif ck != real_h:
+                mismatch.append(f"checksum of {p} does not match the file (fabricated or stale)")
+            if c.get("critical"):
+                src = (package.get("full_sources") or {}).get(p)
+                if src is None:
+                    missing.append(f"full source of {p}")
+                elif sha256_bytes(src.encode("utf-8")) != real_h:
+                    mismatch.append(f"full source of {p} is not the real file content")
+        if f"a/{p}" not in diff and f"b/{p}" not in diff:
+            missing.append(f"diff does not cover {p}")
+    ev = check_evidence_fresh(package, package.get("evidence") or [])
+    if ev["status"] != "FRESH":
+        missing.append(f"evidence {ev['status']}: " + "; ".join(w for i in ev["items"] for w in i["why"])[:400])
+    status = "COMPLETE" if not (missing or mismatch) else "INCOMPLETE"
+    return {"status": status, "missing": missing, "mismatch": mismatch, "evidence": ev}
 
 
-def can_promote_baseline(verdict: str, findings: list[dict], owner_confirmation: str | None) -> dict:
+MSG_ID = re.compile(r"cmsg_[A-Za-z0-9]{10,}")
+
+
+def owner_tokens(history: "History", audit_id: str, package_sha256: str) -> dict:
+    """Owner acceptances that are bound to THIS package. An OWNER record counts only if the chain is intact,
+    it carries a chat message reference (cmsg_...) and data.quote contains the owner's words with a token:
+      ACCEPT <AUDIT_ID> <first 12 hex of package SHA-256>              -> accept a PASS baseline
+      ACCEPT-CONDITIONAL <AUDIT_ID> <sha12>                            -> accept a CONDITIONAL baseline
+      WAIVER <FINDING_ID> <AUDIT_ID> <sha12>   (action risk_accepted)  -> accept one open finding as a risk
+    The message reference lets a human check the quote in the chat (see F-R11-02)."""
+    out = {"chain": history.verify()["status"], "accept": False, "accept_conditional": False, "waivers": set()}
+    if out["chain"] != "PASS" or not package_sha256:
+        return out
+    sha12 = re.escape(package_sha256[:12]); aid = re.escape(audit_id)
+    for r in history.records():
+        if r.get("actor") != "OWNER" or not MSG_ID.fullmatch(str(r.get("owner_confirmation") or "")):
+            continue
+        q = str((r.get("data") or {}).get("quote", ""))
+        if r["action"] in ("decision", "baseline_promoted"):
+            out["accept"] |= bool(re.search(rf"(?<![\w-])ACCEPT {aid} {sha12}\b", q))
+            out["accept_conditional"] |= bool(re.search(rf"(?<![\w-])ACCEPT-CONDITIONAL {aid} {sha12}\b", q))
+        if r["action"] == "risk_accepted":
+            out["waivers"] |= {m.group(1) for m in re.finditer(rf"\bWAIVER ([A-Za-z0-9_.\-]+) {aid} {sha12}\b", q)}
+    return out
+
+
+def can_promote_baseline(history: "History", audit_id: str, package_sha256: str, findings: list[dict]) -> dict:
+    """A baseline may be promoted only if: the history chain is intact; the latest AUDITOR verdict for this
+    audit id AND this package hash is PASS or CONDITIONAL; the owner accepted exactly that verdict for exactly
+    this package (ACCEPT / ACCEPT-CONDITIONAL token); no P0 is open (P0 cannot be waived); every other open
+    finding (incl. ACCEPTED_RISK / WONT_FIX) has a verifiable owner WAIVER for this package."""
     why = []
+    chk = history.verify()
+    if chk["status"] != "PASS":
+        return {"allowed": False, "why": [f"history chain {chk['status']}"]}
+    verdicts = [r for r in history.records() if r.get("actor") == "AUDITOR" and r.get("action") == "verdict"
+                and r.get("audit_id") == audit_id and r.get("package_sha256") == package_sha256]
+    verdict = verdicts[-1]["verdict"] if verdicts else None
     if verdict not in ("PASS", "CONDITIONAL"):
-        why.append(f"verdict {verdict}")
-    open_hi = [f["id"] for f in findings if f["severity"] in ("P0", "P1")
-               and f["state"] not in ("VERIFIED_CLOSED", "ACCEPTED_RISK", "WONT_FIX")]
-    if open_hi:
-        why.append(f"open P0/P1: {open_hi}")
-    if not owner_confirmation:
-        why.append("no owner confirmation")
-    return {"allowed": not why, "why": why}
+        why.append(f"auditor verdict for this package: {verdict}")
+    tok = owner_tokens(history, audit_id, package_sha256)
+    if verdict == "PASS" and not tok["accept"]:
+        why.append(f"no owner acceptance 'ACCEPT {audit_id} {package_sha256[:12]}'")
+    if verdict == "CONDITIONAL" and not tok["accept_conditional"]:
+        why.append(f"CONDITIONAL needs explicit owner acceptance 'ACCEPT-CONDITIONAL {audit_id} {package_sha256[:12]}'")
+    for f in findings:
+        if f.get("state") == "VERIFIED_CLOSED":
+            continue
+        if f.get("severity") == "P0":
+            why.append(f"open P0 {f['id']} (cannot be waived)")
+        elif f["id"] not in tok["waivers"]:
+            why.append(f"open {f.get('severity')} {f['id']} ({f.get('state')}) without owner WAIVER for this package")
+    return {"allowed": not why, "why": why, "verdict": verdict, "owner_tokens": {**tok, "waivers": sorted(tok["waivers"])}}

@@ -15,7 +15,7 @@
         }
       ],
       "present_in_output": true,
-      "sha256": "2ab7ba27407c87ba0d5c4548f65bb874a9b16b30702472eef2597fd4e99d2b76",
+      "sha256": "a1a57dfdc5740dc60e708ba5fb968d482d4e34406831a20ddfc05198a8f84a4f",
       "size": 136,
       "title": "code",
       "verification": {
@@ -41,7 +41,7 @@
         }
       ],
       "present_in_output": true,
-      "sha256": "9c9f178a3f2799c922fa3c9fabe4e6e4c043d9e923c1aa8ebe705c52305fc8c2",
+      "sha256": "98dec80593d2183157c6ff583e2c5f3b8de501f519e03c74b6d6fe00f4489d8e",
       "size": 138,
       "title": "docs",
       "verification": {
@@ -67,7 +67,7 @@
         }
       ],
       "present_in_output": true,
-      "sha256": "6601d6d128618c18bd087f387dc2650ad64f98221c43849f6b793e421805025d",
+      "sha256": "ecb49ff18d6797fa243f87be8bf185321e41d926b14b0c28d3b96f40b8888910",
       "size": 139,
       "title": "tests",
       "verification": {
@@ -84,7 +84,7 @@
   "derived_files": [],
   "errors": [],
   "excluded": [],
-  "export_date_utc": "2026-12-21T22:34:19+00:00",
+  "export_date_utc": "2026-12-22T19:45:26+00:00",
   "files": [
     {
       "archive": "EXAMPLE_02_DOCS.zip",
@@ -120,6 +120,75 @@
       "verification": "FULL"
     }
   ],
+  "fs_snapshot": {
+    "diff": {
+      "added": [],
+      "changed": false,
+      "deleted": [],
+      "inode_identity_used": true,
+      "modified": [],
+      "renamed": [],
+      "type_changed": []
+    },
+    "end": {
+      "count": 6,
+      "digest": "d6446919c1ef721ca1efd0801227f37a6135d37c1f6fa0c7001145215b30b1d3",
+      "fs_type": "ext4",
+      "inode_identity_used": true,
+      "taken_utc": "2026-12-22T19:45:26.565100+00:00"
+    },
+    "start": {
+      "count": 6,
+      "digest": "d6446919c1ef721ca1efd0801227f37a6135d37c1f6fa0c7001145215b30b1d3",
+      "entries": [
+        {
+          "mtime_ns": 1797968726437645752,
+          "path": "docs",
+          "sha256": null,
+          "size": 4096,
+          "type": "dir"
+        },
+        {
+          "mtime_ns": 1797968726437645752,
+          "path": "docs/README.md",
+          "sha256": "8ef0b048ad51a9d2ccaf9177716d7c83159a1d8c22fd37aa2b7d03c11b21b40d",
+          "size": 10,
+          "type": "file"
+        },
+        {
+          "mtime_ns": 1797968726437645752,
+          "path": "package",
+          "sha256": null,
+          "size": 4096,
+          "type": "dir"
+        },
+        {
+          "mtime_ns": 1797968726437645752,
+          "path": "package/main.py",
+          "sha256": "9e26bf369911c45c243c684147b23fc9e1dcfcf257d299a1c632016a6fcd33f4",
+          "size": 6,
+          "type": "file"
+        },
+        {
+          "mtime_ns": 1797968726437645752,
+          "path": "tests",
+          "sha256": null,
+          "size": 4096,
+          "type": "dir"
+        },
+        {
+          "mtime_ns": 1797968726437645752,
+          "path": "tests/qc.json",
+          "sha256": "55f66c2c5aeb275ff5b1ae26b321d5c0b8ceda8c034b19c2643e046d024919f3",
+          "size": 13,
+          "type": "file"
+        }
+      ],
+      "fs_type": "ext4",
+      "inode_identity_used": true,
+      "taken_utc": "2026-12-22T19:45:26.560010+00:00"
+    }
+  },
   "git": null,
   "limits": {
     "max_archive_mb": 25,
@@ -127,8 +196,8 @@
     "strict": false,
     "unknown_policy": "exclude"
   },
-  "manifest_format": 2,
-  "manifest_sha256": "163ac421234bb161c7494bd4cd84f87f348bf7904f26842ddf35b754bb6c30f2",
+  "manifest_format": 3,
+  "manifest_sha256": "c926a06739e6c2c112f0f0b6ff27a98440ecb314824296a452776c1266f53a0e",
   "originals_unchanged": true,
   "package_version": "0.0-synthetic",
   "project": "EXAMPLE",
@@ -140,7 +209,7 @@
   "source_folder": "(custom --source)",
   "status": "PASS",
   "tool": "FM-AUDIT-EXPORT",
-  "tool_version": "1.2.0",
+  "tool_version": "1.3.0",
   "verification_counts": {
     "FULL": 3
   },

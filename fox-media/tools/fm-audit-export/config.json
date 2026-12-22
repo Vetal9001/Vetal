@@ -1,6 +1,6 @@
 {
   "tool": "FM-AUDIT-EXPORT",
-  "tool_version": "1.2.0",
+  "tool_version": "1.3.0",
   "base_dir": "",
   "output_dir": "audit/exports",
   "max_archive_mb": 25,
@@ -66,7 +66,9 @@
       "ooxml_max_members": 2000,
       "ooxml_max_uncompressed_bytes": 209715200,
       "ooxml_max_ratio": 200,
-      "sniff_max_bytes": 20971520
+      "sniff_max_bytes": 20971520,
+      "icc_max_bytes": 4194304,
+      "bmff_max_box_bytes": 67108864
     },
     "ffprobe_extensions": [
       ".mp4",
