@@ -1,6 +1,6 @@
-# NOCT Desk (DARK TRACE Telegram) — v0.1.1
+# NOCT Desk (DARK TRACE Telegram) — v0.2.0
 
-**Status: CODE + LOCAL EMULATED TESTS ONLY. Not deployed. Not tested on Cloudflare D1 or the real Telegram Bot API.**
+**Status: v0.2.0 is live since 2026-12-22. Checked on the real channel: avatar, title and description change, removal of service lines. Not yet checked there: panel buttons, pin, unpin, delete, auto mode.**
 Design: `FM-TG-SECURITY-001 v1.2` (project files, fox-media/telegram/).
 
 ## What it does
@@ -8,7 +8,21 @@ Owner sends the exact post text to the bot in a private chat → bot shows a pre
 Approve asks Confirm / Cancel → after Confirm the Cron publishes it to `CHANNEL_ID`. Nothing is ever published
 without two owner taps. Failures end as a visible omission (UNKNOWN / FAILED / DEAD), never a duplicate.
 
-Owner commands: `/status`, `/pause`, `/resume`, `/reconcile` (after a D1 restore), `/resolve <id> published|pending`.
+Owner commands: `/panel`, `/status`, `/pause`, `/resume`, `/reconcile` (after a D1 restore), `/resolve <id> published|pending`.
+
+## Channel control and seasonal design (v0.2.0)
+`/panel` opens a button menu for the owner (texts in Russian): subscribers, bot rights, design, recent posts, pause.
+- **Design:** `THEMES` in `src/channel.js` holds base, New Year (22.12-07.01), winter (08.01-29.02) and Halloween (15.10-02.11), Prague dates.
+  A theme changes the channel avatar, the mark in the title, the first line of the description and the mark after `— NOCT` in new text drafts.
+  The base title and description are saved before the first change and restored by the base theme.
+- **Season change:** from 08:00 UTC the cron sends one preview with a button. The optional auto mode applies seasons without asking.
+- **Posts:** pin, unpin, delete, each after a confirmation. `/pause` holds every change in the channel, not only posts.
+- **Watch:** every 15 min the title, description and avatar are compared with the last check; changes made outside the bot are reported.
+- Service lines ("photo changed", "pinned") are deleted from the channel.
+- Not possible through the Bot API: channel wallpaper, name colour, emoji status. They also need channel boosts.
+
+Deploy notes: `node tools/build-media.mjs DIR OUT` builds `media.js` with the season avatars. The webhook must be registered again for
+`channel_post` updates: deploy with `SETUP_MODE=true`, wait for `settings.webhook_setup`, then deploy with `false`.
 
 ## Setup helpers (only while `SETUP_MODE=true`)
 - `/whoami` in a private chat with the bot → your Telegram user id.
@@ -19,7 +33,7 @@ Owner commands: `/status`, `/pause`, `/resume`, `/reconcile` (after a D1 restore
 - `src/desk.js` — logic: inbox → atomic D1 batch with marker → outbox (SAFE_REPEAT / ONCE), cron, audit chain, `verifyLog`.
 - `src/index.js` — Worker entry (`/telegram` webhook, `/setup` only while `SETUP_MODE=true`).
 - `schema.sql` — D1 schema. `wrangler.toml` — config template, no secrets.
-- `test/` — harness (node:sqlite emulates D1, fake Telegram client) and 33 tests; last run in `test/RESULTS.txt`.
+- `test/` — harness (node:sqlite emulates D1, fake Telegram client) and tests; `test/RESULTS.txt` is the v0.1.1 run.
 
 ## Run tests
 `npm test` (Node 22+, no dependencies).

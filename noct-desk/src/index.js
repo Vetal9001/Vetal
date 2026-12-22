@@ -1,15 +1,34 @@
 // NOCT Desk — Cloudflare Worker entry. Bindings: DB (D1). Secrets: BOT_TOKEN, WEBHOOK_SECRET, HMAC_KEY.
 // Setup-only secret: SETUP_KEY. Vars: OWNER_USER_ID, CHANNEL_ID, PUBLISH_ENABLED ("true"/"false"), BOT_ENABLED, SETUP_MODE,
 // WEBHOOK_URL (setup only: the cron registers the webhook itself while SETUP_MODE=true).
-import { handleWebhook, cron, safeEqual } from './desk.js';
+import { handleWebhook, cron, safeEqual, ALLOWED_UPDATES } from './desk.js';
 import { MEDIA } from './media.js';
+
+function mediaBytes(name) {
+  const bin = atob(MEDIA[name]);
+  const out = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+  return out;
+}
+
+// setChatPhoto accepts only an uploaded file, so 'asset:<name>' is sent as multipart/form-data (Bot API, InputFile).
+export function requestBody(payload) {
+  if (typeof payload.photo !== 'string' || !payload.photo.startsWith('asset:')) {
+    return { headers: { 'content-type': 'application/json' }, body: JSON.stringify(payload) };
+  }
+  const name = payload.photo.slice(6);
+  if (!Object.hasOwn(MEDIA, name)) throw new Error(`no asset ${name}`);
+  const form = new FormData();
+  for (const [k, v] of Object.entries(payload)) if (k !== 'photo') form.set(k, String(v));
+  form.set('photo', new Blob([mediaBytes(name)], { type: 'image/jpeg' }), name);
+  return { body: form };
+}
 
 function tgClient(env) {
   return async (method, payload) => {
     const r = await fetch(`https://api.telegram.org/bot${env.BOT_TOKEN}/${method}`, {
       method: 'POST',
-      headers: { 'content-type': 'application/json' },
-      body: JSON.stringify(payload),
+      ...requestBody(payload),
       signal: AbortSignal.timeout(8000),
     });
     return r.json();
@@ -30,7 +49,7 @@ export default {
       const res = await tgClient(env)('setWebhook', {
         url: `${url.origin}/telegram`,
         secret_token: env.WEBHOOK_SECRET,
-        allowed_updates: ['message', 'callback_query'],
+        allowed_updates: ALLOWED_UPDATES,
         max_connections: 5,
         drop_pending_updates: true,
       });
@@ -40,7 +59,7 @@ export default {
     if (url.pathname.startsWith('/media/')) {
       const name = url.pathname.slice(7);
       if (Object.hasOwn(MEDIA, name)) {
-        return new Response(Uint8Array.from(atob(MEDIA[name]), (ch) => ch.charCodeAt(0)), { headers: { 'content-type': 'image/jpeg' } });
+        return new Response(mediaBytes(name), { headers: { 'content-type': 'image/jpeg' } });
       }
     }
     return new Response('not found', { status: 404 });
