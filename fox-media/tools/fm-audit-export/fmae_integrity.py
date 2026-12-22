@@ -17,8 +17,9 @@ import datetime as dt
 import hashlib
 import json
 import re
+import os
 import subprocess
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 
 SEAL_FIELD = "manifest_sha256"
 
@@ -425,51 +426,175 @@ def required_mode(requested: str, *, baseline: dict, changes: list[dict], deltas
     return {"mode": mode, "reasons": reasons}
 
 
-def check_deep_complete(package: dict, root) -> dict:
-    """DEEP completeness, recomputed from real bytes under `root` (a checkout of package["new_commit"]).
+def _canonical_scope_path(root: Path, raw: str) -> tuple[str, Path]:
+    """Resolve a canonical relative scope path without following symlinks."""
+    if not isinstance(raw, str) or not raw or "\x00" in raw or "\\" in raw:
+        raise ValueError(f"invalid scope path: {raw!r}")
+    pp = PurePosixPath(raw)
+    if pp.is_absolute() or any(part in ("..", "") for part in pp.parts):
+        raise ValueError(f"unsafe scope path: {raw!r}")
+    norm = pp.as_posix()
+    if raw not in (".", norm):
+        raise ValueError(f"non-canonical scope path: {raw!r}")
+    cur = root
+    for part in pp.parts:
+        cur = cur / part
+        try:
+            cur.lstat()
+        except OSError as exc:
+            raise ValueError(f"scope path missing: {raw!r}: {exc}") from exc
+        if cur.is_symlink() or not cur.resolve(strict=True).is_relative_to(root):
+            raise ValueError(f"symlink / path escape in scope: {raw!r}")
+    return norm, cur
 
-    package: {"new_commit", "snapshot_taken_utc", "inputs": {path: sha256} = COMPLETE scope list,
-              "changes": [{"path", "status" A/M/D, "critical"}], "full_sources": {path: text},
-              "checksums": {path: sha256}, "diff": text, "evidence": [...], "required_evidence": [...]}
-    COMPLETE only if: every scope file exists and hashes to its recorded value; nothing in scope is unlisted;
-    every changed (non-deleted) file is in scope with a correct checksum; every critical changed file has
-    a full source whose bytes hash to the real file; the diff covers every changed path; evidence FRESH."""
-    root = Path(root)
+
+def _scope_files(root: Path, scopes: list[str]) -> set[str]:
+    """Enumerate every regular file in scope; reject symlinks and special files."""
+    found: set[str] = set()
+    for raw in scopes:
+        _, target = _canonical_scope_path(root, raw)
+        if target.is_file():
+            found.add(target.relative_to(root).as_posix())
+            continue
+        if not target.is_dir():
+            raise ValueError(f"scope entry is not a regular file or directory: {raw}")
+        for base, dirs, files in os.walk(target, topdown=True, followlinks=False):
+            basep = Path(base)
+            if basep == root and ".git" in dirs:
+                dirs.remove(".git")
+            for name in list(dirs):
+                p = basep / name
+                if p.is_symlink() or not p.is_dir():
+                    raise ValueError(f"symlink or non-directory entry in scope: {p.relative_to(root)}")
+            for name in files:
+                p = basep / name
+                rel = p.relative_to(root).as_posix()
+                if p.is_symlink() or not p.is_file():
+                    raise ValueError(f"symlink or non-regular file in scope: {rel}")
+                found.add(rel)
+    return found
+
+
+def _inside_scopes(path: str, scopes: list[str]) -> bool:
+    p = PurePosixPath(path)
+    for raw in scopes:
+        s = PurePosixPath(raw)
+        if raw == "." or p == s or s in p.parents:
+            return True
+    return False
+
+
+def check_deep_complete(package: dict, root) -> dict:
+    """DEEP completeness against an exact, clean Git checkout and canonical filesystem scope."""
+    root = Path(root).resolve(strict=True)
     missing, mismatch = [], []
     inputs = package.get("inputs") if isinstance(package.get("inputs"), dict) else {}
     for key, typ in (("changes", list), ("full_sources", dict), ("checksums", dict)):
         if not isinstance(package.get(key), typ):
             missing.append(f"{key} ({typ.__name__}) missing or malformed")
+    if not inputs:
+        missing.append("input list (scope hashes)")
+    scopes = package.get("scope")
+    if not isinstance(scopes, list) or not scopes:
+        missing.append("non-empty scope list")
+        scopes = []
+    norm_scopes = []
+    try:
+        for raw in scopes:
+            norm, _ = _canonical_scope_path(root, raw)
+            norm_scopes.append(norm)
+        if len(set(norm_scopes)) != len(norm_scopes):
+            missing.append("duplicate scope entries")
+    except (OSError, ValueError) as exc:
+        missing.append(f"unsafe or invalid scope: {exc}")
+        norm_scopes = []
+
+    new_commit, base_commit = package.get("new_commit"), package.get("base_commit")
+    if not isinstance(new_commit, str) or not _COMMIT_RE.fullmatch(new_commit):
+        missing.append("new_commit missing or malformed")
+    if not isinstance(base_commit, str) or not _COMMIT_RE.fullmatch(base_commit):
+        missing.append("base_commit missing or malformed")
+    try:
+        top = Path(_git(root, "rev-parse", "--show-toplevel")).resolve(strict=True)
+        head = _git(root, "rev-parse", "HEAD").strip()
+        if top != root:
+            missing.append("root is not the Git checkout root")
+        if head != new_commit:
+            mismatch.append(f"checkout HEAD {head} != package new_commit {new_commit}")
+        _git(root, "cat-file", "-e", f"{base_commit}^{{commit}}")
+        _git(root, "cat-file", "-e", f"{new_commit}^{{commit}}")
+        dirty = _git(root, "status", "--porcelain=v1", "--untracked-files=all", "--", *norm_scopes)
+        if dirty:
+            mismatch.append("Git checkout has modified, staged or untracked files in scope")
+        actual_diff = _git(root, "diff", "--no-ext-diff", "--no-color", base_commit, new_commit, "--", *norm_scopes)
+        supplied_diff = package.get("diff")
+        if not isinstance(supplied_diff, str) or supplied_diff.strip() != actual_diff.strip() or not actual_diff.strip():
+            mismatch.append("supplied diff is not the exact Git diff for base_commit..new_commit and scope")
+        raw_names = _git(root, "diff", "--name-status", "--no-renames", base_commit, new_commit, "--", *norm_scopes)
+        actual_changes = {}
+        for line in raw_names.splitlines():
+            fields = line.split("\t", 1)
+            if len(fields) == 2 and fields[0] in ("A", "M", "D"):
+                actual_changes[fields[1]] = fields[0]
+            else:
+                mismatch.append(f"unparseable Git change record: {line[:120]}")
+        supplied_changes = {}
+        for c in package.get("changes") if isinstance(package.get("changes"), list) else []:
+            if not isinstance(c, dict) or not isinstance(c.get("path"), str) or c.get("status") not in ("A", "M", "D"):
+                missing.append("malformed change record"); continue
+            p = c["path"]
+            if p in supplied_changes:
+                mismatch.append(f"duplicate change record: {p}")
+            supplied_changes[p] = c["status"]
+            if not _inside_scopes(p, norm_scopes):
+                missing.append(f"changed path outside declared scope: {p}")
+        if supplied_changes != actual_changes:
+            mismatch.append("changes list does not exactly match Git name-status diff")
+    except (subprocess.CalledProcessError, OSError, ValueError) as exc:
+        missing.append(f"Git checkout/diff verification failed: {exc}")
+
     bad_hex = [p for p, h in list(inputs.items()) + list((package.get("checksums") or {}).items())
                if not (isinstance(h, str) and re.fullmatch(r"[0-9a-f]{64}", h))]
     if bad_hex:
         mismatch.append(f"not a SHA-256 value for {sorted(set(bad_hex))[:3]}")
-    if not inputs:
-        missing.append("input list (scope hashes)")
-    for path, h in sorted(inputs.items()):
-        fp = root / path
+    for path, h in inputs.items():
+        try:
+            _, fp = _canonical_scope_path(root, path)
+        except (OSError, ValueError) as exc:
+            missing.append(f"unsafe input path {path!r}: {exc}")
+            continue
+        if not _inside_scopes(path, norm_scopes):
+            missing.append(f"input outside declared scope: {path}")
+            continue
         if not fp.is_file():
             missing.append(f"scope file {path} not present"); continue
         if sha256_bytes(fp.read_bytes()) != h:
             mismatch.append(f"recorded hash of {path} is not the real content hash")
-    scope = package.get("scope")
-    if scope:
-        real = {p.relative_to(root).as_posix() for s in scope for p in (root / s).rglob("*") if p.is_file()}
-        unlisted = sorted(real - set(inputs))
-        if unlisted:
-            missing.append(f"incomplete input coverage: {len(unlisted)} files in scope not listed, e.g. {unlisted[:3]}")
-    diff = package.get("diff") or ""
-    if not diff.strip():
-        missing.append("diff")
+    if norm_scopes:
+        try:
+            real = _scope_files(root, norm_scopes)
+            unlisted = sorted(real - set(inputs))
+            extra = sorted(set(inputs) - real)
+            if unlisted:
+                missing.append(f"incomplete input coverage: {len(unlisted)} files in scope not listed, e.g. {unlisted[:3]}")
+            if extra:
+                missing.append(f"input list contains files not present in scope: {extra[:3]}")
+        except (OSError, ValueError) as exc:
+            missing.append(f"scope enumeration failed: {exc}")
     for c in package.get("changes") if isinstance(package.get("changes"), list) else []:
         if not isinstance(c, dict) or not isinstance(c.get("path"), str) or not c["path"]:
-            missing.append("malformed change record"); continue
+            continue
         p = c["path"]
         if c.get("status") != "D":
-            real_h = sha256_bytes((root / p).read_bytes()) if (root / p).is_file() else None
+            ck = (package.get("checksums") or {}).get(p)
+            try:
+                _, fp = _canonical_scope_path(root, p)
+                real_h = sha256_bytes(fp.read_bytes()) if fp.is_file() else None
+            except (OSError, ValueError) as exc:
+                real_h = None
+                missing.append(f"unsafe changed path {p}: {exc}")
             if p not in inputs:
                 missing.append(f"changed file {p} not in input list")
-            ck = (package.get("checksums") or {}).get(p)
             if ck is None:
                 missing.append(f"checksum of {p}")
             elif ck != real_h:
@@ -478,19 +603,13 @@ def check_deep_complete(package: dict, root) -> dict:
                 src = (package.get("full_sources") or {}).get(p)
                 if src is None:
                     missing.append(f"full source of {p}")
-                elif sha256_bytes(src.encode("utf-8")) != real_h:
+                elif real_h is None or sha256_bytes(src.encode("utf-8")) != real_h:
                     mismatch.append(f"full source of {p} is not the real file content")
-        if f"a/{p}" not in diff and f"b/{p}" not in diff:
-            missing.append(f"diff does not cover {p}")
     ev = check_evidence_fresh(package, package.get("evidence") or [])
     if ev["status"] != "FRESH":
         missing.append(f"evidence {ev['status']}: " + "; ".join(w for i in ev["items"] for w in i["why"])[:400])
     status = "COMPLETE" if not (missing or mismatch) else "INCOMPLETE"
     return {"status": status, "missing": missing, "mismatch": mismatch, "evidence": ev}
-
-
-MSG_ID = re.compile(r"cmsg_[A-Za-z0-9]{10,}")
-
 
 def owner_tokens(history: "History", audit_id: str, package_sha256: str) -> dict:
     """Owner acceptances that are bound to THIS package. An OWNER record counts only if the chain is intact,

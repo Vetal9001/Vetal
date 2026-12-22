@@ -137,18 +137,26 @@ def ev_item(i, commit, inputs, produced="2026-12-21T10:05:00+00:00", output=UNIT
 
 
 def deep_fixture(tmp: Path):
-    """A small real 'checkout' with two files; returns (root, complete DEEP package)."""
+    """A small exact Git checkout with two files and a real baseline-to-head diff."""
     root = tmp / "deeproot"
     (root / "tool").mkdir(parents=True, exist_ok=True)
-    (root / "tool" / "export.py").write_text("print('v2')\n")
+    git(root, "init", "-q", "-b", "main")
+    git(root, "config", "user.email", "lab@example.com")
+    git(root, "config", "user.name", "lab")
+    (root / "tool" / "export.py").write_text("print('v1')\n")
     (root / "tool" / "README.md").write_text("# readme\n")
+    git(root, "add", "-A"); git(root, "commit", "-q", "-m", "baseline")
+    base = git(root, "rev-parse", "HEAD")
+    (root / "tool" / "export.py").write_text("print('v2')\n")
+    git(root, "add", "-A"); git(root, "commit", "-q", "-m", "change")
+    head = git(root, "rev-parse", "HEAD")
     inputs = {p: sha((root / p).read_bytes()) for p in ("tool/export.py", "tool/README.md")}
-    pkg = {"new_commit": "c" * 40, "snapshot_taken_utc": "2026-12-21T10:00:00+00:00", "scope": ["tool"], "inputs": inputs,
+    diff = git(root, "diff", "--no-ext-diff", "--no-color", base, head, "--", "tool")
+    pkg = {"base_commit": base, "new_commit": head, "snapshot_taken_utc": "2026-12-21T10:00:00+00:00",
+           "scope": ["tool"], "inputs": inputs,
            "changes": [{"path": "tool/export.py", "status": "M", "critical": True}],
            "full_sources": {"tool/export.py": "print('v2')\n"}, "checksums": {"tool/export.py": inputs["tool/export.py"]},
-           "diff": "diff --git a/tool/export.py b/tool/export.py\n-print('v1')\n+print('v2')\n",
-           "evidence": [ev_item("E1", "c" * 40, inputs)]}
-    pkg["changes"][0]["path"] = "tool/export.py"
+           "diff": diff, "evidence": [ev_item("E1", head, inputs)]}
     return root, pkg
 
 
@@ -664,6 +672,50 @@ class T5_History(Lab):
 
 # ---------------------------------------------------------------- gates: incomplete DEEP, open P0/P1 baseline
 class T6_Gates(Lab):
+    def test_deep_rejects_path_traversal(self):
+        root, pkg = deep_fixture(self.tmp)
+        bad = {**pkg, "inputs": {**pkg["inputs"], "../outside.txt": "a" * 64}}
+        r = I.check_deep_complete(bad, root)
+        self.check("L137", "DEEP rejects parent traversal in input paths", ("INCOMPLETE", True),
+                   (r["status"], any("unsafe input path" in x for x in r["missing"])))
+
+    def test_deep_rejects_symlink_scope_escape(self):
+        root, pkg = deep_fixture(self.tmp)
+        outside = self.tmp / "outside"; outside.write_text("secret")
+        (root / "tool" / "escape").symlink_to(outside)
+        r = I.check_deep_complete(pkg, root)
+        self.check("L138", "DEEP rejects symlinks inside declared scope", ("INCOMPLETE", True),
+                   (r["status"], any("symlink" in x for x in r["missing"])))
+
+    def test_deep_requires_exact_head(self):
+        root, pkg = deep_fixture(self.tmp)
+        (root / "tool" / "extra.py").write_text("x=1\n")
+        git(root, "add", "-A"); git(root, "commit", "-q", "-m", "unexpected head")
+        r = I.check_deep_complete(pkg, root)
+        self.check("L139", "DEEP rejects checkout whose HEAD differs from package new_commit", ("INCOMPLETE", True),
+                   (r["status"], any("checkout HEAD" in x for x in r["mismatch"])))
+
+    def test_deep_rejects_forged_diff(self):
+        root, pkg = deep_fixture(self.tmp)
+        bad = {**pkg, "diff": "diff --git a/tool/export.py b/tool/export.py\n+path mentioned but content forged\n"}
+        r = I.check_deep_complete(bad, root)
+        self.check("L140", "DEEP rejects plausible but non-canonical diff text", ("INCOMPLETE", True),
+                   (r["status"], any("exact Git diff" in x for x in r["mismatch"])))
+
+    def test_deep_requires_nonempty_scope(self):
+        root, pkg = deep_fixture(self.tmp)
+        bad = {**pkg, "scope": []}
+        r = I.check_deep_complete(bad, root)
+        self.check("L141", "DEEP rejects missing/empty scope", ("INCOMPLETE", True),
+                   (r["status"], any("non-empty scope" in x for x in r["missing"])))
+
+    def test_deep_rejects_noncanonical_scope(self):
+        root, pkg = deep_fixture(self.tmp)
+        bad = {**pkg, "scope": ["tool/../tool"]}
+        r = I.check_deep_complete(bad, root)
+        self.check("L142", "DEEP rejects non-canonical scope path", ("INCOMPLETE", True),
+                   (r["status"], any("unsafe or invalid scope" in x for x in r["missing"])))
+
     def test_incomplete_deep(self):
         root, pkg = deep_fixture(self.tmp)
         a = I.check_deep_complete({**pkg, "full_sources": {}}, root)
@@ -1373,6 +1425,30 @@ class T12_OwnerHardening(Lab):
         rc = E.verify_package(d, out=lambda x: buf.write(x + "\n"))
         self.check("L132", "archive replaced by a symlink to an identical file outside the package -> integrity FAIL",
                    (3, True), (rc, "symlink" in buf.getvalue()))
+
+
+class T13_FilesystemSnapshotHardening(Lab):
+    def test_secret_file_same_size_mtime_restore_detected(self):
+        root = self.tmp / "snap"; root.mkdir()
+        secret = root / ".env"; secret.write_text("TOKEN=AAAA\n")
+        before_stat = secret.stat()
+        before = FS.fs_snapshot(root, no_read=lambda rel, name: name.startswith("."))
+        secret.write_text("TOKEN=BBBB\n")
+        os.utime(secret, ns=(before_stat.st_atime_ns, before_stat.st_mtime_ns))
+        after = FS.fs_snapshot(root, no_read=lambda rel, name: name.startswith("."))
+        diff = FS.diff_snapshots(before, after)
+        self.check("L143", "same-size secret file rewrite with restored mtime is detected by ctime",
+                   (True, [".env"]), (diff["changed"], diff["modified"]))
+
+    def test_directory_metadata_change_detected(self):
+        root = self.tmp / "snapdir"; root.mkdir()
+        child = root / "child"; child.mkdir()
+        before = FS.fs_snapshot(root)
+        os.chmod(child, 0o700)
+        after = FS.fs_snapshot(root)
+        diff = FS.diff_snapshots(before, after)
+        self.check("L144", "directory mode change is included in snapshot diff",
+                   (True, ["child"]), (diff["changed"], diff["modified"]))
 
 
 # ---------------------------------------------------------------- runner

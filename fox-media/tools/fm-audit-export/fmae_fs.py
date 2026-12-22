@@ -47,7 +47,9 @@ def inode_stable(path) -> bool:
 
 
 def ident(e: dict, stable: bool) -> dict:
-    keys = ("size", "mtime_ns", "dev", "ino", "mode") if stable else ("size", "mtime_ns", "mode")
+    # ctime_ns cannot be reset by an ordinary writer, unlike mtime_ns. Keep it on FUSE too.
+    keys = ("size", "mtime_ns", "ctime_ns", "dev", "ino", "mode") if stable else (
+        "size", "mtime_ns", "ctime_ns", "mode")
     return {k: e[k] for k in keys}
 
 
@@ -92,8 +94,8 @@ def open_nofollow(root_fd: int, rel: str) -> int:
 
 
 def sig(st: os.stat_result) -> dict:
-    return {"size": st.st_size, "mtime_ns": st.st_mtime_ns, "dev": st.st_dev, "ino": st.st_ino,
-            "mode": stat.S_IMODE(st.st_mode)}
+    return {"size": st.st_size, "mtime_ns": st.st_mtime_ns, "ctime_ns": st.st_ctime_ns,
+            "dev": st.st_dev, "ino": st.st_ino, "mode": stat.S_IMODE(st.st_mode)}
 
 
 def hash_fd(fd: int, sink=None) -> tuple[str, int]:
@@ -160,7 +162,8 @@ def fs_snapshot(root, *, no_read=lambda rel, name: False, max_entries: int = 200
         walk(rfd, "")
     finally:
         os.close(rfd)
-    return {"root_dev": rst.st_dev, "root_ino": rst.st_ino, "inode_stable": stable, "fs_type": fs_type(root),
+    return {"root_dev": rst.st_dev, "root_ino": rst.st_ino, "root_sig": sig(rst),
+            "inode_stable": stable, "fs_type": fs_type(root),
             "entries": entries, "count": len(entries),
             "taken_utc": dt.datetime.now(dt.timezone.utc).isoformat(timespec="microseconds")}
 
@@ -181,10 +184,8 @@ def diff_snapshots(a: dict, b: dict) -> dict:
         x, y = ea[p], eb[p]
         if x["type"] != y["type"]:
             type_changed.append(p)
-        elif x["type"] == "dir":
-            if stable and (x["dev"], x["ino"]) != (y["dev"], y["ino"]):
-                modified.append(p)
         elif _content(x) != _content(y) or ident(x, stable) != ident(y, stable):
+            # Compare metadata for directories, symlinks and files alike.
             modified.append(p)
     renamed = []
     for d in list(deleted):
@@ -193,6 +194,9 @@ def diff_snapshots(a: dict, b: dict) -> dict:
             y = eb[n]
             if (stable and (x["dev"], x["ino"]) == (y["dev"], y["ino"])) or (x["type"] == "file" and x.get("sha256") and _content(x) == _content(y)):
                 renamed.append([d, n]); break
+    if (a.get("root_sig") is not None and b.get("root_sig") is not None
+            and ident(a["root_sig"], stable) != ident(b["root_sig"], stable)):
+        modified.append("<source root metadata changed>")
     if stable and (a.get("root_ino") != b.get("root_ino") or a.get("root_dev") != b.get("root_dev")):
         type_changed.append("<source root replaced>")
     changed = bool(added or deleted or modified or type_changed)
