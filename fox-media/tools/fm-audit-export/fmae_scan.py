@@ -1,4 +1,4 @@
-"""FM-AUDIT-EXPORT v1.2 — security scanning and file classification.
+"""FM-AUDIT-EXPORT v1.2.1 — security scanning and file classification.
 
 Every candidate file gets exactly one scan class and one verification level:
 

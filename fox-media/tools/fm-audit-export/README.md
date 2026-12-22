@@ -53,7 +53,7 @@ AUDIT_SUMMARY.md                       то же для человека / ChatG
 | `own_archive` | отдельный архив больше лимита (как v1.0) |
 | `split_bytes` | архив режется на куски `.001 .002 …` + `*.JOIN.txt`; инструмент склеивает куски во временный файл и проверяет размер, SHA-256, CRC и каждый файл; исходный ZIP в манифесте помечен `present_in_output: false`. Склейка: `cat ИМЯ.zip.0* > ИМЯ.zip`. |
 
-## Проверки (v1.2)
+## Проверки (v1.2.1)
 
 1. Опись папки (симлинки не открываются). Если источник внутри Git — снимок Git: commit, ветка, tracked/untracked/ignored/изменённые файлы в области; грязная область = предупреждение.
 2. Исключение по имени: `__pycache__`, `*.pyc`, временные файлы, логи; `.env`, `*.pem`, `*.key`, `credentials*.json`, `*secret*`, `*token*`, `*password*` и т.п. (такие файлы даже не читаются).
@@ -76,7 +76,7 @@ AUDIT_SUMMARY.md                       то же для человека / ChatG
 
 Статусы и коды выхода: `PASS` 0 · `PASS_WITH_WARNINGS` 1 · `BLOCKED_SECRET` 2 · `FAIL` 3 · `INCOMPLETE` 4.
 
-Тесты: `tests/test_export.py` (13) и `tests/test_lab.py` (74 сценария в текущем наборе; таблица пишется в `TEST_LAB_RESULTS.md`/`.json` в `$FMAE_LAB_OUT` или во временную папку).
+Тесты: `tests/test_export.py` (13) и `tests/test_lab.py` (76 сценариев в текущем наборе; таблица пишется в `TEST_LAB_RESULTS.md`/`.json` в `$FMAE_LAB_OUT` или во временную папку).
 
 `fmae_integrity.py` также содержит прототип механизмов FOX DELTA (проверка частей для вставки, STALE, история аудитов с hash-chain, шлюзы DEEP/baseline). Это код-доказательство для аудита, **рабочее использование FOX DELTA не разрешено** до решения владельца.
 
