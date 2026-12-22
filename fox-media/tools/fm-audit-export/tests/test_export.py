@@ -241,7 +241,7 @@ class ExportTests(unittest.TestCase):
                                   "source_archive": source_archive, **split}]}
         export.I.seal_manifest(manifest)
         (self.out / "AUDIT_MANIFEST.json").write_text(json.dumps(manifest), encoding="utf-8")
-        (self.out / "AUDIT_MANIFEST.sha256").write_text(manifest["manifest_sha256"] + "  test\\n", encoding="ascii")
+        (self.out / "AUDIT_MANIFEST.sha256").write_text(manifest["manifest_sha256"] + "  test\n", encoding="ascii")
         self.assertEqual(export.verify_package(self.out), 0)
         first_part = self.out / split["parts"][0]["file"]
         corrupted = bytearray(first_part.read_bytes())

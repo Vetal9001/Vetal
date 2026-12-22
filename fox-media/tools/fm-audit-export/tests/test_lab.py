@@ -617,7 +617,7 @@ class T5_History(Lab):
                    ("STALE_EVIDENCE", True), (result["status"], any("b.py" in x for x in result["why"])))
 
     def test_jpeg_eoi_before_scan_is_unverified(self):
-        result = self.classify("early.jpg", b"\\xff\\xd8\\xff\\xd9" + FAKE_TOKEN.encode())
+        result = self.classify("early.jpg", b"\xff\xd8\xff\xd9" + FAKE_TOKEN.encode())
         self.check("L72", "JPEG EOI before SOS with appended bytes is unverified", "UNVERIFIED", result[0])
 
     def test_zlib_metadata_rejects_trailing_stream_bytes(self):
@@ -629,7 +629,7 @@ class T5_History(Lab):
         self.check("L73", "compressed metadata with trailing stream bytes is rejected", "rejected", result)
 
     def test_png_rejects_invalid_ihdr_length(self):
-        bad = b"\\x89PNG\\r\\n\\x1a\\n" + chunk(b"IHDR", b"bad") + chunk(b"IDAT", zlib.compress(b"\\x00\\x00")) + chunk(b"IEND", b"")
+        bad = b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", b"bad") + chunk(b"IDAT", zlib.compress(b"\x00\x00")) + chunk(b"IEND", b"")
         result = self.classify("bad-ihdr.png", bad)
         self.check("L74", "PNG with non-13-byte IHDR is unverified", "UNVERIFIED", result[0])
 
