@@ -5,6 +5,8 @@
     {
       "platform": "youtube_shorts",
       "file": "exports/youtube-short.mp4",
+      "sha256": "",
+      "size_bytes": 0,
       "caption": "A verified mystery. Follow the evidence.",
       "title": "The Mystery That Left One Question",
       "source_dossier": "DT-RESEARCH-001",
