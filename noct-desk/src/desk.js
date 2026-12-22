@@ -57,10 +57,10 @@ function outboxStmt(db, id, method, payload, cls, now, draftId = null, cond = nu
 }
 const toOwner = (env, text, extra = {}) => ({ chat_id: owner(env), text, ...extra });
 
-// A draft of kind 'photo:<asset>' is a photo with the body as caption. Telegram downloads the asset from this Worker's /media/ path.
+// A draft of kind 'photo:<asset>' is a photo with the body as an HTML caption. Telegram downloads the asset from this Worker's /media/ path.
 export function publication(env, kind, body) {
   if (typeof kind === 'string' && kind.startsWith('photo:')) {
-    return { method: 'sendPhoto', payload: { chat_id: env.CHANNEL_ID, photo: `${new URL(env.WEBHOOK_URL).origin}/media/${kind.slice(6)}`, caption: body } };
+    return { method: 'sendPhoto', payload: { chat_id: env.CHANNEL_ID, photo: `${new URL(env.WEBHOOK_URL).origin}/media/${kind.slice(6)}`, caption: body, parse_mode: 'HTML' } };
   }
   return { method: 'sendMessage', payload: { chat_id: env.CHANNEL_ID, text: body } };
 }

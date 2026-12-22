@@ -436,7 +436,7 @@ test('P1 photo draft -> exactly one sendPhoto with caption; failure is not retri
       return fail ? { ok: false, error_code: 400, description: 'bad photo' } : { ok: true, result: { message_id: 77 } };
     };
     await t.cron(); await t.cron();
-    assert.deepEqual(calls, [{ chat_id: t.c.env.CHANNEL_ID, photo: 'https://desk.example/media/a.jpg', caption: 'cap' }]);
+    assert.deepEqual(calls, [{ chat_id: t.c.env.CHANNEL_ID, photo: 'https://desk.example/media/a.jpg', caption: 'cap', parse_mode: 'HTML' }]);
     assert.equal(t.draft('p1').status, fail ? 'FAILED' : 'PUBLISHED');
     assert.ok((await verifyLog(t.db)).ok);
   }
