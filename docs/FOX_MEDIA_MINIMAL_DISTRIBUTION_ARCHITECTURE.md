@@ -75,6 +75,8 @@ No environment variable, GitHub label, CI success, agent instruction, or previou
 
 DRAFT → VALIDATED → QC_PASSED → AWAITING_OWNER_APPROVAL → APPROVED_FOR_MANUAL_PUBLISH → PUBLISHED (manual evidence required).
 
+Each asset declares `sha256` and `size_bytes`; the gate reads the file and refuses a missing, empty, changed or symlinked one. Approval is recorded with `python tools/distribution_gate.py release.json --approve --approved-by NAME` and is accepted only while the matching record is in `release.json.audit.jsonl`. Validate again right before the manual upload.
+
 Any missing measurement is UNKNOWN. A failed gate is BLOCKED. Approval is bound to the exact content manifest digest and target list. This implementation deliberately stops at APPROVED_FOR_MANUAL_PUBLISH; it does not perform the final publish action.
 
 ## Minimum analytics

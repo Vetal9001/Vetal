@@ -1,4 +1,6 @@
+import hashlib
 import importlib.util
+import json
 import subprocess
 import sys
 import tempfile
@@ -11,12 +13,23 @@ gate = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(gate)
 
 
+CONTENT = b"real exported video bytes"
+RELEASE_DIR = tempfile.TemporaryDirectory()
+(Path(RELEASE_DIR.name) / "exports").mkdir()
+(Path(RELEASE_DIR.name) / "exports" / "asset.mp4").write_bytes(CONTENT)
+
+
+def check(data):
+    return gate.validate_manifest(data, Path(RELEASE_DIR.name))
+
+
 def valid_manifest(platform="youtube_shorts"):
     return {
         "release_id": "DT-PILOT-001",
         "status": "AWAITING_OWNER_APPROVAL",
         "assets": [{
             "platform": platform, "file": "exports/asset.mp4",
+            "sha256": hashlib.sha256(CONTENT).hexdigest(), "size_bytes": len(CONTENT),
             "caption": "A verified mystery.", "title": "The Missing Signal",
             "source_dossier": "DT-RESEARCH-001", "file_exists": True,
             "qc_status": "PASS", "rights_status": "PASS", "factual_status": "PASS"
@@ -26,36 +39,36 @@ def valid_manifest(platform="youtube_shorts"):
 
 class DistributionGateTests(unittest.TestCase):
     def test_valid_review_batch_passes_without_approval(self):
-        self.assertEqual(gate.validate_manifest(valid_manifest()), [])
+        self.assertEqual(check(valid_manifest()), [])
 
     def test_telegram_channel_and_group_are_supported_targets(self):
         for platform in ("telegram_channel", "telegram_group"):
             with self.subTest(platform=platform):
-                self.assertEqual(gate.validate_manifest(valid_manifest(platform)), [])
+                self.assertEqual(check(valid_manifest(platform)), [])
 
     def test_unknown_platform_is_rejected(self):
-        self.assertTrue(any("unsupported" in e for e in gate.validate_manifest(valid_manifest("telegram_dm"))))
+        self.assertTrue(any("unsupported" in e for e in check(valid_manifest("telegram_dm"))))
 
     def test_missing_export_fails_closed(self):
         data = valid_manifest()
         data["assets"][0]["file_exists"] = False
-        self.assertTrue(any("file_exists" in e for e in gate.validate_manifest(data)))
+        self.assertTrue(any("file_exists" in e for e in check(data)))
 
     def test_unknown_qc_never_passes(self):
         data = valid_manifest()
         data["assets"][0]["qc_status"] = "UNKNOWN"
-        self.assertTrue(any("QC must be PASS" in e for e in gate.validate_manifest(data)))
+        self.assertTrue(any("QC must be PASS" in e for e in check(data)))
 
     def test_missing_rights_or_fact_check_blocks(self):
         for field in ("rights_status", "factual_status"):
             data = valid_manifest()
             data["assets"][0][field] = "UNKNOWN"
-            self.assertTrue(gate.validate_manifest(data), field)
+            self.assertTrue(check(data), field)
 
     def test_duplicate_platform_is_rejected(self):
         data = valid_manifest()
         data["assets"].append(dict(data["assets"][0]))
-        self.assertTrue(any("duplicate platform" in e for e in gate.validate_manifest(data)))
+        self.assertTrue(any("duplicate platform" in e for e in check(data)))
 
     def test_approval_is_bound_to_exact_manifest_and_targets(self):
         data = valid_manifest()
@@ -67,9 +80,13 @@ class DistributionGateTests(unittest.TestCase):
             "release_digest": gate.canonical_digest(data),
             "target_platforms": ["youtube_shorts"]
         }
-        self.assertEqual(gate.validate_manifest(data), [])
+        self.assertTrue(any("audit log" in e for e in check(data)))  # no record given -> refused
+        with tempfile.TemporaryDirectory() as tmp:
+            log = Path(tmp) / "audit.jsonl"
+            gate.append_audit(log, "approve", data, [])
+            self.assertEqual(gate.validate_manifest(data, Path(RELEASE_DIR.name), log), [])
         data["assets"][0]["caption"] = "Changed after approval"
-        self.assertTrue(any("digest" in e for e in gate.validate_manifest(data)))
+        self.assertTrue(any("digest" in e for e in check(data)))
 
     def test_approval_target_list_must_include_telegram_exactly(self):
         data = valid_manifest("telegram_channel")
@@ -80,7 +97,7 @@ class DistributionGateTests(unittest.TestCase):
             "release_digest": gate.canonical_digest(data),
             "target_platforms": []
         }
-        self.assertTrue(any("target_platforms" in e for e in gate.validate_manifest(data)))
+        self.assertTrue(any("target_platforms" in e for e in check(data)))
 
     def test_approval_cannot_add_unreviewed_target(self):
         data = valid_manifest()
@@ -91,12 +108,12 @@ class DistributionGateTests(unittest.TestCase):
             "release_digest": gate.canonical_digest(data),
             "target_platforms": ["instagram_reels", "youtube_shorts"]
         }
-        self.assertTrue(any("target_platforms" in e for e in gate.validate_manifest(data)))
+        self.assertTrue(any("target_platforms" in e for e in check(data)))
 
     def test_approval_is_not_accepted_before_approval_state(self):
         data = valid_manifest()
         data["approval"] = {"approved": True}
-        self.assertTrue(any("approval must be absent" in e for e in gate.validate_manifest(data)))
+        self.assertTrue(any("approval must be absent" in e for e in check(data)))
 
     def test_malformed_json_is_handled_by_cli(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -108,6 +125,115 @@ class DistributionGateTests(unittest.TestCase):
             )
             self.assertEqual(result.returncode, 2)
             self.assertIn("BLOCKED", result.stderr)
+
+
+class FileIntegrityTests(unittest.TestCase):
+    """QB-03: approval must be bound to the real file. All checks go through the real CLI of the gate."""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.dir = Path(self.tmp.name)
+        (self.dir / "exports").mkdir()
+        self.file = self.dir / "exports" / "asset.mp4"
+        self.file.write_bytes(CONTENT)
+        self.manifest = self.dir / "release.json"
+        self.log = self.dir / "release.json.audit.jsonl"
+        self.manifest.write_text(json.dumps(valid_manifest()), encoding="utf-8")
+
+    def run_gate(self, *args):
+        return subprocess.run([sys.executable, str(ROOT / "tools" / "distribution_gate.py"), str(self.manifest), *args],
+                              capture_output=True, text=True)
+
+    def approve(self):
+        return self.run_gate("--approve", "--approved-by", "owner")
+
+    def assert_blocked(self, result, text):
+        self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
+        self.assertIn(text, result.stderr)
+
+    def test_approved_release_with_unchanged_file_passes(self):
+        self.assertEqual(self.approve().returncode, 0)
+        self.assertEqual(self.run_gate().returncode, 0)
+        self.assertEqual([r["action"] for r in gate.read_audit(self.log)], ["approve", "validate"])
+
+    def test_missing_file_is_blocked(self):
+        self.file.unlink()
+        self.assert_blocked(self.approve(), "cannot be read")
+
+    def test_empty_file_is_blocked(self):
+        self.file.write_bytes(b"")
+        data = valid_manifest()
+        data["assets"][0]["sha256"] = hashlib.sha256(b"").hexdigest()
+        self.manifest.write_text(json.dumps(data), encoding="utf-8")
+        self.assert_blocked(self.approve(), "file is empty")
+
+    def test_file_replaced_after_approval_is_blocked(self):
+        self.approve()
+        other = self.dir / "other.mp4"
+        other.write_bytes(b"a completely different video")
+        other.replace(self.file)
+        self.assert_blocked(self.run_gate(), "does not match sha256")
+
+    def test_content_changed_with_same_size_is_blocked(self):
+        self.approve()
+        self.file.write_bytes(CONTENT[:-1] + b"X")
+        self.assert_blocked(self.run_gate(), "does not match sha256")
+
+    def test_new_hash_of_other_content_under_same_name_voids_the_approval(self):
+        self.approve()
+        new = b"another cut of the episode"
+        self.file.write_bytes(new)
+        data = json.loads(self.manifest.read_text(encoding="utf-8"))
+        data["assets"][0].update(sha256=hashlib.sha256(new).hexdigest(), size_bytes=len(new))
+        self.manifest.write_text(json.dumps(data), encoding="utf-8")
+        self.assert_blocked(self.run_gate(), "approval digest does not match")
+
+    def test_sha_mismatch_and_missing_sha_are_blocked(self):
+        for value, text in (("0" * 64, "does not match sha256"), (None, "sha256 is required")):
+            data = valid_manifest()
+            data["assets"][0]["sha256"] = value
+            self.manifest.write_text(json.dumps(data), encoding="utf-8")
+            self.assert_blocked(self.approve(), text)
+
+    def test_second_approval_is_refused(self):
+        self.approve()
+        self.assert_blocked(self.approve(), "only a release in AWAITING_OWNER_APPROVAL")
+        self.assertEqual([r["result"] for r in gate.read_audit(self.log)], ["OK", "BLOCKED"])
+
+    def test_damaged_or_missing_approval_record_is_blocked(self):
+        self.approve()
+        good = self.log.read_text(encoding="utf-8")
+        for bad in (good.replace('"owner"', '"intruder"'), "not json\n"):
+            self.log.write_text(bad, encoding="utf-8")
+            self.assert_blocked(self.run_gate(), "BLOCKED")
+        self.log.unlink()
+        self.assert_blocked(self.run_gate(), "no matching approve record")
+
+    def test_hand_written_approval_without_record_is_blocked(self):
+        data = valid_manifest()
+        data["status"] = "APPROVED_FOR_MANUAL_PUBLISH"
+        data["approval"] = {"approved": True, "approved_by": "anyone", "approved_at": "now",
+                            "release_digest": gate.canonical_digest(data), "target_platforms": ["youtube_shorts"]}
+        self.manifest.write_text(json.dumps(data), encoding="utf-8")
+        self.assert_blocked(self.run_gate(), "no matching approve record")
+
+    def test_symlink_and_path_escape_are_blocked(self):
+        outside = self.dir / "outside.mp4"
+        outside.write_bytes(CONTENT)
+        self.file.unlink()
+        self.file.symlink_to(outside)
+        self.assert_blocked(self.approve(), "symlink")
+        data = valid_manifest()
+        data["assets"][0]["file"] = "../asset.mp4"
+        self.manifest.write_text(json.dumps(data), encoding="utf-8")
+        self.assert_blocked(self.approve(), "relative path")
+
+    def test_unreadable_target_and_no_release_folder_fail_closed(self):
+        self.file.unlink()
+        self.file.mkdir()
+        self.assert_blocked(self.approve(), "not a regular file")
+        self.assertTrue(any("no release folder" in e for e in gate.validate_manifest(valid_manifest())))
 
 
 if __name__ == "__main__":
