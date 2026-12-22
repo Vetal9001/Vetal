@@ -15,7 +15,7 @@
         }
       ],
       "present_in_output": true,
-      "sha256": "a1a57dfdc5740dc60e708ba5fb968d482d4e34406831a20ddfc05198a8f84a4f",
+      "sha256": "d9a5062be537e4abe5714836ded8feb1e47634b97372513e9fe775daf4b6585d",
       "size": 136,
       "title": "code",
       "verification": {
@@ -41,7 +41,7 @@
         }
       ],
       "present_in_output": true,
-      "sha256": "98dec80593d2183157c6ff583e2c5f3b8de501f519e03c74b6d6fe00f4489d8e",
+      "sha256": "54f4ac0ee43a2217c42200ebf53b07ee93f2f802b673b7ad8c56a8ef5e17b417",
       "size": 138,
       "title": "docs",
       "verification": {
@@ -67,7 +67,7 @@
         }
       ],
       "present_in_output": true,
-      "sha256": "ecb49ff18d6797fa243f87be8bf185321e41d926b14b0c28d3b96f40b8888910",
+      "sha256": "fbc28efc40a4accfa79d6e9aa0c8959f5a299fe54a3c41007250ae2164676eca",
       "size": 139,
       "title": "tests",
       "verification": {
@@ -84,7 +84,7 @@
   "derived_files": [],
   "errors": [],
   "excluded": [],
-  "export_date_utc": "2026-12-22T19:45:26+00:00",
+  "export_date_utc": "2026-12-22T19:50:18+00:00",
   "files": [
     {
       "archive": "EXAMPLE_02_DOCS.zip",
@@ -135,7 +135,7 @@
       "digest": "d6446919c1ef721ca1efd0801227f37a6135d37c1f6fa0c7001145215b30b1d3",
       "fs_type": "ext4",
       "inode_identity_used": true,
-      "taken_utc": "2026-12-22T19:45:26.565100+00:00"
+      "taken_utc": "2026-12-22T19:50:18.813323+00:00"
     },
     "start": {
       "count": 6,
@@ -186,7 +186,7 @@
       ],
       "fs_type": "ext4",
       "inode_identity_used": true,
-      "taken_utc": "2026-12-22T19:45:26.560010+00:00"
+      "taken_utc": "2026-12-22T19:50:18.807901+00:00"
     }
   },
   "git": null,
@@ -197,7 +197,7 @@
     "unknown_policy": "exclude"
   },
   "manifest_format": 3,
-  "manifest_sha256": "c926a06739e6c2c112f0f0b6ff27a98440ecb314824296a452776c1266f53a0e",
+  "manifest_sha256": "f9b98dae79fdf8f49ff6d15f0b440b17f567583667323a25407110bdd0a43c7b",
   "originals_unchanged": true,
   "package_version": "0.0-synthetic",
   "project": "EXAMPLE",

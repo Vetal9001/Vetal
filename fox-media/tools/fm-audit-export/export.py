@@ -33,6 +33,7 @@ import subprocess
 import sys
 import tempfile
 import zipfile
+from collections import Counter
 from pathlib import Path, PurePosixPath
 
 HERE = Path(__file__).resolve().parent
@@ -236,7 +237,7 @@ def verify_zip(path: Path, files: list) -> dict:
         with zipfile.ZipFile(path) as z:
             names = z.namelist()
             res["members_found"] = len(names)
-            dups = sorted({n for n in names if names.count(n) > 1})
+            dups = sorted(n for n, count in Counter(names).items() if count > 1)
             if dups:
                 res["errors"].append(f"duplicate members: {dups}")
             unsafe = [n for n in names if n.startswith("/") or ".." in PurePosixPath(n).parts or "\\" in n]
@@ -604,7 +605,41 @@ STATUSES = set(EXIT)
 ACCEPTABLE = {"PASS", "PASS_WITH_WARNINGS"}
 
 
+HEX64 = re.compile(r"[0-9a-f]{64}")
+
+
+def _package_file(folder: Path, name) -> Path:
+    """Resolve a manifest-named file inside the package folder; refuse traversal and symlink escapes (1.2.1)."""
+    if not isinstance(name, str) or not name or "\\" in name:
+        raise ValueError(f"invalid package path: {name!r}")
+    pp = PurePosixPath(name)
+    if pp.is_absolute() or any(part in ("", ".", "..") for part in pp.parts):
+        raise ValueError(f"unsafe package path: {name!r}")
+    p = folder.joinpath(*pp.parts)
+    if p.is_symlink():
+        raise ValueError(f"package path is a symlink: {name!r}")
+    resolved = p.resolve(strict=True)
+    if os.path.commonpath((str(folder), str(resolved))) != str(folder) or not resolved.is_file():
+        raise ValueError(f"package path escapes folder or is not a file: {name!r}")
+    return resolved
+
+
+def _valid_members(members) -> bool:
+    return isinstance(members, list) and all(
+        isinstance(x, dict) and isinstance(x.get("path"), str) and isinstance(x.get("sha256"), str)
+        and HEX64.fullmatch(x["sha256"]) and isinstance(x.get("size"), int) and not isinstance(x.get("size"), bool)
+        and x["size"] >= 0 for x in members)
+
+
 def verify_package(folder: Path, out=print) -> int:
+    try:
+        return _verify_package(folder, out)
+    except (OSError, UnicodeError, ValueError, TypeError, KeyError, AttributeError) as e:  # fail closed
+        out(f"VERIFY {Path(folder).name}\n  INTEGRITY: FAIL\n  - verification could not complete safely: {type(e).__name__}: {e}")
+        return 3
+
+
+def _verify_package(folder: Path, out=print) -> int:
     """Independent re-check of a finished package folder.
 
     INTEGRITY  = the folder is exactly what the sealed manifest describes (seal, sidecar, summary hash,
@@ -615,13 +650,16 @@ def verify_package(folder: Path, out=print) -> int:
     Exit: 0 integrity PASS + status PASS + complete | 1 integrity PASS + PASS_WITH_WARNINGS or incomplete
           | 3 integrity FAIL | 4 integrity PASS but the package is not acceptable (FAIL/BLOCKED/INCOMPLETE).
     """
-    folder = Path(folder)
+    folder = Path(folder).resolve(strict=True)
     errs, notes = [], []
     mp = folder / "AUDIT_MANIFEST.json"
+    if mp.is_symlink() or (folder / SIDECAR).is_symlink():
+        out(f"VERIFY {folder.name}\n  INTEGRITY: FAIL\n  - manifest or sidecar is a symlink")
+        return 3
     try:
         m = json.loads(mp.read_text(encoding="utf-8"))
-        if not isinstance(m, dict):
-            raise ValueError("manifest is not a JSON object")
+        if not isinstance(m, dict) or not isinstance(m.get("archives"), list) or not isinstance(m.get("files"), list):
+            raise ValueError("manifest must be an object with archives and files lists")
     except (OSError, ValueError) as e:
         out(f"VERIFY {folder.name}\n  INTEGRITY: FAIL\n  - manifest unreadable: {e}")
         return 3
@@ -653,7 +691,9 @@ def verify_package(folder: Path, out=print) -> int:
     included = {f["path"]: f for f in files if f.get("status") == "included"}
     derived = {d["path"]: d for d in m.get("derived_files", [])}
     in_archives = {}
-    for a in m.get("archives", []):
+    for idx, a in enumerate(m.get("archives", [])):
+        if not isinstance(a, dict) or not _valid_members(a.get("members")):
+            errs.append(f"archive record {idx}: malformed record or member metadata"); continue
         if a.get("file_count") != len(a.get("members", [])):
             errs.append(f"{a.get('archive')}: file_count {a.get('file_count')} != {len(a.get('members', []))} members")
         for mem in a.get("members", []):
@@ -683,21 +723,34 @@ def verify_package(folder: Path, out=print) -> int:
     # --- archives, split parts (reassembled), unmanifested files
     expected = {"AUDIT_MANIFEST.json", SIDECAR, "AUDIT_SUMMARY.md"}
     for a in m.get("archives", []):
+        if not isinstance(a, dict) or not _valid_members(a.get("members")):
+            continue  # already reported above
         if a["delivery"] == "zip":
             expected.add(a["archive"])
-            zp = folder / a["archive"]
-            if not zp.is_file():
-                errs.append(f"missing archive {a['archive']}"); continue
-            if sha256_file(zp) != a["sha256"]:
+            try:
+                zp = _package_file(folder, a["archive"])
+            except (ValueError, OSError) as e:
+                errs.append(f"archive {a.get('archive')!r}: {e}"); continue
+            if not (isinstance(a.get("sha256"), str) and HEX64.fullmatch(a["sha256"])):
+                errs.append(f"{a['archive']}: invalid archive SHA-256 in manifest")
+            elif sha256_file(zp) != a["sha256"]:
                 errs.append(f"{a['archive']}: SHA-256 differs from manifest")
             v = verify_zip(zp, a["members"])
             if v["status"] != "PASS":
                 errs.append(f"{a['archive']}: {v['errors']}")
         elif a["delivery"] == "split":
             expected.add(a["join_file"])
-            jf = folder / a["join_file"]
-            if not jf.is_file() or sha256_file(jf) != a.get("join_sha256"):
-                errs.append(f"{a['join_file']} missing or changed")
+            try:
+                jf = _package_file(folder, a["join_file"])
+                if sha256_file(jf) != a.get("join_sha256"):
+                    errs.append(f"{a['join_file']} changed")
+            except (ValueError, OSError) as e:
+                errs.append(f"{a.get('join_file')!r} missing or unsafe: {e}")
+            src = a.get("source_archive")
+            if (not isinstance(a.get("parts"), list) or not a["parts"] or not isinstance(src, dict)
+                    or not (isinstance(src.get("sha256"), str) and HEX64.fullmatch(src["sha256"]))
+                    or not isinstance(src.get("size"), int) or isinstance(src.get("size"), bool)):
+                errs.append(f"{a['archive']}: malformed split metadata"); continue
             idx = [p["index"] for p in a["parts"]]
             if idx != list(range(1, len(idx) + 1)):
                 errs.append(f"{a['archive']}: split part indexes {idx} not 1..n")
@@ -707,9 +760,10 @@ def verify_package(folder: Path, out=print) -> int:
                 with open(joined, "wb") as fo:
                     for p in a["parts"]:
                         expected.add(p["file"])
-                        pp = folder / p["file"]
-                        if not pp.is_file():
-                            errs.append(f"split part {p['file']} missing"); broken = True; continue
+                        try:
+                            pp = _package_file(folder, p["file"])
+                        except (ValueError, OSError) as e:
+                            errs.append(f"split part {p.get('file')!r} missing or unsafe: {e}"); broken = True; continue
                         data = pp.read_bytes()
                         if hashlib.sha256(data).hexdigest() != p["sha256"] or len(data) != p["size"]:
                             errs.append(f"split part {p['file']} changed"); broken = True
@@ -725,7 +779,7 @@ def verify_package(folder: Path, out=print) -> int:
                 shutil.rmtree(tmpd, ignore_errors=True)
         else:
             errs.append(f"{a.get('archive')}: unknown delivery {a.get('delivery')!r}")
-    present = {p.relative_to(folder).as_posix() + ("/" if p.is_dir() else "") for p in folder.rglob("*")}
+    present = {p.relative_to(folder).as_posix() + ("/" if p.is_dir() and not p.is_symlink() else "") for p in folder.rglob("*")}
     extra = sorted(present - expected)
     if extra:
         errs.append(f"unmanifested files in package folder: {extra}")

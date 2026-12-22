@@ -6,7 +6,8 @@
 - `--verify` rewritten: sidecar required (seal + summary hash), status/consistency checks, split parts reassembled and verified, unmanifested files detected, integrity reported separately from acceptance (exit 0/1/3/4).
 - FULL only when every metadata section is inspected: new parsers for C2PA/JUMBF, CBOR, ICC, ISO-BMFF (MP4/MOV/M4A), WAV; EXIF strict (all ASCII tags, XP*/UserComment UTF-16, IFD1 thumbnail, XMP, ICC); new class `MEDIA_META_PARTIAL` (NONE). zlib unused data -> UNVERIFIED.
 - `fmae_integrity`: verify_parts index/count checks; evidence freshness (real output, output hash, complete input coverage, timestamps) returns an overall status; DEEP completeness recomputes real hashes from a checkout; baseline promotion needs owner tokens bound to the package hash; ACCEPTED_RISK needs a WAIVER token; P0 never waivable.
-- Tests: test_lab 125 scenarios (69 -> 125), test_export 12. Mutation check: 41 mutants.
+- Merged the owner's commit 5518428 (1.2.1, below): its PNG/JPEG/WEBP checks, path-safe and fail-closed `--verify`, trusted `actor_verifier` for the history and its tests are kept; its test_lab checks were renumbered (L70->L126, L71->L128, L72->L129, L73->L133, L74->L130) and adapted to the 1.3 APIs; its test_export split test now builds a real format-3 package.
+- Tests: test_lab 133 checks (69 at 1.2.0), test_export 13. Mutation check: 41 mutants.
 
 ### Migration notes 1.2 -> 1.3
 - Manifest `manifest_format` 3: new `fs_snapshot` (start entries, end summary, diff), `archives[].join_sha256` for split. `--verify` accepts only format 3.
@@ -14,8 +15,24 @@
 - `--verify` exit codes changed: 1 = PASS_WITH_WARNINGS package, 4 = intact but not acceptable package.
 - Files that 1.2 reported as `MEDIA_META_CHECKED`/FULL can now be `MEDIA_META_PARTIAL`/NONE (e.g. JPEG with MakerNote, MKV). MP4 no longer needs ffprobe for FULL.
 - Fake/placeholder JPEGs, PNGs with unknown private chunks or zlib trailing data change class (UNVERIFIED / PARTIAL).
-- `fmae_integrity` API: `check_evidence_fresh` returns a dict; `check_deep_complete(package, root)`; `can_promote_baseline(history, audit_id, package_sha256, findings)`; `required_mode(..., accepted_risks=...)`.
+- `fmae_integrity` API: `check_evidence_fresh` returns a dict; `check_deep_complete(package, root)` (1.2.1 `test_output` field replaced by the `evidence` list); `can_promote_baseline(history, audit_id, package_sha256, findings)` — owner proof comes from the history's trusted `actor_verifier` (1.2.1 `owner_verifier` argument folded into it); `required_mode(..., accepted_risks=...)`.
 - New config limits (defaults built in): `scan.limits.icc_max_bytes`, `scan.limits.bmff_max_box_bytes`. POSIX only.
+
+## 1.2.1 — 2026-12-22 (hardening after independent audit)
+- PNG: enforce a first-position 13-byte IHDR, zero-length IEND, non-empty IDAT, and reject trailing bytes after IEND.
+- Compressed PNG metadata: reject unused/trailing bytes after the zlib stream, in addition to decompression bounds and EOF checks.
+- JPEG: EOI before SOS is malformed; EOI must be the exact final two bytes. Early-EOI files become UNVERIFIED.
+- EXIF: remove lossy `errors="ignore"` decoding; malformed UTF-16/UserComment data fails closed.
+- WEBP: validate chunk padding bounds and reject non-zero padding.
+- Git snapshot comparison now includes ignored paths.
+- Evidence freshness requires complete input-hash coverage by default (or explicit `required_evidence_inputs`).
+- DEEP gate validates SHA-256 syntax and checks critical full-source text against its checksum; placeholders no longer satisfy completeness.
+- History append and verification require a trusted external `actor_verifier` to authenticate actor proofs; caller-supplied role strings and confirmation references are not authentication.
+- Baseline promotion requires an external owner-proof verifier.
+- `--verify` requires the manifest sidecar, validates manifest/member/path structures, rejects path traversal and symlink escapes, and reconstructs split archives to verify joined size/hash, ZIP CRC and member hashes.
+- ZIP duplicate-member detection is linear-time (`Counter`).
+- Added adversarial tests for actor spoofing, missing evidence inputs, JPEG early EOI, trailing zlib data, malformed PNG IHDR, and split-package reassembly/corruption.
+- Operational FOX DELTA remains disabled; no baseline promotion or deployment is authorized.
 
 ## 1.2.0 — 2026-12-21 (FM-DELTA-001-R1.1, quality upgrade)
 - Integrity: Git snapshot (commit, branch, tracked/untracked/ignored/modified in scope) before and after; staging copy of every file with stat check (TOCTOU guard), all scanning and packing from the copy; originals re-hashed at the end.

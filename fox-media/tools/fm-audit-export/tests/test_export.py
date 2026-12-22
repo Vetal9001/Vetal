@@ -227,5 +227,22 @@ class ExportTests(unittest.TestCase):
                     self.assertNotIn("tests/demo.mp4", z.namelist())
 
 
+    @unittest.skipUnless(HAS_FFMPEG, "ffmpeg needed for a real split package")
+    def test_verify_split_package_reassembles_archive(self):
+        """Owner's 1.2.1 test, adapted to the 1.3 verifier (needs a real format-3 package with sidecar + summary)."""
+        make_video(self.src / "tests" / "big.mp4", seconds=2)
+        size = (self.src / "tests" / "big.mp4").stat().st_size
+        self.cfg["split_chunk_mb"] = 0.1
+        self.save_cfg()
+        code, d, m = self.run_export("--max-mb", str(round(size / 1048576 * 0.6, 3)), "--oversize", "split_bytes")
+        split = [a for a in m["archives"] if a["delivery"] == "split"][0]
+        self.assertEqual(export.verify_package(d), 1)  # integrity PASS, package PASS_WITH_WARNINGS (oversize warning)
+        first_part = d / split["parts"][0]["file"]
+        corrupted = bytearray(first_part.read_bytes())
+        corrupted[0] ^= 0x01
+        first_part.write_bytes(corrupted)
+        self.assertEqual(export.verify_package(d), 3)
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)

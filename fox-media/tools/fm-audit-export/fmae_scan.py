@@ -470,7 +470,7 @@ PNG_NO_TEXT = {"IHDR", "PLTE", "IDAT", "IEND", "tRNS", "cHRM", "gAMA", "sBIT", "
 def check_png(data: bytes, rel: str, allow: list, lim: dict, ctx: Ctx, depth: int = 0) -> list:
     _need(depth <= 4, "embedded images nested too deep")
     _need(data.startswith(b"\x89PNG\r\n\x1a\n"), "not a PNG signature")
-    pos, first, total_meta, found = 8, True, 0, []
+    pos, first, total_meta, found, seen_idat = 8, True, 0, [], False
     while True:
         _need(pos + 8 <= len(data), "truncated PNG: chunk header missing (no IEND)")
         length, ctype = struct.unpack(">I4s", data[pos:pos + 8])
@@ -484,6 +484,9 @@ def check_png(data: bytes, rel: str, allow: list, lim: dict, ctx: Ctx, depth: in
             raise Malformed(f"CRC mismatch in chunk {ctype.decode()}")
         t = ctype.decode()
         _need(not first or t == "IHDR", "first chunk is not IHDR")
+        _need(t != "IHDR" or (first and length == 13), f"IHDR must be the first chunk and exactly 13 bytes (got {length})")
+        _need(t != "IEND" or length == 0, f"IEND length must be 0 bytes, got {length}")
+        seen_idat = seen_idat or (t == "IDAT" and length > 0)
         first = False
         text = None
         if t == "tEXt":
@@ -527,6 +530,7 @@ def check_png(data: bytes, rel: str, allow: list, lim: dict, ctx: Ctx, depth: in
             found += scan_lines(text.splitlines(), rel, allow, where=f"PNG {t} chunk")
         pos = end
         if t == "IEND":
+            _need(seen_idat, "PNG has no non-empty IDAT image data")
             _need(pos == len(data), f"{len(data) - pos} bytes of trailing data after IEND")
             return found
 
@@ -567,7 +571,7 @@ def check_jpeg(data: bytes, rel: str, allow: list, lim: dict, ctx: Ctx, depth: i
         if marker == 0xFF:
             pos += 1; continue
         if marker == 0xD9:
-            return found + finish()
+            raise Malformed("JPEG EOI before SOS (no image data)")
         if 0xD0 <= marker <= 0xD7 or marker == 0x01:
             pos += 2; continue
         seglen = struct.unpack(">H", data[pos + 2:pos + 4])[0]
@@ -612,7 +616,7 @@ def check_jpeg(data: bytes, rel: str, allow: list, lim: dict, ctx: Ctx, depth: i
             ctx.skip(f"JPEG APP{marker - 0xE0} {printable_runs(seg[:20], 2)[:1]}")
         _need(total <= lim["meta_max_total_bytes"], "JPEG metadata over limit")
         if marker == 0xDA:
-            _need(data.rstrip(b"\x00").endswith(b"\xff\xd9"), "JPEG has no EOI at end (truncated or trailing data)")
+            _need(data[-2:] == b"\xff\xd9", "JPEG has no EOI at exact end of file (truncated or trailing data)")
             return found + finish()
         pos += 2 + seglen
 
@@ -627,7 +631,8 @@ def check_webp(data: bytes, rel: str, allow: list, lim: dict, ctx: Ctx) -> list:
         _need(pos + 8 <= len(data), "truncated WEBP chunk header")
         fourcc, size = data[pos:pos + 4], struct.unpack("<I", data[pos + 4:pos + 8])[0]
         end = pos + 8 + size + (size & 1)
-        _need(pos + 8 + size <= len(data), f"chunk {fourcc!r} runs past end of file")
+        _need(end <= len(data), f"chunk {fourcc!r} including padding runs past end of file")
+        _need(not (size & 1) or data[end - 1] == 0, f"chunk {fourcc!r} has a non-zero padding byte")
         body = data[pos + 8:pos + 8 + size]
         if fourcc == b"EXIF":
             found += exif_findings(body[6:] if body.startswith(b"Exif\x00\x00") else body, rel, allow, "WEBP EXIF", lim, ctx)

@@ -152,15 +152,23 @@ def deep_fixture(tmp: Path):
     return root, pkg
 
 
+def TRUST(actor, action, proof, confirmation):
+    """Test stand-in for the trusted external actor verifier (1.2.1 design): accepts 'trusted:<ACTOR>'."""
+    return proof == f"trusted:{actor}"
+
+
 def promo_history(tmp: Path, verdict: str, owner_quotes: list, waivers: list = (), sha_pkg: str = "ab" * 32):
     tmp.mkdir(parents=True, exist_ok=True)
-    h = I.History(tmp / f"promo_{len(list(tmp.iterdir()))}.jsonl")
-    h.append("CLAUDE", "package_built", audit_id="A1", package_sha256=sha_pkg)
-    h.append("AUDITOR", "verdict", audit_id="A1", verdict=verdict, package_sha256=sha_pkg, owner_confirmation="cmsg_0123456789ab")
+    h = I.History(tmp / f"promo_{len(list(tmp.iterdir()))}.jsonl", actor_verifier=TRUST)
+    h.append("CLAUDE", "package_built", audit_id="A1", package_sha256=sha_pkg, actor_proof="trusted:CLAUDE")
+    h.append("AUDITOR", "verdict", audit_id="A1", verdict=verdict, package_sha256=sha_pkg, owner_confirmation="cmsg_0123456789ab",
+             actor_proof="trusted:AUDITOR")
     for q in owner_quotes:
-        h.append("OWNER", "decision", audit_id="A1", owner_confirmation="cmsg_0123456789cd", data={"quote": q.format(sha12=sha_pkg[:12])})
+        h.append("OWNER", "decision", audit_id="A1", owner_confirmation="cmsg_0123456789cd", data={"quote": q.format(sha12=sha_pkg[:12])},
+                 actor_proof="trusted:OWNER")
     for q in waivers:
-        h.append("OWNER", "risk_accepted", audit_id="A1", owner_confirmation="cmsg_0123456789ef", data={"quote": q.format(sha12=sha_pkg[:12])})
+        h.append("OWNER", "risk_accepted", audit_id="A1", owner_confirmation="cmsg_0123456789ef", data={"quote": q.format(sha12=sha_pkg[:12])},
+                 actor_proof="trusted:OWNER")
     return h, sha_pkg
 
 
@@ -602,11 +610,11 @@ class T4_GitStale(Lab):
 # ---------------------------------------------------------------- PHASE 3: hash-chained history
 class T5_History(Lab):
     def _h(self):
-        h = I.History(self.tmp / "history.jsonl")
-        h.append("CLAUDE", "package_built", audit_id="A1", commit="c" * 40, package_sha256="p" * 64)
+        h = I.History(self.tmp / "history.jsonl", actor_verifier=TRUST)
+        h.append("CLAUDE", "package_built", audit_id="A1", commit="c" * 40, package_sha256="p" * 64, actor_proof="trusted:CLAUDE")
         h.append("AUDITOR", "verdict", audit_id="A1", verdict="CONDITIONAL", open_findings=["F-1"], owner_confirmation="cmsg_x",
-                 package_sha256="p" * 64)
-        h.append("OWNER", "decision", audit_id="A1", owner_confirmation="cmsg_y", data={"text": "fix F-1"})
+                 package_sha256="p" * 64, actor_proof="trusted:AUDITOR")
+        h.append("OWNER", "decision", audit_id="A1", owner_confirmation="cmsg_y", data={"text": "fix F-1"}, actor_proof="trusted:OWNER")
         return h
 
     def test_chain_ok(self):
@@ -633,7 +641,7 @@ class T5_History(Lab):
         h = self._h()
         h.path.write_text(h.path.read_text().replace('"A1"', '"A2"', 1))
         try:
-            h.append("CLAUDE", "fix_claimed", audit_id="A1"); res = "appended"
+            h.append("CLAUDE", "fix_claimed", audit_id="A1", actor_proof="trusted:CLAUDE"); res = "appended"
         except ValueError:
             res = "refused"
         self.check("L62", "append on a broken chain is refused", "refused", res)
@@ -645,12 +653,12 @@ class T5_History(Lab):
         self.check("L69", "garbage line appended to history -> BROKEN (no crash)", "BROKEN", h.verify()["status"])
 
     def test_roles(self):
-        h = I.History(self.tmp / "h2.jsonl")
+        h = I.History(self.tmp / "h2.jsonl", actor_verifier=TRUST)
         out = []
         for actor, action, kw in [("CLAUDE", "verdict", {}), ("CLAUDE", "baseline_promoted", {}),
                                   ("AUDITOR", "verdict", {}), ("OWNER", "baseline_promoted", {})]:
             try:
-                h.append(actor, action, audit_id="A", **kw); out.append("allowed")
+                h.append(actor, action, audit_id="A", actor_proof=f"trusted:{actor}", **kw); out.append("allowed")
             except PermissionError:
                 out.append("refused")
         self.check("L63", "Claude cannot record verdicts/promote; verdict & promotion need owner confirmation",
@@ -1256,7 +1264,8 @@ class T11_Baseline(Lab):
 
     def test_forged_owner_record(self):
         h, sha_p = promo_history(self.tmp / "h", "PASS", [])
-        h.append("OWNER", "decision", audit_id="A1", owner_confirmation="ok", data={"quote": f"ACCEPT A1 {sha_p[:12]}"})
+        h.append("OWNER", "decision", audit_id="A1", owner_confirmation="ok", data={"quote": f"ACCEPT A1 {sha_p[:12]}"},
+                 actor_proof="trusted:OWNER")
         a = I.can_promote_baseline(h, "A1", sha_p, [])["allowed"]
         lines = h.path.read_text().splitlines()
         r = json.loads(lines[1]); r["verdict"] = "PASS"; r["package_sha256"] = "cd" * 32; lines[1] = json.dumps(r)
@@ -1270,6 +1279,83 @@ class T11_Baseline(Lab):
         a = I.required_mode("DELTA", baseline=base, changes=[])["mode"]
         b = I.required_mode("DELTA", baseline=base, changes=[], accepted_risks={"F-1"})["mode"]
         self.check("L121", "ACCEPTED_RISK P1 counts as open (DEEP) unless a verified waiver is passed", ("DEEP", "DELTA"), (a, b))
+
+
+
+class T12_OwnerHardening(Lab):
+    """Checks from the owner's commit 5518428 (FOX DELTA 1.2.1), renumbered: L70->L126, L71->L128, L72->L129, L73->L133, L74->L130; L127, L131, L132 extend them."""
+
+    def test_history_refuses_unverified_actor(self):
+        h = I.History(self.tmp / "untrusted.jsonl")
+        out = []
+        try:
+            h.append("OWNER", "baseline_promoted", audit_id="A1", owner_confirmation="looks-valid"); out.append("allowed")
+        except PermissionError:
+            out.append("refused")
+        h2 = I.History(self.tmp / "t2.jsonl", actor_verifier=TRUST)
+        try:
+            h2.append("OWNER", "decision", audit_id="A1", owner_confirmation="cmsg_0123456789ab", actor_proof="trusted:CLAUDE"); out.append("allowed")
+        except PermissionError:
+            out.append("refused")
+        self.check("L126", "OWNER label without trusted verifier, or with another actor's proof -> refused", ["refused", "refused"], out)
+
+    def test_history_without_verifier_blocks_promotion(self):
+        h, sha_p = promo_history(self.tmp / "nv", "PASS", ["ACCEPT A1 {sha12}"])
+        ok = I.can_promote_baseline(h, "A1", sha_p, [])["allowed"]
+        h_noverify = I.History(h.path)  # same file, no trusted verifier
+        nv = I.can_promote_baseline(h_noverify, "A1", sha_p, [])["allowed"]
+        self.check("L127", "same history re-opened without a trusted actor_verifier -> promotion blocked", (True, False), (ok, nv))
+
+    def test_evidence_requires_all_package_inputs(self):
+        pkg = {"new_commit": "c" * 40, "inputs": {"a.py": "a" * 64, "b.py": "b" * 64},
+               "snapshot_taken_utc": "2026-12-21T10:00:00+00:00"}
+        r = I.check_evidence_fresh(pkg, [ev_item("E1", "c" * 40, {"a.py": "a" * 64})])
+        self.check("L128", "evidence missing one required package input -> STALE_EVIDENCE",
+                   ("STALE_EVIDENCE", True), (r["status"], any("b.py" in x for x in r["items"][0]["why"])))
+
+    def test_jpeg_eoi_before_scan_is_unverified(self):
+        r = self.classify("early.jpg", b"\xff\xd8\xff\xd9" + FAKE_TOKEN.encode())
+        self.check("L129", "JPEG EOI before SOS with appended bytes -> UNVERIFIED", "UNVERIFIED", r[0])
+
+    def test_png_rejects_invalid_ihdr_length(self):
+        bad = b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", b"bad") + chunk(b"IDAT", zlib.compress(b"\x00\x00")) + chunk(b"IEND", b"")
+        noidat = b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", 1, 1, 8, 0, 0, 0, 0)) + chunk(b"IEND", b"")
+        self.check("L130", "PNG with non-13-byte IHDR, or without IDAT -> UNVERIFIED",
+                   ("UNVERIFIED", "UNVERIFIED"), (self.classify("bad-ihdr.png", bad)[0], self.classify("noidat.png", noidat)[0]))
+
+    def test_webp_nonzero_padding(self):
+        body = b"WEBP" + b"VP8L" + struct.pack("<I", 5) + b"\x2f\x00\x00\x00\x00" + b"\x01"
+        data = b"RIFF" + struct.pack("<I", len(body)) + body
+        self.check("L131", "WEBP chunk with non-zero padding byte -> UNVERIFIED", "UNVERIFIED", self.classify("p.webp", data)[0])
+
+    def test_history_forged_proof_rehashed_is_broken(self):
+        h, sha_p = promo_history(self.tmp / "fp", "PASS", ["ACCEPT A1 {sha12}"])
+        recs = h.records()
+        last = recs[-1]
+        last["actor_proof"] = "trusted:CLAUDE"  # someone with file access rewrites the owner's proof and re-hashes the chain
+        body = {x: y for x, y in last.items() if x != "record_hash"}
+        last["record_hash"] = I.sha256_bytes(I.canonical_json(body))
+        h.path.write_text("".join(json.dumps(r, sort_keys=True) + "\n" for r in recs), encoding="utf-8")
+        v = I.History(h.path, actor_verifier=TRUST).verify()
+        self.check("L134", "OWNER record with a forged proof and a recomputed hash chain -> history BROKEN on re-verification",
+                   ("BROKEN", True), (v["status"], any("re-verification" in e for e in v["errors"])))
+
+    def test_zlib_metadata_rejects_trailing_stream_bytes(self):
+        try:
+            S._bounded_inflate(zlib.compress(b"safe metadata") + b"TRAILING", 1024); result = "accepted"
+        except S.Malformed:
+            result = "rejected"
+        self.check("L133", "compressed metadata with trailing stream bytes is rejected (function level)", "rejected", result)
+
+    def test_verify_rejects_symlinked_archive(self):
+        code, d, m = self.export()
+        z = d / "LAB_02_DOCS.zip"
+        real = self.tmp / "elsewhere.zip"
+        shutil.move(z, real); os.symlink(real, z)
+        buf = io.StringIO()
+        rc = E.verify_package(d, out=lambda x: buf.write(x + "\n"))
+        self.check("L132", "archive replaced by a symlink to an identical file outside the package -> integrity FAIL",
+                   (3, True), (rc, "symlink" in buf.getvalue()))
 
 
 # ---------------------------------------------------------------- runner
