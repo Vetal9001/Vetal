@@ -1069,7 +1069,7 @@ class T8_Verify(Lab):
             code, d, m = self.export()
         finally:
             FS.sig = real_sig
-        self.check("L146", "same in-place change with FUSE-like ctime (= mtime) -> caught by staged content hash, FAIL",
+        self.check("L148", "same in-place change with FUSE-like ctime (= mtime) -> caught by staged content hash, FAIL",
                    ("FAIL", True), (m["status"], any("changed while being staged" in e for e in m["errors"])))
 
     def test_file_record_forged_with_sidecar(self):
