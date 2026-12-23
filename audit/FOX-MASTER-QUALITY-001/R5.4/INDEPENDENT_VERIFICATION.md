@@ -34,3 +34,27 @@ PR #17's NOCT Desk workflow run `51267461157` was observed in progress. No PASS 
 - Approval to publish inventoried production code into the public repository.
 
 No merge, deployment, remote database operation, Telegram action, credential change, paid resource, or branch-protection change was performed.
+
+
+## Updated CI verification (23.12.2026)
+
+Latest R5.4 head tested: `72fb316bd1e5de6204f96360c922bcdbb6cea364`.
+
+- NOCT Desk run `51267583368`: SUCCESS. Unit/regression suite and workerd + local D1 integration completed; 14/14 end-to-end checks and 540/540 concurrency rounds passed.
+- FOX Quality run `51267583369`: component tests job SUCCESS. The separate release-gate job FAILED as expected while seven P1 findings remain open. This is a release block, not a component-test failure.
+
+## QB-03 owner-signature implementation in progress
+
+The dedicated distribution-gate branch used by the quality suite (`claude/r5.1-qb03-approval`, PR #12) now requires an OpenSSH SSHSIG signature for an owner approval. The signed, domain-separated payload binds the signature to the release id, exact release digest, owner principal, approval timestamp and exact target-platform list. Verification uses a pinned OpenSSH `allowed_signers` file. A typed `approved_by` label alone is no longer sufficient.
+
+Tests have been updated to generate ephemeral Ed25519 keys and reject unsigned approvals and approvals signed by an untrusted key. These changes have not yet passed the R5.4 CI suite; the next head update will exercise them.
+
+**QB-03 remains OPEN** until CI passes and the owner's real public signing key is enrolled and independently challenge-verified. The private key must remain on the owner's device and must never be uploaded or pasted into chat. The allowed-signers file must be protected by the eventual default-branch rules (QB-04).
+
+## Remaining owner-controlled / external gates
+
+- Owner supplies a public SSH signing key and completes a possession challenge; no private key is requested.
+- Default-branch protection and required status checks.
+- Production deployment and migration approval.
+- Isolated real Cloudflare D1 validation and real Telegram validation.
+- Approval to place inventoried production code into the public repository.
