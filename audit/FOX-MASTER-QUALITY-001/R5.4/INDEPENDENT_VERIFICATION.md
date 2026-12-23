@@ -58,3 +58,8 @@ Tests have been updated to generate ephemeral Ed25519 keys and reject unsigned a
 - Production deployment and migration approval.
 - Isolated real Cloudflare D1 validation and real Telegram validation.
 - Approval to place inventoried production code into the public repository.
+
+
+## QB-03 test correction
+
+Direct PR #19 workflow run `51280976587` exercised the new SSHSIG path: 32/33 tests passed. The single failure was an incorrect test expectation after an untrusted signature was rejected; the release correctly remained in `AWAITING_OWNER_APPROVAL`. The test now asserts that no approval is written after the failed signature attempt (fix commit `b0d60f3767195d5d45cbbc6a19c9a457c4bd6099`). A fresh CI run is required before claiming QB-03 implementation tests pass.
