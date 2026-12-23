@@ -34,7 +34,7 @@ def is_protected_path(path: str) -> bool:
         return True
     if p.startswith(("noct-desk/test/", "noct-desk/test-d1/", "noct-desk/test-local/")):
         return True
-    if p in ("noct-desk/package.json", "noct-desk/package-lock.json"):
+    if p in ("noct-desk/package.json", "noct-desk/package-lock.json", "noct-desk/wrangler.toml"):
         return True
     if p == "noct-desk/tools/test_d1_budget_monitor.py":
         return True
@@ -72,7 +72,7 @@ def verify_test_job(runs_payload: dict, head_sha: str, jobs_fetcher) -> dict:
     ]
     if not candidates:
         raise GateError(f"no {TEST_WORKFLOW_PATH} pull_request run for exact head SHA {head_sha}")
-    candidates.sort(key=lambda r: (str(r.get("created_at", "")), int(r.get("run_attempt", 1))), reverse=True)
+    candidates.sort(key=lambda r: (str(r.get("created_at", "")), int(r.get("run_number", 0)), int(r.get("run_attempt", 1)), int(r.get("id", 0))), reverse=True)
     run = candidates[0]
     if run.get("status") != "completed":
         raise GateError(f"latest test workflow run {run['id']} is not completed")
@@ -120,7 +120,6 @@ def verify_tests_from_github(head_sha: str, wait_seconds: int = 600, poll_second
     query = urllib.parse.urlencode({"head_sha": head_sha, "event": "pull_request", "per_page": 100})
     runs_url = f"{api}/repos/{repo}/actions/workflows/fox-quality.yml/runs?{query}"
     deadline = time.monotonic() + max(0, wait_seconds)
-    last_error = "no matching workflow run yet"
     while True:
         runs = github_get_json(runs_url, token)
         try:
@@ -130,11 +129,11 @@ def verify_tests_from_github(head_sha: str, wait_seconds: int = 600, poll_second
                 lambda run_id: github_get_json(f"{api}/repos/{repo}/actions/runs/{run_id}/jobs?per_page=100", token),
             )
         except GateError as exc:
-            last_error = str(exc)
+            message = str(exc)
             retryable = (
-                last_error.startswith("no .github/workflows/fox-quality.yml")
-                or "is not completed" in last_error
-                or "job is not completed" in last_error
+                message.startswith("no .github/workflows/fox-quality.yml")
+                or "is not completed" in message
+                or "job is not completed" in message
             )
             if not retryable or time.monotonic() >= deadline:
                 raise
