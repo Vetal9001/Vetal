@@ -9,10 +9,11 @@ disk, and both are covered by the approval digest. Every approve/validate attemp
 An approved release is accepted only with --expect-record HASH: the hash printed by --approve, kept by the owner outside
 this folder. Without it a rewritten manifest plus a rewritten log would look valid.
 
-TRUST BOUNDARIES. "approved_by" is a label typed by whoever runs the command. It is NOT an identity and nothing here
-signs anything. The tool cannot tell the owner from anyone else who can run it. The expected record hash protects only if
-it is kept and typed by a person who did not get it from this folder. A file changed after validation is caught only by
-validating again (do it right before the manual upload).
+TRUST BOUNDARIES. Owner approval is an OpenSSH SSHSIG signature over a domain-separated payload containing the exact
+release digest, release id, owner principal, timestamp and target platforms. Verification uses a separately pinned
+allowed-signers file. The private key remains on the owner's device. The audit-record hash must still be kept outside
+the release folder; validate again immediately before any manual upload. The allowlist itself must be protected against
+unauthorized changes (see QB-04).
 """
 from __future__ import annotations
 
@@ -300,10 +301,11 @@ def approve(manifest: Path, data: dict, base_dir: Path, log: Path, signing_key: 
         "release_digest": canonical_digest(approved),
         "target_platforms": sorted(a["platform"] for a in approved["assets"]),
     }
-    try:
-        approved["approval"]["signature"] = sign_owner_payload(approval_payload(approved), Path(signing_key))
-    except (OSError, ValueError, subprocess.SubprocessError) as exc:
-        errors.append(f"owner approval signing failed: {type(exc).__name__}")
+    if not errors:
+        try:
+            approved["approval"]["signature"] = sign_owner_payload(approval_payload(approved), Path(signing_key))
+        except (OSError, ValueError, subprocess.SubprocessError) as exc:
+            errors.append(f"owner approval signing failed: {type(exc).__name__}")
     if not errors:
         errors.extend(verify_owner_signature(approved, allowed_signers))
     if errors:
