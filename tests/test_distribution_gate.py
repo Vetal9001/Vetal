@@ -166,6 +166,17 @@ class FileIntegrityTests(unittest.TestCase):
         self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
         self.assertIn(text, result.stderr)
 
+    def test_signed_owner_identity_cannot_be_relabelled(self):
+        self.approve()
+        data = json.loads(self.manifest.read_text(encoding="utf-8"))
+        data["approval"]["approved_by"] = "someone-else"
+        self.manifest.write_text(json.dumps(data), encoding="utf-8")
+        self.assert_blocked(self.validate(), "approved_by must match")
+
+    def test_missing_owner_allowlist_fails_closed(self):
+        self.allowed_signers.unlink()
+        self.assert_blocked(self.approve(), "--allowed-signers must point to the pinned owner allowlist")
+
     def test_approved_release_with_unchanged_file_passes(self):
         self.assertEqual(self.approve().returncode, 0)
         self.assertEqual(self.validate().returncode, 0)
