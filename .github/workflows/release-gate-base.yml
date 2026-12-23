@@ -1,0 +1,23 @@
+# Runs the DEFAULT BRANCH's copy of this file and of the policy, so a pull request cannot rewrite its own gate (FQ-07).
+# Active only after this file reaches the default branch. The pull request's code is never checked out or executed: only
+# its register is read, as data.
+name: release gate (default branch rules)
+on:
+  pull_request_target:
+permissions:
+  contents: read
+jobs:
+  register:
+    name: release gate from the default branch
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with: { persist-credentials: true, fetch-depth: 1 }
+      - name: Evaluate the pull request's register against the default branch's rules
+        env:
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          reg=audit/FOX-MASTER-QUALITY-001/R5.1/FINDINGS_REGISTER.json
+          git fetch --no-tags --depth=1 origin "$HEAD_SHA"
+          git show "$HEAD_SHA:$reg" > /tmp/head.json || { echo "RELEASE GATE: BLOCKED (register missing in the pull request)"; exit 1; }
+          python3 quality/policy.py --register /tmp/head.json --base-register "$reg" --register-only
