@@ -88,6 +88,7 @@ test('production D1 wrapper defaults to a hard 45-call ceiling', async () => {
 });
 
 test('mixed inbox and publication backlog stays under the production budget', async () => {
+  const doneBefore = t.db.q("SELECT COUNT(*) n FROM inbox WHERE status='DONE'")[0].n;
   const t = await approved(5);
   t.noBackground();
   for (let i = 0; i < 20; i++) await t.send(t.ownerText(`NEW mixed ${i}`), { flush: false });
@@ -95,7 +96,7 @@ test('mixed inbox and publication backlog stays under the production budget', as
   const { count, error } = await measure(t, 'mixed backlog 20 + 5 approved', D1_QUERY_BUDGET);
   assert.equal(error, null);
   assert.ok(count.total <= D1_QUERY_BUDGET, `used ${count.total} D1 calls`);
-  assert.equal(t.db.q("SELECT COUNT(*) n FROM inbox WHERE status='DONE'")[0].n, 1);
+  assert.equal(t.db.q("SELECT COUNT(*) n FROM inbox WHERE status='DONE'")[0].n - doneBefore, 1);
   assert.ok(t.db.q("SELECT COUNT(*) n FROM drafts WHERE status='PUBLISHED'")[0].n <= 2);
 });
 
