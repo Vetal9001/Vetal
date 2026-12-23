@@ -26,3 +26,7 @@ jobs:
         run: npm test
       - name: Type-check Workers and policy code
         run: npm run typecheck
+      - name: Bundle Workers without deploying
+        run: |
+          npx wrangler deploy --dry-run --config auth/wrangler.toml
+          npx wrangler deploy --dry-run --config mcp/wrangler.toml
