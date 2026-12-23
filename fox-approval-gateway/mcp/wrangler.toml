@@ -4,8 +4,8 @@ compatibility_date = "2026-12-23"
 compatibility_flags = ["nodejs_compat"]
 
 [vars]
-AUTH_SERVER_URL = "https://AUTH_HOSTNAME"
-MCP_SERVER_URL = "https://MCP_HOSTNAME/mcp"
+AUTH_SERVER_URL = "https://fox-approval-auth.YOUR_SUBDOMAIN.workers.dev"
+MCP_SERVER_URL = "https://fox-approval-mcp.YOUR_SUBDOMAIN.workers.dev/mcp"
 OWNER_PRINCIPAL = "Vetal9001"
 ALLOWED_REPOSITORY = "Vetal9001/Vetal"
 BRANCH_PREFIX = "claude/fox-"
