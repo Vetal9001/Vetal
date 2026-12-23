@@ -43,8 +43,8 @@ export class ApprovalLedger extends DurableObject<Env> {
       const key = `approval:${record.request_id}`;
       const existing = await txn.get<ApprovalRecord>(key);
       if (existing) {
-        const { previous_record_hash: _previous, record_hash: _hash, ...prior } = existing;
-        if (canonical(prior) !== canonical(record)) {
+        const priorInput = Object.fromEntries(Object.keys(record).map((field) => [field, (existing as unknown as Record<string, unknown>)[field]]));
+        if (canonical(priorInput) !== canonical(record)) {
           throw new Error("request_id already exists with different content");
         }
         return { ...existing, idempotent_replay: true };
