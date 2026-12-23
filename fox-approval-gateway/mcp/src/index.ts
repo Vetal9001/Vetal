@@ -117,7 +117,7 @@ function createServer(env: Env) {
       return result({
         ...saved,
         execution_performed: false,
-        next_step: "The downstream executor must call fox_consume_approval with this exact request_id, action, resource and commit_sha immediately before acting."
+        next_step: "The downstream executor must call fox_consume_approval with this exact request_id, action, resource, scope, commit_sha and policy_version immediately before acting."
       });
     } catch (error) {
       return { isError: true, content: [{ type: "text" as const, text: error instanceof Error ? error.message : "Approval ledger failed closed." }] };
@@ -125,7 +125,7 @@ function createServer(env: Env) {
   });
 
   server.registerTool("fox_consume_approval", {
-    description: "Atomically consume a one-shot approval. The exact action, repository/resource and commit SHA must match; expired, reused, revoked or mismatched approvals are denied.",
+    description: "Atomically consume a one-shot approval. The exact action, resource, scope, commit SHA, issuing Claude connector and current policy version must match; expired, reused, revoked or mismatched approvals are denied.",
     inputSchema: {
       request_id: z.string().uuid(),
       action: z.enum(ROUTINE_ACTIONS),
@@ -136,13 +136,18 @@ function createServer(env: Env) {
         platforms: z.array(z.string()).optional(),
         environment: z.string().optional()
       }).strict(),
-      commit_sha: z.string().regex(/^[0-9a-f]{40}$/)
+      commit_sha: z.string().regex(/^[0-9a-f]{40}$/),
+      policy_version: z.literal(POLICY_VERSION)
     }
   }, async (input) => {
     if (!ownerCanWrite()) return denied("authenticated owner write access is required.");
     if (await revoked()) return denied("this Claude connector has been revoked.");
     try {
-      return result(await ledger.consume(input));
+      return result(await ledger.consume({
+        ...input,
+        clientId: auth!.clientId,
+        policyVersion: input.policy_version
+      }));
     } catch (error) {
       return denied(error instanceof Error ? error.message : "approval consumption failed closed.");
     }
