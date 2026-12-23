@@ -19,10 +19,11 @@ The GitHub repository owner principal is `Vetal9001`; this is the proposed signe
 
 - Use an Ed25519 SSH key dedicated to FOX MEDIA approvals.
 - Keep the private key only on the owner's device. Never commit it, upload it, or send it in chat.
-- Share only the public key line (`ssh-ed25519 AAAA... comment`) and its SHA256 fingerprint.
+- Add the public key to the GitHub account `Vetal9001` under **Settings → SSH and GPG keys → New SSH signing key**. This links the signing key to the repository-owner account rather than relying only on a self-declared principal.
+- Share only the public key line (`ssh-ed25519 AAAA... comment`) and its SHA256 fingerprint. Never share the private key.
 - The public key is enrolled as one line in `allowed_signers` with principal `Vetal9001`.
-- Before treating the key as the owner's, issue a fresh random challenge and require a valid SSHSIG signature over that challenge using namespace `fox-media-owner-enrollment`. Verify it against the proposed public key and compare the fingerprint out of band.
-- Only after that challenge succeeds may the public key be committed to the protected trust configuration.
+- Before trusting it, issue a fresh random challenge and require a valid SSHSIG signature over that challenge using namespace `fox-media-owner-enrollment`. Verify it against the proposed public key and confirm the same key is registered as a GitHub SSH signing key for `Vetal9001`.
+- Only after both account association and possession challenge succeed may the public key be committed to the protected trust configuration.
 
 ## Owner action still required
 
