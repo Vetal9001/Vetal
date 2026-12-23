@@ -58,7 +58,7 @@
 - AUDITOR не может утверждать собственное добавление/отзыв.
 
 ## 4. Seq и retroactive revocation
-1. `next_history_seq = max(seq всех ранее выделенных/зафиксированных записей) + 1`. Seq никогда не переиспользуется, даже если запись позже INVALIDATED.
+1. `next_history_seq = max(seq всех ранее выделенных/зафиксированных записей в данном history_lineage_id) + 1`. Seq никогда не переиспользуется внутри lineage, даже если запись позже INVALIDATED. При подтверждённом переходе с сохранённым старым history anchor lineage продолжается. Если старый anchor отсутствует, новая lineage начинается с seq=1 и обязательной отметки DISCONTINUITY.
 2. При recover с retroactive revoke verifier вычисляет множество invalidated records, но не удаляет и не редактирует файлы.
 3. Все новые решения получают новый seq, новый audit_id и новую подпись.
 4. Повторное решение содержит `supersedes = {audit_id, seq, package_sha256}` исходного решения и объяснение причины.
@@ -92,7 +92,7 @@
 ### ALL_KEYS_LOST
 - Старые подписи невозможны.
 - Владелец проводит новую внешнюю церемонию и устанавливает новый genesis anchor.
-- parent_chain содержит старые anchors, если они сохранились, но continuity = DISCONTINUITY.
+- parent_chain содержит старые anchors, если они сохранились; если history anchor отсутствует, поле явно null. continuity = DISCONTINUITY. Новая history_lineage_id создаётся случайно, seq начинается с 1.
 - Старые записи только read-only; не заявлять криптографическую связь с новой цепочкой.
 - Никакая старая история не переписывается.
 
