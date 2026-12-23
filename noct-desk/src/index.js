@@ -3,9 +3,11 @@
 // WEBHOOK_URL (setup only: the cron registers the webhook itself while SETUP_MODE=true).
 import { handleWebhook, cron, safeEqual } from './desk.js';
 import { tgClient } from './tg.js';
+import { withD1Budget } from './d1_budget.js';
 
 function ctxFor(env, ctx) {
-  return { env, db: env.DB, tg: tgClient(env), now: () => Date.now(), waitUntil: (fn) => ctx.waitUntil(fn()) };
+  const budget = withD1Budget(env.DB);
+  return { env, db: budget.db, d1Budget: budget.count, tg: tgClient(env), now: () => Date.now(), waitUntil: (fn) => ctx.waitUntil(fn()) };
 }
 
 export default {
