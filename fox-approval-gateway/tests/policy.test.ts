@@ -41,11 +41,31 @@ describe("FOX standing delegation policy", () => {
     }, context).allowed).toBe(false);
   });
 
-  it("denies an unapproved branch namespace", () => {
+  it("denies an unapproved branch namespace for documentation edits", () => {
     expect(evaluateApproval({
       ...request,
       action: "edit_documentation",
-      resource: { repository: "Vetal9001/Vetal", branch: "main" }
+      resource: { repository: "Vetal9001/Vetal", branch: "main" },
+      scope: { operation: "modify documentation files", paths: ["docs/notes.md"] }
+    }, context).allowed).toBe(false);
+  });
+
+  it("denies documentation edits outside Markdown/docs paths", () => {
+    expect(evaluateApproval({
+      ...request,
+      action: "edit_documentation",
+      scope: { operation: "modify documentation files", paths: ["src/index.ts"] }
+    }, context).allowed).toBe(false);
+  });
+
+  it("denies operation relabelling and production scope escalation", () => {
+    expect(evaluateApproval({
+      ...request,
+      scope: { operation: "deploy production" }
+    }, context).allowed).toBe(false);
+    expect(evaluateApproval({
+      ...request,
+      scope: { ...request.scope, environment: "Production" }
     }, context).allowed).toBe(false);
   });
 
@@ -54,11 +74,11 @@ describe("FOX standing delegation policy", () => {
     expect(evaluateApproval({ ...request, delegation_policy_version: "old" }, context).allowed).toBe(false);
   });
 
-  it("denies production environment and malformed SHA", () => {
+  it("denies malformed SHA and malformed branch names", () => {
+    expect(evaluateApproval({ ...request, commit_sha: "bad" }, context).allowed).toBe(false);
     expect(evaluateApproval({
       ...request,
-      resource: { ...request.resource, environment: "production" }
+      resource: { repository: "Vetal9001/Vetal", branch: "claude/fox-../main" }
     }, context).allowed).toBe(false);
-    expect(evaluateApproval({ ...request, commit_sha: "bad" }, context).allowed).toBe(false);
   });
 });
