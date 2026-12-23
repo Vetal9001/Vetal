@@ -29,7 +29,7 @@ test('R5-01 (F-R4-02) /resolve pending is REFUSED when Telegram proof exists -> 
   await t.send(t.ownerText(`/resolve ${id} pending`));
   assert.equal(t.draft(id).status, 'UNKNOWN');
   assert.equal(t.draft(id).version, 1);
-  assert.match(lastReply(t), /will NOT be queued again/);
+  assert.match(lastReply(t), /НЕ пойдёт/);
   assert.equal(audits(t, 'resolve_pending_refused', id), 1);
   await crons(t, 3);
   assert.equal(t.channelPosts().length, 0);

@@ -1,6 +1,7 @@
 // Channel control and seasonal design for the owner's channel.
 // Every change visible in the channel needs the owner's tap on a preview, or the auto mode the owner switched on.
 // All changes go through the outbox (SAFE_REPEAT: setting the same title or photo twice gives the same result).
+import { plainOf, pragueTime } from './compose.js';
 import { SAFE, auditRow, auditStmt, outboxStmt, lastAudit, toOwner, nonceFor, doneStmt } from './desk.js';
 
 const PENDING_TTL_MS = 72 * 3600_000;
@@ -117,6 +118,7 @@ async function homeScreen(c, now) {
     text: lines.join('\n'),
     keyboard: [
       [{ text: '🎨 Дизайн', callback_data: 'm:themes' }, { text: '📌 Посты', callback_data: 'm:posts' }],
+      [{ text: '🗓 Очередь', callback_data: 'm:queue' }],
       [{ text: on ? '⏸ Пауза' : '▶️ Включить', callback_data: on ? 'm:pause' : 'm:resume' }, { text: '🔄 Обновить', callback_data: 'm:home' }],
     ],
   };
@@ -153,8 +155,19 @@ async function postScreen(c, msg) {
   const r = await c.db.prepare("SELECT body FROM drafts WHERE published_msg=? AND status='PUBLISHED'").bind(msg).first();
   if (!r) return { text: 'Этого поста уже нет в списке.', keyboard: [HOME] };
   return {
-    text: r.body.replace(/<[^>]+>/g, '').slice(0, 600),
+    text: plainOf(r.body).slice(0, 600) || 'фото без подписи',
     keyboard: [[{ text: '📌 Закрепить', callback_data: `m:pin-${msg}` }, { text: '🗑 Удалить', callback_data: `m:del-${msg}` }], [{ text: '← К постам', callback_data: 'm:posts' }]],
+  };
+}
+
+// Posts approved for later. Cancelling one only takes it off the queue; nothing has been sent yet.
+async function queueScreen(c) {
+  const rows = (await c.db.prepare("SELECT id, body, publish_at FROM drafts WHERE status='APPROVED' ORDER BY publish_at LIMIT 8").all()).results;
+  if (!rows.length) return { text: 'Очередь пуста.', keyboard: [HOME] };
+  const line = (r, i) => `${i + 1}. ${pragueTime(r.publish_at)}  ${plainOf(r.body).split('\n')[0].slice(0, 60) || 'фото без подписи'}`;
+  return {
+    text: `В очереди (время по Праге):\n\n${rows.map(line).join('\n')}`,
+    keyboard: [...rows.map((r, i) => [{ text: `✖ Отменить ${i + 1}`, callback_data: `m:drop-${r.id.toLowerCase()}` }]), HOME],
   };
 }
 
@@ -229,6 +242,19 @@ export async function channelPlan(kind, data, uid, c, now) {
     if (op === 'home') return screen(await homeScreen(c, now));
     if (op === 'themes') return screen(await themesScreen(c));
     if (op === 'posts') return screen(await postsScreen(c));
+    if (op === 'queue') return screen(await queueScreen(c));
+    if (op === 'drop' && /^[a-z0-9]+$/.test(arg || '')) {
+      const mark = 'EXISTS (SELECT 1 FROM drafts WHERE id=? AND last_update_id=?)';
+      const mp = [arg, uid];
+      return [
+        db.prepare("UPDATE drafts SET status='REJECTED', decided_at=?, last_update_id=? WHERE id=? AND status='APPROVED'").bind(new Date(now).toISOString(), uid, arg),
+        ack('Отменено, пост не выйдет', mark, mp),
+        outboxStmt(db, `${uid}:ack`, 'answerCallbackQuery', { callback_query_id: data.cq_id, text: 'Этого поста уже нет в очереди' }, SAFE, now, null, 'NOT ' + mark, mp),
+        dropButtons(mark, mp),
+        await audit('queue_cancel', { id: arg }, mark, mp),
+        doneStmt(db, uid, `CASE WHEN ${mark} THEN 'applied' ELSE 'noop' END`, mp),
+      ];
+    }
     if (op === 'post' && /^\d+$/.test(arg)) return screen(await postScreen(c, Number(arg)));
     if (op === 'pause' || op === 'resume') {
       return [

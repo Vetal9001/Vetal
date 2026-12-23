@@ -30,7 +30,7 @@ test('F1 duplicate delivery of the same update -> one draft, one preview', async
   const u = t.ownerText('dup');
   await t.send(u); await t.send(u); await t.send(u);
   assert.equal(t.db.one('SELECT COUNT(*) n FROM drafts').n, 1);
-  assert.equal(t.toOwner().filter((x) => x.payload.text.startsWith('DRAFT')).length, 1);
+  assert.equal(t.toOwner().filter((x) => x.payload.text.startsWith('ЧЕРНОВИК')).length, 1);
 });
 
 test('F2 D1 write fails at intake -> 500, nothing stored; Telegram retry then succeeds', async () => {
@@ -76,7 +76,7 @@ test('F5 processing batch fails -> nothing applied, RETRY, then applied exactly 
   assert.equal(t.db.one('SELECT COUNT(*) n FROM outbox').n, 0);
   await t.cron();
   assert.equal(t.db.one('SELECT COUNT(*) n FROM drafts').n, 1);
-  assert.equal(t.toOwner().filter((x) => x.payload.text.startsWith('DRAFT')).length, 1);
+  assert.equal(t.toOwner().filter((x) => x.payload.text.startsWith('ЧЕРНОВИК')).length, 1);
 });
 
 test('F5b after 5 failed attempts -> DEAD and owner is told', async () => {
@@ -85,7 +85,7 @@ test('F5b after 5 failed attempts -> DEAD and owner is told', async () => {
   await t.send(t.ownerText('dead'));
   for (let i = 0; i < 5; i++) await t.cron();
   assert.equal(t.db.one('SELECT status FROM inbox').status, 'DEAD');
-  assert.ok(t.toOwner().some((x) => /could not be processed/.test(x.payload.text)));
+  assert.ok(t.toOwner().some((x) => /Не получилось обработать/.test(x.payload.text)));
   assert.equal(t.db.one('SELECT COUNT(*) n FROM drafts').n, 0);
 });
 
@@ -155,7 +155,7 @@ test('F10 double press on Confirm -> one publication, second gets "Already done"
   await t.send(t.press(confirm));
   await t.cron(); await t.cron();
   assert.equal(t.channelPosts().length, 1);
-  assert.ok(t.calls.some((x) => x.method === 'answerCallbackQuery' && /Already done/.test(x.payload.text)));
+  assert.ok(t.calls.some((x) => x.method === 'answerCallbackQuery' && /Уже сделано/.test(x.payload.text)));
 });
 
 test('F11 two concurrent processors on one update -> one applies', async () => {
@@ -260,7 +260,7 @@ test('K04 daily limit 10 -> 11th not published, desk paused, owner told', async 
   for (let i = 0; i < 6; i++) { await t.cron(); t.advance(MIN); }
   assert.equal(t.channelPosts().length, 10);
   assert.equal(t.db.one("SELECT value FROM settings WHERE key='paused'").value, '1');
-  assert.ok(t.toOwner().some((x) => /daily limit/.test(x.payload.text)));
+  assert.ok(t.toOwner().some((x) => /дневной предел/.test(x.payload.text)));
 });
 
 test('R01 restore rolled a published draft back to APPROVED -> /reconcile prevents a second publication', async () => {
@@ -539,9 +539,9 @@ test('X06 overlapping cron runs -> one "scheduled" audit row, one publication (N
 test('X07 preview and confirm name the target channel (NDX-06)', async () => {
   const t = makeDesk({ env: makeEnv({ CHANNEL_LABEL: 'NOCT TEST' }) });
   await t.send(t.ownerText('post seven'));
-  assert.ok(t.toOwner().some((x) => /^DRAFT d\d+ -> NOCT TEST \(channel id -100777\)/.test(x.payload.text)));
+  assert.ok(t.toOwner().some((x) => /^ЧЕРНОВИК d\d+ -&gt; NOCT TEST \(id -100777\)|^ЧЕРНОВИК d\d+ -> NOCT TEST \(id -100777\)/.test(x.payload.text)));
   await t.send(t.press(t.lastButtons()[0]));
-  assert.ok(t.toOwner().some((x) => /to NOCT TEST \(channel id -100777\)\?/.test(x.payload.text) && /cannot be cancelled/.test(x.payload.text)));
+  assert.ok(t.toOwner().some((x) => /в NOCT TEST \(id -100777\)\?/.test(x.payload.text) && /можно отменить/.test(x.payload.text)));
 });
 
 test('X08 post accepted by Telegram but state batch fails -> proof kept, PUBLISHED by next cron, never resent (NDX-03)', async () => {

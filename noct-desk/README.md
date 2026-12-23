@@ -3,6 +3,15 @@
 **Status: v0.2.0 is live since 2026-12-22. Checked on the real channel: avatar, title and description change, removal of service lines. Not yet checked there: panel buttons, pin, unpin, delete, auto mode.**
 Design: `FM-TG-SECURITY-001 v1.2` (project files, fox-media/telegram/).
 
+## Version 2.0 (branch claude/desk-v2, NOT deployed)
+Built on the live v0.2.0, plus the audit fixes (D1 call budget, late-proof recovery, bounded Telegram calls, indexes) and:
+- a photo with a caption sent to the bot becomes a photo post (Telegram `file_id`, no deploy); albums are refused;
+- bold, italic, links and quotes of the owner's message are kept (HTML);
+- after Approve: publish now, today 18:00 or tomorrow 18:00 (Prague); `/panel` → queue, cancel;
+- owner-facing replies are in Russian.
+
+Deploy needs `migrations/0002_indexes.sql` applied to the database once.
+
 ## What it does
 Owner sends the exact post text to the bot in a private chat → bot shows a preview with Approve / Reject →
 Approve asks Confirm / Cancel → after Confirm the Cron publishes it to `CHANNEL_ID`. Nothing is ever published

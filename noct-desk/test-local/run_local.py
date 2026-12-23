@@ -136,7 +136,7 @@ def status(s, d):
 
 
 def posts(s, text):
-    return sum(1 for (t,) in s.q("SELECT text FROM stub_calls WHERE chat='-100777'") if json.loads(t)["text"] == text)
+    return sum(1 for (t,) in s.q("SELECT text FROM stub_calls WHERE chat='-100777'") if json.loads(t).get("text") == text)
 
 
 def chain_ok(s):

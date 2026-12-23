@@ -2,6 +2,7 @@
 // Design: inbox (idempotent intake) -> processing (atomic D1 batch with marker) -> outbox (SAFE_REPEAT / ONCE).
 // Every failure must end in an omission the owner can see, never in a duplicate or unapproved publication.
 
+import { MAX_TEXT, MAX_CAPTION, publication, toHtml, escapeHtml as escapeText, trimWithEntities, pragueAt, pragueTime } from './compose.js';
 import { channelPlan, seasonTick, watchChannel, signSeason, currentTheme } from './channel.js';
 
 export const SAFE = 'SAFE_REPEAT';
@@ -12,6 +13,7 @@ const DRAFT_TTL_MS = 72 * 3600_000;
 const UNKNOWN_AFTER_MS = 10 * 60_000;
 const INBOX_KEEP_MS = 3 * 24 * 3600_000;
 const DAILY_PUBLISH_LIMIT = 10;
+const SLOT_HOUR = 18; // Prague time of the "today" and "tomorrow" buttons
 export const ALLOWED_UPDATES = ['message', 'callback_query', 'channel_post'];
 
 // Keep each Worker invocation below the D1 Free limit (50); the hard wrapper enforces a 45-call ceiling.
@@ -22,7 +24,6 @@ const MAX_OUTBOX_PER_INVOCATION = 8;
 // the budget ran out after Telegram accepted a post, the proof could not be stored.
 const D1_RESERVE = 8;
 const room = (c) => !c.d1Budget || c.d1Budget.remaining >= D1_RESERVE;
-const MAX_BODY = 3500;
 
 // ---------- small helpers ----------
 const enc = new TextEncoder();
@@ -69,16 +70,9 @@ export function outboxStmt(db, id, method, payload, cls, now, draftId = null, co
 }
 export const toOwner = (env, text, extra = {}) => ({ chat_id: owner(env), text, ...extra });
 
-// A draft of kind 'photo:<asset>' is a photo with the body as an HTML caption. Telegram downloads the asset from this Worker's /media/ path.
-export function publication(env, kind, body) {
-  if (typeof kind === 'string' && kind.startsWith('photo:')) {
-    return { method: 'sendPhoto', payload: { chat_id: env.CHANNEL_ID, photo: `${new URL(env.WEBHOOK_URL).origin}/media/${kind.slice(6)}`, caption: body, parse_mode: 'HTML' } };
-  }
-  return { method: 'sendMessage', payload: { chat_id: env.CHANNEL_ID, text: body } };
-}
 
 // Where a post will go, shown on every preview/confirm (FM-SYS-001 NDX-06). CHANNEL_LABEL is an optional plain var.
-const target = (env) => `${env.CHANNEL_LABEL ? env.CHANNEL_LABEL + ' ' : ''}(channel id ${env.CHANNEL_ID})`;
+const target = (env) => `${env.CHANNEL_LABEL ? env.CHANNEL_LABEL + ' ' : ''}(id ${env.CHANNEL_ID})`;
 
 function whoamiText(d) {
   const lines = [`Your Telegram user id: ${d.user_id}`];
@@ -124,7 +118,15 @@ export async function extract(upd, env) {
       }
     }
     if (m.from && m.from.id === own && m.chat.id === own) {
-      return { kind: 'owner_msg', data: { text: typeof m.text === 'string' ? m.text : null } };
+      const data = { text: typeof m.text === 'string' ? m.text : null };
+      if (Array.isArray(m.entities)) data.entities = m.entities;
+      if (Array.isArray(m.photo) && m.photo.length) {
+        data.photo = m.photo[m.photo.length - 1].file_id; // Telegram lists sizes from small to large
+        data.text = typeof m.caption === 'string' ? m.caption : '';
+        if (Array.isArray(m.caption_entities)) data.entities = m.caption_entities;
+        if (m.media_group_id) data.album = true;
+      }
+      return { kind: 'owner_msg', data };
     }
     return { kind: 'stranger', data: { h: (await hmac(env.HMAC_KEY, `user:${m.from && m.from.id}`)).slice(0, 16) } };
   }
@@ -179,7 +181,7 @@ export async function processUpdate(uid, c) {
   try {
     if (row.attempts > MAX_ATTEMPTS) {
       await db.batch([
-        outboxStmt(db, `${uid}:dead`, 'sendMessage', toOwner(env, `Desk: update ${uid} could not be processed. Please repeat the action.`), SAFE, now),
+        outboxStmt(db, `${uid}:dead`, 'sendMessage', toOwner(env, `Не получилось обработать сообщение (${uid}). Повторите действие.`), SAFE, now),
         db.prepare("UPDATE inbox SET status='DEAD', outcome='dead' WHERE update_id=?").bind(uid),
       ]);
       return 'dead';
@@ -229,7 +231,7 @@ async function planFor(kind, data, uid, c, now) {
       const v = text === '/pause' ? '1' : '0';
       return [
         db.prepare("UPDATE settings SET value=? WHERE key='paused'").bind(v),
-        reply(text === '/pause' ? 'Desk paused. Nothing will be published.' : 'Desk resumed.'),
+        reply(text === '/pause' ? 'Пауза: ничего не публикуется.' : 'Публикации включены.'),
         auditStmt(db, await auditRow(prev.hash, seq, ts, 'owner', text.slice(1), null, null)),
         doneStmt(db, uid, "'applied'"),
       ];
@@ -240,7 +242,7 @@ async function planFor(kind, data, uid, c, now) {
       ).first();
       const enabled = env.PUBLISH_ENABLED === 'true' && r.paused !== '1';
       return [
-        reply(`Desk status\nwaiting: ${r.waiting}\napproved: ${r.approved}\nsending: ${r.publishing_now}\nunknown: ${r.unknown}\noutbox: ${r.outbox}\npublishing: ${enabled ? 'ON' : 'OFF'}`),
+        reply(`Состояние\nждут решения: ${r.waiting}\nв очереди: ${r.approved}\nотправляются: ${r.publishing_now}\nнеясный итог: ${r.unknown}\nслужебных сообщений: ${r.outbox}\nпубликация: ${enabled ? 'включена' : 'выключена'}`),
         doneStmt(db, uid, "'applied'"),
       ];
     }
@@ -249,7 +251,7 @@ async function planFor(kind, data, uid, c, now) {
       return [
         db.prepare("UPDATE drafts SET status='UNKNOWN' WHERE status IN ('APPROVED','PUBLISHING')"),
         db.prepare("UPDATE outbox SET status='UNKNOWN' WHERE class='ONCE' AND status IN ('PENDING','SENDING')"),
-        reply('Reconciled: approved and in-flight publications are now UNKNOWN. Check the channel and /resolve each.'),
+        reply('Готово: посты из очереди и в отправке помечены как UNKNOWN (итог неясен). Проверьте канал и выполните /resolve для каждого.'),
         auditStmt(db, await auditRow(prev.hash, seq, ts, 'owner', 'reconcile', null, null)),
         doneStmt(db, uid, "'applied'"),
       ];
@@ -257,14 +259,14 @@ async function planFor(kind, data, uid, c, now) {
     const res = text.match(/^\/resolve\s+(\S+)\s+(published|pending)(?:\s+([1-9]\d{0,15}))?$/);
     if (res) {
       const [, id, to, msgArg] = res;
-      if (to === 'pending' && msgArg) return [reply('A message id is accepted only with "published". Nothing changed.'), doneStmt(db, uid, "'noop'")];
+      if (to === 'pending' && msgArg) return [reply('Номер сообщения указывают только с published. Ничего не изменено.'), doneStmt(db, uid, "'noop'")];
       // R5 (F-R4-02): if Telegram ever confirmed a publication of this draft (SENT row), it must not be queued again.
       const PROOF = "SELECT result FROM outbox WHERE draft_id=? AND class='ONCE' AND status='SENT' ORDER BY id DESC LIMIT 1";
       if (to === 'pending') {
         const proof = await db.prepare(PROOF).bind(id).first();
         if (proof) {
           return [
-            reply(`Draft ${id}: Telegram confirmed a publication (message ${proof.result}). It will NOT be queued again, to avoid a duplicate. Use /resolve ${id} published. To post the text again on purpose, send it as a new draft.`),
+            reply(`Черновик ${id}: Telegram подтвердил публикацию (сообщение ${proof.result}). Повторно он НЕ пойдёт, чтобы не было дубля. Выполните /resolve ${id} published. Чтобы опубликовать текст ещё раз намеренно, пришлите его заново.`),
             auditStmt(db, await auditRow(prev.hash, seq, ts, 'owner', 'resolve_pending_refused', id, { msg: Number(proof.result) || null })),
             doneStmt(db, uid, "'rejected'"),
           ];
@@ -281,36 +283,42 @@ async function planFor(kind, data, uid, c, now) {
         db.prepare(`UPDATE drafts SET status=?, nonce=?, created_at=CASE WHEN ?='PENDING' THEN ? ELSE created_at END, version=CASE WHEN ?='PENDING' THEN version+1 ELSE version END, published_msg=CASE WHEN ?='PUBLISHED' THEN COALESCE((SELECT CAST(result AS INTEGER) FROM outbox WHERE draft_id=drafts.id AND class='ONCE' AND status='SENT' ORDER BY id DESC LIMIT 1), ?) ELSE published_msg END, last_update_id=? WHERE id=? AND status='UNKNOWN' AND (?!='PENDING' OR ${noProof})`)
           .bind(newStatus, nonce, newStatus, ts, newStatus, newStatus, msgArg ? Number(msgArg) : null, uid, id, newStatus, id),
         auditStmt(db, await auditRow(prev.hash, seq, ts, 'owner', `resolve_${to}`, id, null), mark, [id, uid]),
-        outboxStmt(db, `${uid}:reply`, 'sendMessage', toOwner(env, `Draft ${id} marked ${newStatus}.`), SAFE, now, id, mark, [id, uid]),
-        outboxStmt(db, `${uid}:reply`, 'sendMessage', toOwner(env, `Draft ${id} is not UNKNOWN. Nothing changed.`), SAFE, now, id, 'NOT ' + mark, [id, uid]),
+        outboxStmt(db, `${uid}:reply`, 'sendMessage', toOwner(env, `Черновик ${id}: статус ${newStatus}.`), SAFE, now, id, mark, [id, uid]),
+        outboxStmt(db, `${uid}:reply`, 'sendMessage', toOwner(env, `Черновик ${id} не в статусе UNKNOWN. Ничего не изменено.`), SAFE, now, id, 'NOT ' + mark, [id, uid]),
         doneStmt(db, uid, `CASE WHEN ${mark} THEN 'applied' ELSE 'noop' END`, [id, uid]),
       ];
-      if (nonce) st.splice(3, 0, previewStmt(db, env, `${uid}:preview`, id, nonce, '(re-approval needed)', now, mark, [id, uid]));
+      if (nonce) {
+        const d = await db.prepare('SELECT kind, body FROM drafts WHERE id=?').bind(id).first();
+        if (d) st.splice(3, 0, previewStmt(db, env, `${uid}:preview`, id, nonce, d.kind, d.body, now, mark, [id, uid]));
+      }
       return st;
     }
-    if (!text || text.startsWith('/')) {
-      return [reply('Send the exact post text to create a draft. Commands: /panel /status /pause /resume /resolve <id> published [message id] | pending'), doneStmt(db, uid, "'noop'")];
-    }
-    if (text.length > MAX_BODY) {
-      return [reply(`Draft too long (${text.length} > ${MAX_BODY} characters). Nothing saved.`), doneStmt(db, uid, "'noop'")];
+    const help = 'Пришлите текст поста или фото с подписью: я покажу черновик. Жирный, курсив и цитаты сохраняются.\nКоманды: /panel /status /pause /resume /resolve <id> published [номер сообщения] | pending';
+    if (!data.photo && (!text || text.startsWith('/'))) return [reply(help), doneStmt(db, uid, "'noop'")];
+    if (data.album) return [reply('Пришлите одну фотографию: альбомы пока не поддерживаются.'), doneStmt(db, uid, "'noop'")];
+    const clean = trimWithEntities(data.text || '', data.entities);
+    const max = data.photo ? MAX_CAPTION : MAX_TEXT;
+    if (clean.text.length > max) {
+      return [reply(`Слишком длинно: ${clean.text.length} знаков, можно ${max}${data.photo ? ' (подпись к фото)' : ''}. Ничего не сохранено.`), doneStmt(db, uid, "'noop'")];
     }
     // New draft. Deterministic id and nonce: a re-run of this update cannot create a second draft.
     const id = `d${uid}`;
     const nonce = await nonceFor(env, uid, 'new');
-    const body = signSeason(text, await currentTheme(db));
+    const kindNew = data.photo ? `tgphoto:${data.photo}` : 'html';
+    const signed = clean.text ? signSeason(toHtml(clean.text, clean.entities), await currentTheme(db)) : '';
     return [
       db.prepare("INSERT OR IGNORE INTO drafts (id, kind, body, target, status, version, nonce, created_at, last_update_id) VALUES (?,?,?,?,?,1,?,?,?)")
-        .bind(id, 'post', body, 'channel', 'PENDING', nonce, ts, uid),
-      previewStmt(db, env, `${uid}:preview`, id, nonce, body, now),
-      auditStmt(db, await auditRow(prev.hash, seq, ts, 'owner', 'draft_created', id, { len: text.length })),
+        .bind(id, kindNew, signed, 'channel', 'PENDING', nonce, ts, uid),
+      previewStmt(db, env, `${uid}:preview`, id, nonce, kindNew, signed, now),
+      auditStmt(db, await auditRow(prev.hash, seq, ts, 'owner', 'draft_created', id, { len: clean.text.length })),
       doneStmt(db, uid, "'applied'"),
     ];
   }
 
   if (kind === 'callback') {
     const ack = (t, cond, p) => outboxStmt(db, `${uid}:ack`, 'answerCallbackQuery', { callback_query_id: data.cq_id, text: t }, SAFE, now, null, cond, p);
-    const m = /^([acrx]):([A-Za-z0-9]+):([0-9a-f]{12})$/.exec(data.data || '');
-    if (!m) return [ack('Invalid button'), doneStmt(db, uid, "'rejected'")];
+    const m = /^([acrxst]):([A-Za-z0-9]+):([0-9a-f]{12})$/.exec(data.data || '');
+    if (!m) return [ack('Кнопка не работает'), doneStmt(db, uid, "'rejected'")];
     const [, op, id, nonce] = m;
     const minCreated = iso(now - DRAFT_TTL_MS);
     const mark = 'EXISTS (SELECT 1 FROM drafts WHERE id=? AND last_update_id=?)';
@@ -320,30 +328,37 @@ async function planFor(kind, data, uid, c, now) {
       const n2 = await nonceFor(env, uid, 'confirm');
       transition = db.prepare("UPDATE drafts SET status='PENDING_CONFIRM', nonce=?, last_update_id=? WHERE id=? AND status='PENDING' AND nonce=? AND created_at >= ?")
         .bind(n2, uid, id, nonce, minCreated);
-      okText = 'Confirm to publish';
-      extra.push(outboxStmt(db, `${uid}:confirm`, 'sendMessage', toOwner(env, `Publish draft ${id} to ${target(env)}?\nText only, no media. Publishes within ~1 minute; cannot be cancelled after Confirm.`, {
-        reply_markup: { inline_keyboard: [[{ text: 'Confirm publish', callback_data: `c:${id}:${n2}` }, { text: 'Cancel', callback_data: `x:${id}:${n2}` }]] },
+      okText = 'Когда опубликовать?';
+      const button = (textOf, o) => ({ text: textOf, callback_data: `${o}:${id}:${n2}` });
+      const later = [];
+      if (pragueAt(now, 0, SLOT_HOUR) > now) later.push(button(`Сегодня ${SLOT_HOUR}:00`, 's'));
+      later.push(button(`Завтра ${SLOT_HOUR}:00`, 't'));
+      extra.push(outboxStmt(db, `${uid}:confirm`, 'sendMessage', toOwner(env, `Опубликовать черновик ${id} в ${target(env)}?\nВремя по Праге. Пост из очереди можно отменить в /panel.`, {
+        reply_markup: { inline_keyboard: [[button('Сейчас', 'c'), button('Отмена', 'x')], later] },
       }), SAFE, now, id, mark, mp));
-    } else if (op === 'c') {
+    } else if (op === 'c' || op === 's' || op === 't') {
+      const at = op === 'c' ? now : pragueAt(now, op === 's' ? 0 : 1, SLOT_HOUR);
       transition = db.prepare("UPDATE drafts SET status='APPROVED', nonce=NULL, publish_at=?, decided_at=?, last_update_id=? WHERE id=? AND status='PENDING_CONFIRM' AND nonce=? AND created_at >= ?")
-        .bind(iso(now), iso(now), uid, id, nonce, minCreated);
-      okText = 'Approved. Publishing shortly.';
+        .bind(iso(Math.max(at, now)), iso(now), uid, id, nonce, minCreated);
+      okText = op === 'c' ? 'Публикую в течение минуты' : `В очереди: ${pragueTime(iso(at))}`;
+      if (op !== 'c') extra.push(outboxStmt(db, `${uid}:queued`, 'sendMessage', toOwner(env, `Черновик ${id} выйдет ${pragueTime(iso(at))} по Праге. Отменить: /panel, «Очередь».`), SAFE, now, id, mark, mp));
     } else if (op === 'r') {
       transition = db.prepare("UPDATE drafts SET status='REJECTED', nonce=NULL, decided_at=?, last_update_id=? WHERE id=? AND status IN ('PENDING','PENDING_CONFIRM') AND nonce=?")
         .bind(iso(now), uid, id, nonce);
-      okText = 'Rejected';
+      okText = 'Отклонено';
     } else { // x: cancel confirmation -> back to PENDING with a fresh nonce
       const n3 = await nonceFor(env, uid, 'cancel');
       transition = db.prepare("UPDATE drafts SET status='PENDING', nonce=?, last_update_id=? WHERE id=? AND status='PENDING_CONFIRM' AND nonce=? AND created_at >= ?")
         .bind(n3, uid, id, nonce, minCreated);
-      okText = 'Cancelled';
-      extra.push(previewStmt(db, env, `${uid}:preview`, id, n3, '(unchanged)', now, mark, mp));
+      okText = 'Отменено';
+      const d = await db.prepare('SELECT kind, body FROM drafts WHERE id=?').bind(id).first();
+      if (d) extra.push(previewStmt(db, env, `${uid}:preview`, id, n3, d.kind, d.body, now, mark, mp));
     }
-    const action = { a: 'approve_step1', c: 'approve_confirm', r: 'reject', x: 'confirm_cancel' }[op];
+    const action = { a: 'approve_step1', c: 'approve_confirm', s: 'approve_confirm', t: 'approve_confirm', r: 'reject', x: 'confirm_cancel' }[op];
     return [
       transition,
       ack(okText, mark, mp),
-      ack('Already done or expired', 'NOT ' + mark, mp),
+      ack('Уже сделано или устарело', 'NOT ' + mark, mp),
       ...extra,
       auditStmt(db, await auditRow(prev.hash, seq, ts, 'owner', action, id, null), mark, mp),
       doneStmt(db, uid, `CASE WHEN ${mark} THEN 'applied' ELSE 'noop' END`, mp),
@@ -352,10 +367,14 @@ async function planFor(kind, data, uid, c, now) {
   return [doneStmt(db, uid, "'noop'")];
 }
 
-function previewStmt(db, env, oid, id, nonce, body, now, cond = null, condParams = []) {
-  return outboxStmt(db, oid, 'sendMessage', toOwner(env, `DRAFT ${id} -> ${target(env)}\n\n${body}`, {
-    reply_markup: { inline_keyboard: [[{ text: 'Approve', callback_data: `a:${id}:${nonce}` }, { text: 'Reject', callback_data: `r:${id}:${nonce}` }]] },
-  }), SAFE, now, id, cond, condParams);
+// The preview looks like the post itself. A text post gets a header line; a photo keeps its caption untouched.
+function previewStmt(db, env, oid, id, nonce, kind, body, now, cond = null, condParams = []) {
+  const keys = { reply_markup: { inline_keyboard: [[{ text: 'Одобрить', callback_data: `a:${id}:${nonce}` }, { text: 'Отклонить', callback_data: `r:${id}:${nonce}` }]] } };
+  const post = publication(env, kind, body);
+  if (post.method === 'sendPhoto') return outboxStmt(db, oid, 'sendPhoto', toOwner(env, undefined, { ...post.payload, chat_id: owner(env), ...keys }), SAFE, now, id, cond, condParams);
+  const header = `ЧЕРНОВИК ${id} -> ${target(env)}`;
+  const text = kind === 'html' ? `${escapeText(header)}\n\n${body}` : `${header}\n\n${body}`;
+  return outboxStmt(db, oid, 'sendMessage', toOwner(env, text, { ...(kind === 'html' ? { parse_mode: 'HTML' } : {}), ...keys }), SAFE, now, id, cond, condParams);
 }
 
 // ---------- O: outbox ----------
@@ -505,7 +524,7 @@ export async function cron(c) {
       if (cnt.n >= DAILY_PUBLISH_LIMIT) {
         await db.batch([
           db.prepare("UPDATE settings SET value='1' WHERE key='paused'"),
-          outboxStmt(db, `limit:${iso(now).slice(0, 10)}`, 'sendMessage', toOwner(env, `Desk paused: daily limit of ${DAILY_PUBLISH_LIMIT} publications reached. Check for a fault, then /resume.`), SAFE, now),
+          outboxStmt(db, `limit:${iso(now).slice(0, 10)}`, 'sendMessage', toOwner(env, `Пауза: достигнут дневной предел, ${DAILY_PUBLISH_LIMIT} публикаций. Проверьте, нет ли сбоя, затем /resume.`), SAFE, now),
         ]);
         break;
       }
@@ -631,7 +650,7 @@ export async function cron(c) {
   }
   if (ownerSet && d.getUTCHours() === 8) {
     const r = await db.prepare("SELECT (SELECT COUNT(*) FROM inbox WHERE status!='DONE') AS i, (SELECT COUNT(*) FROM outbox WHERE status='PENDING') AS o, (SELECT COUNT(*) FROM drafts WHERE status='UNKNOWN') AS u").first();
-    await outboxStmt(db, `hb:${day}`, 'sendMessage', toOwner(env, `Desk alive: inbox ${r.i}, outbox ${r.o}, UNKNOWN ${r.u}`), SAFE, now).run();
+    await outboxStmt(db, `hb:${day}`, 'sendMessage', toOwner(env, `Бот работает: входящих ${r.i}, исходящих ${r.o}, неясных ${r.u}`), SAFE, now).run();
   }
   // 8. webhook health every 15 min
   if (d.getUTCMinutes() % 15 === 0 && c.tg) {
