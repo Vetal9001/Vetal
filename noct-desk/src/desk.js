@@ -427,7 +427,7 @@ export async function cron(c) {
   // 0. setup-only webhook registration
   try { out.webhook = await ensureWebhook(c); } catch { out.webhook = 'error'; }
   // 1. inbox sweep (lost waitUntil, retries, expired leases)
-  const stuck = (await db.prepare("SELECT update_id FROM inbox WHERE status IN ('NEW','RETRY') OR (status='PROCESSING' AND lease_until < ?) ORDER BY update_id LIMIT ${MAX_INBOX_SWEEP_PER_INVOCATION}")
+  const stuck = (await db.prepare("SELECT update_id FROM inbox WHERE status IN ('NEW','RETRY') OR (status='PROCESSING' AND lease_until < ?) ORDER BY update_id LIMIT " + MAX_INBOX_SWEEP_PER_INVOCATION)
     .bind(iso(now)).all()).results;
   for (const s of stuck) await processUpdate(s.update_id, c);
   out.swept = stuck.length;
@@ -460,7 +460,7 @@ export async function cron(c) {
 
   // 3. schedule approved drafts (ONCE rows), with daily limit
   if (await publishEnabled(c)) {
-    const due = (await db.prepare("SELECT id, version FROM drafts WHERE status='APPROVED' AND publish_at <= ? ORDER BY publish_at LIMIT ${MAX_PUBLISH_PER_INVOCATION}").bind(iso(now)).all()).results;
+    const due = (await db.prepare("SELECT id, version FROM drafts WHERE status='APPROVED' AND publish_at <= ? ORDER BY publish_at LIMIT " + MAX_PUBLISH_PER_INVOCATION).bind(iso(now)).all()).results;
     for (const d of due) {
       const cnt = await db.prepare("SELECT COUNT(*) AS n FROM outbox WHERE class='ONCE' AND created_at >= ?").bind(iso(now - 24 * 3600_000)).first();
       if (cnt.n >= DAILY_PUBLISH_LIMIT) {
