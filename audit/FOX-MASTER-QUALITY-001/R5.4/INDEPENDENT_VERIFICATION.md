@@ -70,3 +70,15 @@ Direct PR #19 workflow run `51280976587` exercised the new SSHSIG path: 32/33 te
 Read-only GitHub ruleset inspection found active repository ruleset `protect-master` (ID `30297472`), targeting `~DEFAULT_BRANCH`. It currently requires pull requests, blocks deletion and non-fast-forward updates, and has no bypass actors (`current_user_can_bypass: never`). However, it requires **zero approvals** and does not require any status checks. The branch-protection endpoint itself returned 403 to the connected integration, so no additional classic-protection claims are made.
 
 This is partial protection, not closure of QB-04. Required CI checks and at least one independent approval still need to be configured and verified. No ruleset or branch-protection settings were changed during this audit.
+
+
+## QB-03 direct verification result
+
+The corrected owner-signature branch passed its own PR workflow run `51281069269` on head `b0d60f3767195d5d45cbbc6a19c9a457c4bd6099`:
+- 33/33 distribution-gate tests PASS.
+- `py_compile` PASS.
+- Default-state publication refusal check PASS.
+
+This verifies the implementation against generated test keys, including rejection of untrusted signatures. It does **not** prove the real owner's identity yet: no real public key is enrolled, no possession challenge has been completed, and QB-04's trust configuration is not complete.
+
+The full FOX quality suite for R5.4 head `84072723d9012a84a36dec15e0bbe481a7b4a75b` remains in progress at the time of this note (`51281115544`); its result will be recorded separately.
