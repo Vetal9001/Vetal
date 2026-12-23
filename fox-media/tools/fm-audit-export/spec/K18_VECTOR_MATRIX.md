@@ -37,8 +37,8 @@
 | V26 | Лишние байты в outer SSHSIG structure | REJECT | REJECT | strict parser |
 | V27 | Непустой trailing data после signature blob | REJECT | REJECT | strict parser |
 | V28 | Публичный ключ blob отличается от keyring key при совпадающем principal | REJECT | REJECT | exact key match |
-| V29 | Повторный key_id в generated allowed_signers | REJECT before SSH | REJECT/NOT INVOKED | keyring validation |
-| V30 | Два key_id с одним public key | REJECT before SSH | REJECT/NOT INVOKED | uniqueness |
+| V29 | Две строки allowed_signers с одинаковым principal и одинаковым ключом | REJECT before SSH | MUST BE MEASURED | duplicate identity policy |
+| V30 | Две строки allowed_signers с одинаковым principal, но разными ключами | REJECT before SSH | MUST BE MEASURED | ambiguous identity policy |
 | V31 | Signature point R = identity | REJECT | MUST BE MEASURED | strict Ed25519 point rule |
 | V32 | Public key A = identity | REJECT | MUST BE MEASURED | strict Ed25519 point rule |
 | V33 | Signature point R — order-2 point | REJECT | MUST BE MEASURED | torsion |
@@ -47,12 +47,12 @@
 | V36 | Public key A — order-4 point | REJECT | MUST BE MEASURED | torsion |
 | V37 | S = q | REJECT | MUST BE MEASURED | scalar canonicality |
 | V38 | S = q+1 (if encodable in 32 bytes) | REJECT | MUST BE MEASURED | scalar canonicality |
-| V39 | Signature file > 4 MiB | REJECT before parse | REJECT/NOT INVOKED | resource bound |
+| V39 | Valid-looking SSHSIG armor больше локального лимита 4 MiB | REJECT before parse | MUST BE MEASURED | resource bound / strict size policy |
 | V40 | Nested/duplicate fields or malformed SSH strings | REJECT | REJECT | parser hardening |
 
 ## Rules for recording actual results
 1. Each vector stores fixture ID, SHA-256 of payload, SHA-256 of signature file, generated public key fingerprint (test-only), OpenSSH version, OUR result, SSH result, exit status, stderr classification, and test log reference. Never store private keys or passphrases.
-2. For V20–V21 and V31–V38, result MUST be measured. If OpenSSH rejects, record REJECT/REJECT. If OpenSSH accepts and our verifier rejects, it is an allowed strictness difference only if this exact vector is documented and independently reviewed. If our verifier accepts and OpenSSH rejects, K18 FAIL.
+2. For V20–V21, V29–V30, V31–V39, result MUST be measured. If OpenSSH rejects, record REJECT/REJECT. If OpenSSH accepts and our verifier rejects, it is an allowed strictness difference only if this exact vector is documented, explicitly allowlisted as a strict-policy case, and independently reviewed. If our verifier accepts and OpenSSH rejects, K18 FAIL.
 3. If OpenSSH cannot parse a malformed input, classify as REJECT, not tool failure. If OpenSSH itself is missing or cannot execute, K18 FAIL.
 4. No expected result may be changed after a failing run without a documented spec change, review, and new test fixture version.
 5. The vector corpus must be deterministic and regenerated from fixed public test fixtures or RFC vectors. Private fixture keys are ephemeral and must be deleted; only public fixtures and hashes may persist.
