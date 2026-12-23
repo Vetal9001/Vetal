@@ -4,11 +4,11 @@ compatibility_date = "2026-12-23"
 compatibility_flags = ["nodejs_compat", "global_fetch_strictly_public"]
 
 [vars]
-# Set these to the exact public HTTPS origins/paths used by the MCP connector.
-ISSUER = "https://fox-approval-auth.YOUR_SUBDOMAIN.workers.dev"
-MCP_SERVER_URL = "https://fox-approval-mcp.YOUR_SUBDOMAIN.workers.dev/mcp"
-ACCESS_TEAM_DOMAIN = "https://YOUR_TEAM.cloudflareaccess.com"
-ACCESS_AUD = "SET_FROM_CLOUDFLARE_ACCESS_APPLICATION"
+ISSUER = "https://fox-approval-auth.xvetal9001x.workers.dev"
+MCP_SERVER_URL = "https://fox-approval-mcp.xvetal9001x.workers.dev/mcp"
+GITHUB_CLIENT_ID = "SET_AFTER_CREATING_GITHUB_OAUTH_APP"
+OWNER_GITHUB_ID = "SET_VERIFIED_NUMERIC_GITHUB_USER_ID"
+OWNER_GITHUB_LOGIN = "Vetal9001"
 OWNER_PRINCIPAL = "Vetal9001"
 
 [[kv_namespaces]]
