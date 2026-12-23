@@ -37,7 +37,7 @@ MUTANTS = [
 
 
 def tests(tree):
-    p = subprocess.run([sys.executable, "-B", "-m", "unittest", "test_policy", "test_workflows", "test_base_gate", "test_base_gate"], cwd=tree / "quality",
+    p = subprocess.run([sys.executable, "-B", "-m", "unittest", "test_policy", "test_workflows", "test_base_gate"], cwd=tree / "quality",
                        capture_output=True, text=True, timeout=300)
     return p.returncode
 
