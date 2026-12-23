@@ -87,6 +87,15 @@ test('production D1 wrapper defaults to a hard 45-call ceiling', async () => {
   assert.equal(count.refused, 1);
 });
 
+test('cron defers before any D1 call when fewer than eight calls remain', async () => {
+  const t = makeDesk();
+  const { db, count } = withD1Budget(t.db, { limit: 7 });
+  const out = await cron({ ...t.c, db, d1Budget: count });
+  assert.deepEqual(out, { deferred: 'd1_reserve', d1Remaining: 7, d1Reserve: 8 });
+  assert.equal(count.total, 0);
+  assert.equal(t.channelPosts().length, 0);
+});
+
 test('mixed inbox and publication backlog stays under the production budget', async () => {
   const t = await approved(5);
   const doneBefore = t.db.q("SELECT COUNT(*) n FROM inbox WHERE status='DONE'")[0].n;
