@@ -1,4 +1,6 @@
 """Unit tests for the trusted default-branch release gate."""
+import pathlib
+import tempfile
 import unittest
 
 import base_gate
@@ -43,6 +45,19 @@ class ProtectedPathTests(unittest.TestCase):
         ):
             with self.subTest(path=path):
                 self.assertFalse(base_gate.is_protected_path(path))
+
+    def test_check_paths_file_blocks_trusted_file_changes(self):
+        with tempfile.TemporaryDirectory() as d:
+            p = pathlib.Path(d) / "changed.txt"
+            p.write_text("noct-desk/src/desk.js\nquality/policy.py\n", encoding="utf-8")
+            with self.assertRaisesRegex(base_gate.GateError, "quality/policy.py"):
+                base_gate.check_paths_file(str(p))
+
+    def test_check_paths_file_allows_application_only_changes(self):
+        with tempfile.TemporaryDirectory() as d:
+            p = pathlib.Path(d) / "changed.txt"
+            p.write_text("noct-desk/src/desk.js\n", encoding="utf-8")
+            self.assertEqual(base_gate.check_paths_file(str(p)), ["noct-desk/src/desk.js"])
 
     def test_protected_changes_are_sorted_and_unique(self):
         self.assertEqual(
