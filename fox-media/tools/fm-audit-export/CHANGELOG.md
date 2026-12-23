@@ -5,7 +5,10 @@
 - `fmae_sign.py`: pure-Python Ed25519 (RFC 8032 vectors 1–2) and `Ed25519Keyring` (public keys per actor, revocation, strict s < q, lowercase hex). History records are signed over the canonical record body (incl. `prev_hash`, index, `package_sha256`), checked on append and on every verify; unsigned, foreign-key, altered, replayed and revoked records are rejected (L153–L160). Threat model: `THREAT_MODEL_ACTOR_VERIFIER.md`. Promotion requires the cryptographic keyring and is still hard-blocked by `BASELINE_PROMOTION_AUTHORIZED = False`.
 - Scanner: second, independent layer `fmae_detect.py` (entropy, Luhn + issuer, IBAN mod 97, CZ/SK birth number, JWT header, OpenSSH/PuTTY/PGP structure) and 8 more regex rules; documented corpus `tests/scan_corpus.py` (37 detect, 21 harmless, 7 known misses, 2 known false positives), real-data measurement `tests/scan_realdata.py`, report `SCANNER_COVERAGE.md` (L161–L166).
 - Bug found by running the lab on the real rclone mount: a file changing during the start or end snapshot raised an uncaught `RaceError` (exit 1 = PASS_WITH_WARNINGS). Now a sealed FAIL manifest (exit 3); any unexpected crash of export or `--verify` exits 3 (L167–L169).
-- Tests: test_lab 169 checks (GitHub CI: 168, L125 skipped there; real-mount run kept in the audit package), test_export 13.
+- Mutation testing found weak tests and one detector gap, fixed: L146 and L158 now check eligibility (allowed is always False by policy), L150 checks the exact label, L151 the malformed-digest message, L160 bad key ids, L166 IBAN check digits and impossible dates, new L170 (domain prefix and key id are signed); the hex filter of the entropy detector no longer skips mixed-case tokens.
+- `tool_version` in new manifests is `1.3.0-R1.3` (R1.2, R1.2.1 and R1.3 all wrote `1.3.0` before).
+- L146 rewritten after mutation testing showed it no longer isolated the anchor: the rolled-back history is now otherwise eligible.
+- Tests: test_lab 170 checks (GitHub CI: 169, L125 skipped there; real-mount runs kept in the audit package), test_export 13.
 
 ## 1.3.0-R1.2.1 — 2026-12-22 (post-audit security hardening; pending final independent verification)
 - Filesystem snapshots now include ctime_ns and compare directory, symlink, file and root metadata; same-size secret-file rewrites with restored mtime are covered by a regression test.

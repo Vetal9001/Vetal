@@ -39,6 +39,11 @@ to come from the actor it names, for this package, at this place in the history?
 | T11 | Replace the keyring file with attacker keys | NOT solved by code: the keyring must come from the owner's channel; its SHA-256 should be anchored out-of-band like the history head | open (F-R13-02) |
 | T12 | Non-crypto (callable) verifier used for promotion | promotion refused: keyring must be cryptographic | L158 |
 | T13 | Promotion before the verifier is independently audited | refused by policy even when eligible | L158 |
+| T14 | Cross-protocol reuse: a signature over the same JSON without the FOX domain prefix | rejected: domain prefix is part of the signed bytes | L170 |
+| T15 | Relabel a signature made under a revoked key id to another id of the same public key | rejected: key_id is signed | L170 |
+
+## Mutation evidence
+Each check above has a mutant in the R1.3 mutation run (B01–B16, H01, H02, O02, O03); all are killed (see the audit package).
 
 ## Not covered (stated, not hidden)
 - Signing in pure Python is not constant-time. Sign only on your own device; verification has no secret.

@@ -1486,15 +1486,18 @@ class T12_OwnerHardening(Lab):
 class T13_FilesystemSnapshotHardening(Lab):
     def test_history_requires_out_of_band_anchor(self):
         h, sha_p = promo_history(self.tmp / "anchor", "PASS", ["ACCEPT A1 {sha12}"])
+        signed_append(h, "CLAUDE", "package_built", audit_id="A2", package_sha256="cd" * 32)  # a later, unrelated record
         anchor = h.records()[-1]["record_hash"]
         no_anchor = I.can_promote_baseline(h, "A1", sha_p, [])
-        recs = h.records()[:-1]  # rollback: last (signed) record removed; the rest stays signed and chained
+        recs = h.records()[:-1]  # rollback: last (signed) record removed; the rest stays signed, chained and eligible
         h.path.write_text("".join(json.dumps(x, sort_keys=True) + "\n" for x in recs), encoding="utf-8")
         internal = h.verify()["status"]
-        anchored = promote(h, "A1", sha_p, [], anchor=anchor)
-        self.check("L146", "baseline promotion requires external history anchor; a rolled-back (still signed and chained) history is detected only by the anchor",
-                   (False, "PASS", False),
-                   (no_anchor["allowed"], internal, anchored["allowed"]))
+        control = promote(h, "A1", sha_p, [], anchor=recs[-1]["record_hash"])   # rolled-back head as anchor: eligible
+        anchored = promote(h, "A1", sha_p, [], anchor=anchor)                    # owner's stored head: rollback caught
+        self.check("L146", "baseline promotion requires external history anchor; a rolled-back (still signed, chained and otherwise "
+                   "eligible) history is detected only by the anchor",
+                   (False, False, "PASS", True, False),
+                   (no_anchor["allowed"], no_anchor["eligible"], internal, control["allowed"], anchored["allowed"]))
 
     def test_owner_token_requires_full_package_sha256(self):
         full, sha_full = promo_history(self.tmp / "full", "PASS", ["ACCEPT A1 {sha12}"])
@@ -1519,14 +1522,19 @@ class T13_FilesystemSnapshotHardening(Lab):
         rc = E.verify_package(folder, out=lambda x: buf.write(x + "\n"))
         txt = buf.getvalue()
         self.check("L150", "intact clean package WITHOUT digest -> exit 5, UNAUTHENTICATED, never 'AUTHENTICATED PASS'",
-                   (E.EXIT_UNAUTHENTICATED, True, False, True),
-                   (rc, "UNAUTHENTICATED" in txt, "AUTHENTICATED PASS" in txt.replace("NOT an authenticated PASS", ""),
-                    rc not in (0, 1)))
+                   (E.EXIT_UNAUTHENTICATED, True, False, True, False),
+                   (rc, "EXTERNAL AUTHENTICITY: UNAUTHENTICATED" in txt, "AUTHENTICATED PASS" in txt.replace("NOT an authenticated PASS", ""),
+                    rc not in (0, 1), "EXTERNAL AUTHENTICITY: PASS" in txt))
 
     def test_digest_cases(self):
         code, folder, manifest = self.export()
         q = lambda dg: E.verify_package(folder, out=lambda _: None, expected_manifest_sha256=dg)
         good = manifest["manifest_sha256"]
+        msgs = []
+        for bad in (good.upper(), good[:63], ""):
+            buf = io.StringIO()
+            E.verify_package(folder, out=lambda x: buf.write(x + "\n"), expected_manifest_sha256=bad)
+            msgs.append("malformed" in buf.getvalue())
         upper = q(good.upper())            # malformed (only lowercase hex is canonical)
         short = q(good[:63])               # malformed length
         empty = q("")                      # malformed, not 'missing'
@@ -1534,7 +1542,7 @@ class T13_FilesystemSnapshotHardening(Lab):
         summary_sha = hashlib.sha256((folder / "AUDIT_SUMMARY.md").read_bytes()).hexdigest()
         other = q(summary_sha)             # well-formed digest of another file
         self.check("L151", "digest: uppercase / 63 chars / empty / one nibble changed / digest of another file -> integrity FAIL (3)",
-                   (3, 3, 3, 3, 3), (upper, short, empty, flipped, other))
+                   (3, 3, 3, 3, 3, [True, True, True]), (upper, short, empty, flipped, other, msgs))
 
     def test_tampered_package_with_old_digest(self):
         code, folder, manifest = self.export()
@@ -1673,7 +1681,14 @@ class T14_Ed25519ActorVerifier(Lab):
         h, sha_p = promo_history(self.tmp / "pc", "PASS", ["ACCEPT A1 {sha12}"])
         anchor = h.records()[-1]["record_hash"]
         crypto = I.can_promote_baseline(h, "A1", sha_p, [], expected_history_head_hash=anchor)
-        legacy = I.can_promote_baseline(I.History(h.path, actor_verifier=TRUST), "A1", sha_p, [], expected_history_head_hash=anchor)
+        lh = I.History(self.tmp / "legacy.jsonl", actor_verifier=TRUST)
+        lh.append("CLAUDE", "package_built", audit_id="A1", package_sha256=sha_p, actor_proof="trusted:CLAUDE")
+        lh.append("AUDITOR", "verdict", audit_id="A1", verdict="PASS", package_sha256=sha_p, owner_confirmation="cmsg_0123456789ab",
+                  actor_proof="trusted:AUDITOR")
+        lh.append("OWNER", "decision", audit_id="A1", package_sha256=sha_p, owner_confirmation="cmsg_0123456789cd",
+                  data={"quote": f"ACCEPT A1 {sha_p}"}, actor_proof="trusted:OWNER")
+        assert lh.verify()["status"] == "PASS"  # everything but the verifier type is in order
+        legacy = I.can_promote_baseline(lh, "A1", sha_p, [], expected_history_head_hash=lh.records()[-1]["record_hash"])
         self.check("L158", "all checks pass with Ed25519 keyring -> eligible, but allowed=False by policy; callable (non-crypto) verifier -> not eligible",
                    (True, False, False, False, False), (crypto["eligible"], crypto["allowed"], legacy["eligible"], legacy["allowed"],
                                                        I.BASELINE_PROMOTION_AUTHORIZED))
@@ -1698,7 +1713,9 @@ class T14_Ed25519ActorVerifier(Lab):
         for keys in ([], [{"actor": "OWNER", "key_id": "key-1", "public_key": "zz" * 32}],
                      [{"actor": "ROOT", "key_id": "key-1", "public_key": SIG.public_key(b"\x01" * 32).hex()}],
                      [{"actor": "OWNER", "key_id": "key-1", "public_key": SIG.public_key(b"\x01" * 32).hex()}] * 2,
-                     [{"actor": "OWNER", "key_id": "key-1", "public_key": "ff" * 32}]):
+                     [{"actor": "OWNER", "key_id": "key-1", "public_key": "ff" * 32}],
+                     [{"actor": "OWNER", "key_id": "k1", "public_key": SIG.public_key(b"\x01" * 32).hex()}],
+                     [{"actor": "OWNER", "key_id": "key 1", "public_key": SIG.public_key(b"\x01" * 32).hex()}]):
             try:
                 SIG.Ed25519Keyring(keys); out.append("accepted")
             except ValueError:
@@ -1707,8 +1724,25 @@ class T14_Ed25519ActorVerifier(Lab):
         f.write_text(json.dumps({"format": "fox-delta-keyring-v1", "keys": [{"actor": "OWNER", "key_id": "key-1",
                                  "public_key": SIG.public_key(b"\x01" * 32).hex()}]}))
         out.append(type(SIG.Ed25519Keyring.load(f)).__name__)
-        self.check("L160", "keyring: empty / non-hex / unknown actor / duplicate id / not a curve point -> rejected; valid file loads",
-                   ["rejected"] * 5 + ["Ed25519Keyring"], out)
+        self.check("L160", "keyring: empty / non-hex / unknown actor / duplicate id / not a curve point / key id too short / "
+                   "key id with space -> rejected; valid file loads",
+                   ["rejected"] * 7 + ["Ed25519Keyring"], out)
+
+    def test_domain_and_key_id_bound(self):
+        h = self._h()
+        draft = h.draft("OWNER", "decision", audit_id="A1", package_sha256=self.PKG, owner_confirmation="cmsg_0123456789cd")
+        body = {k: v for k, v in draft.items() if k not in SIG.EXCLUDED}
+        bare = SIG._canonical({"key_id": "lab-owner", "record": body})          # same data, no domain prefix
+        no_domain = {"alg": "ed25519", "key_id": "lab-owner", "sig": SIG.sign(TEST_SEEDS["OWNER"], bare).hex()}
+        pub = SIG.public_key(TEST_SEEDS["OWNER"]).hex()
+        ring = SIG.Ed25519Keyring([{"actor": "OWNER", "key_id": "owner-old", "public_key": pub, "revoked": True},
+                                   {"actor": "OWNER", "key_id": "owner-new", "public_key": pub}])
+        old = SIG.make_proof(TEST_SEEDS["OWNER"], draft, "owner-old")          # made under the revoked key id
+        moved = {**old, "key_id": "owner-new"}                                   # same key, relabelled
+        self.check("L170", "signature without the FOX domain prefix -> rejected; signature made under a revoked key id and "
+                   "relabelled to another id of the same key -> rejected (key id is signed)",
+                   (False, False, True), (KEYRING.verify_record(draft, no_domain)[0], ring.verify_record(draft, moved)[0],
+                                          ring.verify_record(draft, SIG.make_proof(TEST_SEEDS["OWNER"], draft, "owner-new"))[0]))
 
 
 class T15_ScannerCorpus(Lab):
@@ -1755,14 +1789,15 @@ class T15_ScannerCorpus(Lab):
     def test_checksum_detector_edges(self):
         D = S.D
         good_iban = "CZ65 0800 0000 1920 " + "0014 5399"  # split: the lab file itself must not trip the scanner
-        got = (D._iban_ok(good_iban), D._iban_ok("CZ65 0800 0000 1920 0014 539"),
+        got = (D._iban_ok(good_iban), D._iban_ok("CZ65 0800 0000 1920 0014 539"), D._iban_ok("CZ66 0800 0000 1920 " + "0014 5399"),
+               bool(D.detect_line("rc 8501" + "32/1004")),
                D._luhn("4111111111111111"), D._luhn("4111111111111112"),
                bool(D.detect_line("rc 5301" + "01/123")), bool(D.detect_line("rc 6401" + "01/123")),
                bool(D.detect_line("rc 855212/0006")) == (int("8552120006") % 11 == 0),
                bool(D.detect_line("rc 851340/1234")))
-        self.check("L166", "checksum edges: IBAN ok / wrong length; Luhn ok / bad; birth no. 3-digit before 1954 ok, after 1954 not; "
+        self.check("L166", "checksum edges: IBAN ok / wrong length / wrong check digits; birth no. with valid mod 11 but day 32; Luhn ok / bad; birth no. 3-digit before 1954 ok, after 1954 not; "
                    "mod 11 rule; impossible month",
-                   (True, False, True, False, True, False, True, False), got)
+                   (True, False, False, False, True, False, True, False, True, False), got)
 
 
 class T16_RealMountFindings(Lab):

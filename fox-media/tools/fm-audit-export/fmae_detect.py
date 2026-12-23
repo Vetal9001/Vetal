@@ -25,7 +25,7 @@ import re
 from collections import Counter
 
 TOKEN = re.compile(r"(?<![A-Za-z0-9+/_\-])[A-Za-z0-9+/_\-]{32,200}={0,2}(?![A-Za-z0-9+/=_\-])")
-HEXISH = re.compile(r"[0-9a-fA-F\-]+")
+HEXISH = re.compile(r"[0-9a-f\-]+|[0-9A-F\-]+")  # single-case only: real hashes and UUIDs never mix case
 DIGIT_RUN = re.compile(r"(?<![\d\-.,])(?:\d[ \-]?){12,18}\d(?![\d\-]|[.,]\d)")
 IBAN_CAND = re.compile(r"\b[A-Z]{2}\d{2}(?: ?[A-Z0-9]){10,30}\b")
 CZ_BIRTH = re.compile(r"(?<!\d)(\d{2})(\d{2})(\d{2})/(\d{3,4})(?!\d)")
