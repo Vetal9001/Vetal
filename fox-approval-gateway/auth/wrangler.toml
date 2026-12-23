@@ -5,8 +5,8 @@ compatibility_flags = ["nodejs_compat", "global_fetch_strictly_public"]
 
 [vars]
 # Set these to the exact public HTTPS origins/paths used by the MCP connector.
-ISSUER = "https://AUTH_HOSTNAME"
-MCP_SERVER_URL = "https://MCP_HOSTNAME/mcp"
+ISSUER = "https://fox-approval-auth.YOUR_SUBDOMAIN.workers.dev"
+MCP_SERVER_URL = "https://fox-approval-mcp.YOUR_SUBDOMAIN.workers.dev/mcp"
 ACCESS_TEAM_DOMAIN = "https://YOUR_TEAM.cloudflareaccess.com"
 ACCESS_AUD = "SET_FROM_CLOUDFLARE_ACCESS_APPLICATION"
 OWNER_PRINCIPAL = "Vetal9001"
