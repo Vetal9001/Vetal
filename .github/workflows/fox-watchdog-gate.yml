@@ -1,0 +1,96 @@
+name: FOX WATCHDOG trusted PR gate
+
+on:
+  pull_request_target:
+    branches: [master]
+    types: [opened, synchronize, reopened, ready_for_review]
+
+permissions:
+  actions: read
+  contents: read
+  pull-requests: read
+
+concurrency:
+  group: fox-watchdog-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  trusted-ci-gate:
+    name: fox-watchdog / trusted-ci-gate
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - name: Verify trusted CI workflow and exact head SHA
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPOSITORY: ${{ github.repository }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+        run: |
+          python - <<'PY'
+          import json, os, sys, time, urllib.error, urllib.parse, urllib.request
+
+          repo = os.environ["REPOSITORY"]
+          sha = os.environ["HEAD_SHA"]
+          pr_number = os.environ["PR_NUMBER"]
+          token = os.environ["GH_TOKEN"]
+          api = "https://api.github.com"
+          headers = {
+              "Accept": "application/vnd.github+json",
+              "Authorization": f"Bearer {token}",
+              "X-GitHub-Api-Version": "2022-11-28",
+              "User-Agent": "FOX-WATCHDOG",
+          }
+
+          def get(path):
+              req = urllib.request.Request(api + path, headers=headers)
+              with urllib.request.urlopen(req, timeout=20) as response:
+                  return json.load(response)
+
+          # The trusted gate must never accept a PR that edits its own test definition.
+          files = []
+          page = 1
+          while True:
+              data = get(f"/repos/{repo}/pulls/{pr_number}/files?per_page=100&page={page}")
+              files.extend(item["filename"] for item in data)
+              if len(data) < 100:
+                  break
+              page += 1
+          protected = {
+              ".github/workflows/fox-media-ci.yml",
+              ".github/workflows/fox-watchdog-gate.yml",
+          }
+          changed = sorted(protected.intersection(files))
+          if changed:
+              print("FAIL: trusted CI definitions changed in this PR: " + ", ".join(changed))
+              sys.exit(1)
+
+          query = urllib.parse.urlencode({
+              "head_sha": sha,
+              "event": "pull_request",
+              "per_page": 50,
+          })
+          path = f"/repos/{repo}/actions/workflows/fox-media-ci.yml/runs?{query}"
+
+          for attempt in range(30):
+              runs = get(path).get("workflow_runs", [])
+              exact = [
+                  run for run in runs
+                  if run.get("head_sha") == sha and run.get("event") == "pull_request"
+              ]
+              if exact:
+                  run = max(exact, key=lambda item: item.get("run_number", 0))
+                  status = run.get("status")
+                  conclusion = run.get("conclusion")
+                  print(f"CI run {run.get('id')} for {sha}: {status}/{conclusion}")
+                  if status == "completed":
+                      if conclusion == "success":
+                          print("PASS: exact PR head SHA passed FOX MEDIA CI.")
+                          sys.exit(0)
+                      print("FAIL: FOX MEDIA CI did not succeed.")
+                      sys.exit(1)
+              time.sleep(20)
+
+          print("FAIL: no completed FOX MEDIA CI run for the exact PR head SHA.")
+          sys.exit(1)
+          PY
