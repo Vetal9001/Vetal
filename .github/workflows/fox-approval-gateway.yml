@@ -1,0 +1,32 @@
+name: FOX Approval Gateway
+
+on:
+  pull_request:
+    paths:
+      - "fox-approval-gateway/**"
+      - ".github/workflows/fox-approval-gateway.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  policy-tests:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: fox-approval-gateway
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+          cache: npm
+          cache-dependency-path: fox-approval-gateway/package-lock.json
+      - name: Install dependencies
+        run: npm install --no-package-lock
+      - name: Run policy regression tests
+        run: npm test
+      - name: Verify Wrangler configuration parses
+        run: |
+          npx wrangler deploy --dry-run --config auth/wrangler.toml
+          npx wrangler deploy --dry-run --config mcp/wrangler.toml
