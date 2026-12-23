@@ -67,3 +67,6 @@ CREATE INDEX IF NOT EXISTS outbox_once_sent ON outbox(draft_id, id) WHERE class=
 CREATE INDEX IF NOT EXISTS outbox_once_time ON outbox(created_at) WHERE class='ONCE';
 CREATE INDEX IF NOT EXISTS drafts_status    ON drafts(status, publish_at);
 CREATE INDEX IF NOT EXISTS inbox_status     ON inbox(status, update_id);
+
+-- Pictures of planned posts (same statement as migrations/0003_media.sql)
+CREATE TABLE IF NOT EXISTS media (name TEXT PRIMARY KEY, data TEXT NOT NULL, created_at TEXT NOT NULL);

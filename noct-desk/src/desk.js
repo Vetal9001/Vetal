@@ -2,6 +2,7 @@
 // Design: inbox (idempotent intake) -> processing (atomic D1 batch with marker) -> outbox (SAFE_REPEAT / ONCE).
 // Every failure must end in an omission the owner can see, never in a duplicate or unapproved publication.
 
+import { videoWatch } from './auto.js';
 import { MAX_TEXT, MAX_CAPTION, publication, toHtml, escapeHtml as escapeText, trimWithEntities, pragueAt, pragueTime } from './compose.js';
 import { channelPlan, seasonTick, watchChannel, signSeason, currentTheme } from './channel.js';
 
@@ -317,7 +318,7 @@ async function planFor(kind, data, uid, c, now) {
 
   if (kind === 'callback') {
     const ack = (t, cond, p) => outboxStmt(db, `${uid}:ack`, 'answerCallbackQuery', { callback_query_id: data.cq_id, text: t }, SAFE, now, null, cond, p);
-    const m = /^([acrxst]):([A-Za-z0-9]+):([0-9a-f]{12})$/.exec(data.data || '');
+    const m = /^([acrxstp]):([A-Za-z0-9]+):([0-9a-f]{12})$/.exec(data.data || '');
     if (!m) return [ack('Кнопка не работает'), doneStmt(db, uid, "'rejected'")];
     const [, op, id, nonce] = m;
     const minCreated = iso(now - DRAFT_TTL_MS);
@@ -342,6 +343,14 @@ async function planFor(kind, data, uid, c, now) {
         .bind(iso(Math.max(at, now)), iso(now), uid, id, nonce, minCreated);
       okText = op === 'c' ? 'Публикую в течение минуты' : `В очереди: ${pragueTime(iso(at))}`;
       if (op !== 'c') extra.push(outboxStmt(db, `${uid}:queued`, 'sendMessage', toOwner(env, `Черновик ${id} выйдет ${pragueTime(iso(at))} по Праге. Отменить: /panel, «Очередь».`), SAFE, now, id, mark, mp));
+    } else if (op === 'p') {
+      const d = await db.prepare('SELECT publish_at FROM drafts WHERE id=?').bind(id).first();
+      let at = d && d.publish_at ? Date.parse(d.publish_at) : now;
+      // Approved after the planned time: the next evening slot, never an unannounced "right now".
+      if (at <= now) at = pragueAt(now, pragueAt(now, 0, SLOT_HOUR) > now ? 0 : 1, SLOT_HOUR);
+      transition = db.prepare("UPDATE drafts SET status='APPROVED', nonce=NULL, publish_at=?, decided_at=?, last_update_id=? WHERE id=? AND status='PENDING' AND nonce=? AND created_at >= ?")
+        .bind(iso(at), iso(now), uid, id, nonce, minCreated);
+      okText = `В очереди: ${pragueTime(iso(at))}`;
     } else if (op === 'r') {
       transition = db.prepare("UPDATE drafts SET status='REJECTED', nonce=NULL, decided_at=?, last_update_id=? WHERE id=? AND status IN ('PENDING','PENDING_CONFIRM') AND nonce=?")
         .bind(iso(now), uid, id, nonce);
@@ -354,7 +363,7 @@ async function planFor(kind, data, uid, c, now) {
       const d = await db.prepare('SELECT kind, body FROM drafts WHERE id=?').bind(id).first();
       if (d) extra.push(previewStmt(db, env, `${uid}:preview`, id, n3, d.kind, d.body, now, mark, mp));
     }
-    const action = { a: 'approve_step1', c: 'approve_confirm', s: 'approve_confirm', t: 'approve_confirm', r: 'reject', x: 'confirm_cancel' }[op];
+    const action = { a: 'approve_step1', c: 'approve_confirm', p: 'approve_confirm', s: 'approve_confirm', t: 'approve_confirm', r: 'reject', x: 'confirm_cancel' }[op];
     return [
       transition,
       ack(okText, mark, mp),
@@ -368,8 +377,10 @@ async function planFor(kind, data, uid, c, now) {
 }
 
 // The preview looks like the post itself. A text post gets a header line; a photo keeps its caption untouched.
-function previewStmt(db, env, oid, id, nonce, kind, body, now, cond = null, condParams = []) {
-  const keys = { reply_markup: { inline_keyboard: [[{ text: 'Одобрить', callback_data: `a:${id}:${nonce}` }, { text: 'Отклонить', callback_data: `r:${id}:${nonce}` }]] } };
+function previewStmt(db, env, oid, id, nonce, kind, body, now, cond = null, condParams = [], planned = null) {
+  // A planned post is approved with one tap that names its time; any other draft asks for the time after Approve.
+  const yes = planned ? { text: `Выпустить ${pragueTime(planned)}`, callback_data: `p:${id}:${nonce}` } : { text: 'Одобрить', callback_data: `a:${id}:${nonce}` };
+  const keys = { reply_markup: { inline_keyboard: [[yes, { text: 'Отклонить', callback_data: `r:${id}:${nonce}` }]] } };
   const post = publication(env, kind, body);
   if (post.method === 'sendPhoto') return outboxStmt(db, oid, 'sendPhoto', toOwner(env, undefined, { ...post.payload, chat_id: owner(env), ...keys }), SAFE, now, id, cond, condParams);
   const header = `ЧЕРНОВИК ${id} -> ${target(env)}`;
@@ -514,6 +525,27 @@ export async function cron(c) {
     } catch { /* retried next minute */ }
   }
   out.late = unacked.length;
+
+  // 2c. Planned posts (prepared ahead, or a new video): show the owner a preview. A planned post keeps its publish_at,
+  // and created_at is set to it, so the 72 h expiry counts from the planned time.
+  if (room(c)) { try { out.video = await videoWatch(c); } catch { out.video = 'error'; } }
+  if (room(c)) {
+    const d = await db.prepare("SELECT id, kind, body, publish_at, created_at FROM drafts WHERE status='PLANNED' ORDER BY publish_at, created_at LIMIT 1").first();
+    if (d) {
+      const nonce = await nonceFor(env, d.id, 'plan');
+      const mark = "EXISTS (SELECT 1 FROM drafts WHERE id=? AND status='PENDING' AND nonce=?)";
+      const mp = [d.id, nonce];
+      const prev = await lastAudit(db);
+      const planned = d.publish_at && Date.parse(d.publish_at) > now ? d.publish_at : null;
+      try {
+        await db.batch([
+          db.prepare("UPDATE drafts SET status='PENDING', nonce=?, created_at=? WHERE id=? AND status='PLANNED'").bind(nonce, planned || iso(now), d.id),
+          previewStmt(db, env, `plan:${d.id}`, d.id, nonce, d.kind, d.body, now, mark, mp, planned),
+          auditStmt(db, await auditRow(prev.hash, prev.seq + 1, iso(now), 'cron', 'draft_planned', d.id, null), mark, mp),
+        ]);
+      } catch { /* retried next minute */ }
+    }
+  }
 
   // 3. schedule approved drafts (ONCE rows), with daily limit
   if (await publishEnabled(c)) {

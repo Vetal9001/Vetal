@@ -75,3 +75,56 @@ test('a post deleted from the panel is not reported as a late send', async () =>
   assert.equal(t.calls.slice(before).filter((x) => /LATE/.test(String(x.payload.text))).length, 0);
   assert.equal(t.db.q("SELECT COUNT(*) n FROM audit_log WHERE action='late_proof'")[0].n, 0);
 });
+
+const plan = (t, id, publishAt) => t.db.raw.prepare("INSERT INTO drafts (id, kind, body, target, status, version, created_at, publish_at) VALUES (?,'html','planned text','channel','PLANNED',1,?,?)").run(id, new Date(t.c.now()).toISOString(), publishAt);
+
+test('a planned post: one preview, one tap, goes out at its time (approved within a week)', async () => {
+  const t = makeDesk();
+  plan(t, 'w1', '2026-12-26T17:00:00.000Z');
+  await run(t); await run(t);
+  assert.equal(t.draft('w1').status, 'PENDING');
+  assert.equal(t.calls.filter((x) => /planned text/.test(String(x.payload.text))).length, 1);
+  assert.match(buttons(t)[0].text, /^Выпустить 26\.12 18:00$/);
+  t.setNow('2026-12-25T10:00:00Z'); await run(t); // five days later: still approvable
+  await press(t, 'Выпустить');
+  assert.deepEqual([t.draft('w1').status, t.draft('w1').publish_at], ['APPROVED', '2026-12-26T17:00:00.000Z']);
+  assert.equal(inChannel(t).length, 0);
+  t.setNow('2026-12-26T17:00:30Z'); await run(t); await run(t);
+  assert.equal(inChannel(t).length, 1);
+  assert.ok((await verifyLog(t.db)).ok);
+});
+
+test('a planned post that is never approved never goes out', async () => {
+  const t = makeDesk();
+  plan(t, 'w2', '2026-12-21T17:00:00.000Z');
+  await run(t);
+  t.setNow('2026-12-25T17:00:00Z'); await run(t); await run(t);
+  assert.equal(t.draft('w2').status, 'EXPIRED');
+  assert.equal(inChannel(t).length, 0);
+});
+
+test('a new YouTube video becomes a preview, not a publication; old videos are ignored', async () => {
+  const entry = (id, title) => `<entry><yt:videoId>${id}</yt:videoId><title>${title}</title></entry>`;
+  let feed = entry('AAAAAAAAAAA', 'old');
+  const t = makeDesk();
+  t.c.env.YOUTUBE_CHANNEL_ID = 'UCx';
+  t.c.fetchText = async () => feed;
+  t.setNow('2026-12-20T10:07:00Z'); await t.cron();
+  assert.equal(t.db.q('SELECT COUNT(*) n FROM drafts')[0].n, 0);
+  feed = entry('BBBB-BB_BBB', 'Tent &amp; snow #Shorts') + feed;
+  t.setNow('2026-12-20T10:37:00Z'); await t.cron();
+  t.setNow('2026-12-20T11:07:00Z'); await t.cron();
+  const d = t.db.q('SELECT status, body FROM drafts');
+  assert.deepEqual([d.length, d[0].status], [1, 'PENDING']);
+  assert.match(d[0].body, /Tent &amp; snow\nhttps:\/\/www\.youtube\.com\/shorts\/BBBB-BB_BBB$/);
+  assert.equal(inChannel(t).length, 0);
+});
+
+test('/media serves a stored picture by its exact name only', async () => {
+  const { default: worker } = await import('../src/index.js');
+  const t = makeDesk();
+  t.db.raw.prepare("INSERT INTO media VALUES ('db-abcdefgh.jpg', ?, 'x')").run(btoa('img'));
+  const get = (n) => worker.fetch(new Request('https://d/media/' + n), { DB: t.db }, { waitUntil() {} });
+  assert.equal(await (await get('db-abcdefgh.jpg')).text(), 'img');
+  assert.equal((await get('db-zzzzzzzz.jpg')).status, 404);
+});

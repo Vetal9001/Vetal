@@ -8,7 +8,9 @@ Built on the live v0.2.0, plus the audit fixes (D1 call budget, late-proof recov
 - a photo with a caption sent to the bot becomes a photo post (Telegram `file_id`, no deploy); albums are refused;
 - bold, italic, links and quotes of the owner's message are kept (HTML);
 - after Approve: publish now, today 18:00 or tomorrow 18:00 (Prague); `/panel` → queue, cancel;
-- owner-facing replies are in Russian.
+- owner-facing replies are in Russian;
+- planned posts (status PLANNED, `publish_at`) get one preview and one-tap approval; pictures live in the `media` table (`migrations/0003_media.sql`);
+- a new YouTube video (var `YOUTUBE_CHANNEL_ID`) becomes a preview for approval.
 
 Deploy needs `migrations/0002_indexes.sql` applied to the database once.
 

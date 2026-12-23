@@ -8,9 +8,14 @@ import { withD1Budget } from './d1_budget.js';
 
 export { requestBody } from './tg.js';
 
+async function fetchText(url) {
+  const r = await fetch(url, { signal: AbortSignal.timeout(8000) });
+  return r.ok ? r.text() : '';
+}
+
 function ctxFor(env, ctx) {
   const budget = withD1Budget(env.DB);
-  return { env, db: budget.db, d1Budget: budget.count, tg: tgClient(env), now: () => Date.now(), waitUntil: (fn) => ctx.waitUntil(fn()) };
+  return { env, db: budget.db, d1Budget: budget.count, tg: tgClient(env), now: () => Date.now(), waitUntil: (fn) => ctx.waitUntil(fn()), fetchText };
 }
 
 export default {
@@ -34,6 +39,10 @@ export default {
       const name = url.pathname.slice(7);
       if (Object.hasOwn(MEDIA, name)) {
         return new Response(mediaBytes(name), { headers: { 'content-type': 'image/jpeg' } });
+      }
+      if (/^db-[A-Za-z0-9_-]{8,}\.jpg$/.test(name)) {
+        const row = await env.DB.prepare('SELECT data FROM media WHERE name=?').bind(name).first();
+        if (row) return new Response(Uint8Array.from(atob(row.data), (ch) => ch.charCodeAt(0)), { headers: { 'content-type': 'image/jpeg' } });
       }
     }
     return new Response('not found', { status: 404 });
