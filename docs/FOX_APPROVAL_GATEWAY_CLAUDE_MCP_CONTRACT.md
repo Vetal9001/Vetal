@@ -45,8 +45,7 @@ Read-only. Returns policy version, allowed action classes, limits, and the curre
 Submits a request for a scoped approval. Required input fields:
 
 - `request_id`: UUID generated once by the caller; unique and replay-protected.
-- `owner_principal`: configured owner login, currently `Vetal9001`; must match server configuration.
-- `action`: enum, e.g. `merge_draft_pr`, `publish_release`, `deploy_production`, `change_repository_protection`.
+- `action`: one of the explicitly delegated routine actions: repository inspection, tests, documentation edits, isolated branch creation, draft PR creation, or CI reruns.
 - `resource`: exact repository/PR/release/environment identifier.
 - `commit_sha`: full immutable commit SHA where applicable.
 - `scope`: exact platforms, files, environments, and permitted operation.
@@ -58,7 +57,7 @@ The server derives `actor` from the authenticated OAuth client and derives the o
 
 ### `fox_consume_approval`
 
-Atomically consumes a one-shot approval immediately before a downstream executor acts. It requires the exact request ID, action, resource and commit SHA. A mismatch, expired request, revoked client, or second consumption is rejected.
+Atomically consumes a one-shot approval immediately before a downstream executor acts. It requires the exact request ID, action, resource, scope and commit SHA. A mismatch, expired request, revoked client, or second consumption is rejected.
 
 ### `fox_get_approval_status`
 
@@ -66,7 +65,7 @@ Read-only lookup by request ID. Returns status, policy decision, actor, resource
 
 ### `fox_revoke_agent`
 
-Revokes the Claude connector's delegated access. This action is idempotent and should be available to the owner through the gateway's provider-native control plane as well as a protected MCP tool. Revocation invalidates existing sessions/tokens as far as the provider supports.
+Marks the authenticated OAuth client as revoked in the gateway ledger. Future MCP tool operations from that client are denied. For complete credential revocation, the owner must also disconnect the connector in Claude and revoke its OAuth grant through the authorization service.
 
 ## 5. Standing delegation policy
 
@@ -98,12 +97,12 @@ Reject if any of the following is true:
 - missing required scope;
 - owner principal differs from configured owner;
 - action/resource/SHA/scope absent or malformed;
-- request ID or nonce already used;
+- request ID already used with different content, nonce replay, or approval already consumed;
 - request expired or policy version stale;
 - action is outside standing delegation;
 - commit SHA no longer matches the intended PR head;
 - policy/configuration/allowlist integrity cannot be established;
-- audit persistence or gateway signature fails.
+- audit persistence or hash-chain integrity fails.
 
 ## 8. Required tests before QB-03 status changes
 
