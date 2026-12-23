@@ -13,7 +13,7 @@ const DAILY_PUBLISH_LIMIT = 10;
 // Keep each Worker invocation below the D1 Free limit (50); the hard wrapper enforces a 45-call ceiling.
 const MAX_INBOX_SWEEP_PER_INVOCATION = 1;
 const MAX_PUBLISH_PER_INVOCATION = 2;
-const MAX_OUTBOX_PER_INVOCATION = 2;
+const MAX_OUTBOX_PER_INVOCATION = 8;
 const MAX_BODY = 3500;
 
 // ---------- small helpers ----------
