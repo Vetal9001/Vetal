@@ -148,10 +148,22 @@ function createServer(env: Env) {
     const auditBeforeConsume = await ledger.verifyAudit();
     if (!auditBeforeConsume.valid) return denied("audit chain integrity check failed; approval consumption is disabled.");
     try {
+      const request = input as {
+        request_id: string;
+        action: string;
+        resource: Record<string, unknown>;
+        scope: Record<string, unknown>;
+        commit_sha: string;
+        policy_version: string;
+      };
       return result(await ledger.consume({
-        ...input,
+        request_id: request.request_id,
+        action: request.action,
+        resource: request.resource,
+        scope: request.scope,
+        commit_sha: request.commit_sha,
         clientId: auth!.clientId,
-        policyVersion: input.policy_version
+        policyVersion: request.policy_version
       }));
     } catch (error) {
       return denied(error instanceof Error ? error.message : "approval consumption failed closed.");
