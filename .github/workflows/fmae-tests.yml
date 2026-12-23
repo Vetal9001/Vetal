@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - claude/project-thread-6iyoas
+      - claude/fmae-r1.3.1-ed25519-strict
     paths:
       - "fox-media/tools/fm-audit-export/**"
       - ".github/workflows/fmae-tests.yml"
@@ -13,7 +14,7 @@ permissions:
 
 jobs:
   test:
-    name: Run 169 lab checks and 13 exporter tests (170 unittest; L125 skipped)
+    name: Run lab checks and exporter tests
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:

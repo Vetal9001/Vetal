@@ -1745,6 +1745,39 @@ class T14_Ed25519ActorVerifier(Lab):
                                           ring.verify_record(draft, SIG.make_proof(TEST_SEEDS["OWNER"], draft, "owner-new"))[0]))
 
 
+    def test_strict_prime_subgroup_verification(self):
+        # Identity (order 1), y=0 (order 4), and y=-1 (order 2) are valid curve
+        # encodings but are not acceptable Ed25519 public keys or signature R points.
+        small_order = [
+            b"\x01" + b"\x00" * 31,
+            bytes(32),
+            (SIG._p - 1).to_bytes(32, "little"),
+        ]
+        valid_public = SIG.public_key(TEST_SEEDS["OWNER"])
+        got = []
+        for point in small_order:
+            got.append(SIG.verify(point, b"small-order A", point + b"\x00" * 32))
+            got.append(SIG.verify(valid_public, b"small-order R", point + b"\x00" * 32))
+        self.check("L171", "identity, order-4 and order-2 points rejected in both public-key and R positions",
+                   [False] * 6, got)
+
+    def test_keyring_rejects_small_order_keys(self):
+        small_order = [
+            b"\x01" + b"\x00" * 31,
+            bytes(32),
+            (SIG._p - 1).to_bytes(32, "little"),
+        ]
+        got = []
+        for point in small_order:
+            try:
+                SIG.Ed25519Keyring([{"actor": "OWNER", "key_id": "owner-test", "public_key": point.hex()}])
+                got.append("accepted")
+            except ValueError:
+                got.append("rejected")
+        self.check("L172", "keyring rejects identity, order-4 and order-2 public keys",
+                   ["rejected"] * 3, got)
+
+
 class T15_ScannerCorpus(Lab):
     """R1.3: second, independent detection layer (fmae_detect) measured on the documented corpus (tests/scan_corpus.py)."""
 

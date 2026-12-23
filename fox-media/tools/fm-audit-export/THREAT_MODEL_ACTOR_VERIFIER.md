@@ -10,7 +10,9 @@ to come from the actor it names, for this package, at this place in the history?
 
 ## Mechanism
 - Ed25519 signatures (RFC 8032), implemented in `fmae_sign.py` with the Python standard library only.
-  Checked against RFC 8032 test vectors 1 and 2 (L153).
+  Verification accepts only canonical, non-identity points in the prime-order subgroup: both public key A and
+  signature point R must satisfy [q]P = identity and P != identity. Small-order/torsion points are rejected.
+  Checked against RFC 8032 test vectors 1 and 2 (L153), with small-order negative tests (L171–L172).
 - Signed bytes: `"FOX-DELTA-HISTORY-SIG-v1\n" + canonical JSON {"key_id", "record"}`, where record is the stored
   record without `record_hash`, `actor_proof`, `identity_verified`. The record contains `seq`, `prev_hash`
   (the previous record's hash), `actor`, `action`, `audit_id`, `package_sha256`, `commit`, `verdict`,
@@ -41,6 +43,15 @@ to come from the actor it names, for this package, at this place in the history?
 | T13 | Promotion before the verifier is independently audited | refused by policy even when eligible | L158 |
 | T14 | Cross-protocol reuse: a signature over the same JSON without the FOX domain prefix | rejected: domain prefix is part of the signed bytes | L170 |
 | T15 | Relabel a signature made under a revoked key id to another id of the same public key | rejected: key_id is signed | L170 |
+| T16 | Small-order / torsion public key or signature R (including identity-point forgery) | rejected: canonical prime-order subgroup check on A and R | L171–L172 |
+
+## Strict point validation (R1.3.1)
+
+Curve-point decoding alone is not sufficient for strict Ed25519 verification: it admits small-order points.
+The verifier now rejects non-canonical encodings, the identity, and every point outside the prime-order subgroup
+for both A and R. Keyring loading applies the same public-key rule. This specifically closes the forgery where
+A and R are the identity and S is zero. This is a defensive strict-verification policy; it does not replace
+external keyring anchoring (F-R13-02) or owner/auditor key provisioning (F-R13-03).
 
 ## Mutation evidence
 Each check above has a mutant in the R1.3 mutation run (B01–B16, H01, H02, O02, O03); all are killed (see the audit package).

@@ -46,7 +46,7 @@ import fmae_integrity as I  # noqa: E402
 import fmae_fs as FS  # noqa: E402
 
 TOOL = "FM-AUDIT-EXPORT"
-TOOL_VERSION = "1.3.0-R1.3"
+TOOL_VERSION = "1.3.0-R1.3.1"
 MB = 1024 * 1024
 EXIT = {"PASS": 0, "PASS_WITH_WARNINGS": 1, "BLOCKED_SECRET": 2, "FAIL": 3, "INCOMPLETE": 4}
 EXIT_UNAUTHENTICATED = 5  # --verify only: integrity intact, but no out-of-band manifest digest was checked
