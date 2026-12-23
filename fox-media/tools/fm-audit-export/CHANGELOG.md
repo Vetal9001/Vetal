@@ -1,5 +1,11 @@
 # FM-AUDIT-EXPORT changelog
 
+## 1.3.0-R1.3.1 — 2026-12-23 (strict Ed25519 point validation; pending independent review)
+- Fixed a critical Ed25519 verification flaw: curve decoding alone admitted small-order points, including the identity. An attacker could use identity A, identity R and S=0 to satisfy the verification equation without an authentic signature.
+- Verification now requires canonical, non-identity points in the prime-order subgroup for both public key A and signature point R; keyring loading enforces the same rule.
+- Added L171–L172 for identity, order-2 and order-4 points in both signature positions and keyring public keys. RFC vectors remain required to pass.
+- This patch does not anchor the keyring or provision owner/auditor keys; F-R13-02 and F-R13-03 remain OPEN. Not accepted until CI and independent review pass.
+
 ## 1.3.0-R1.3 — 2026-12-23 (FM-DELTA-001-R1.3.0; submitted for independent review, not accepted)
 - `--verify` without `--expected-manifest-sha256` exits 5 (`INTACT BUT UNAUTHENTICATED`), never 0/1; 0/1 only after the out-of-band manifest digest matched. Malformed, missing and tampered digests tested (L150–L152, test_export).
 - `fmae_sign.py`: pure-Python Ed25519 (RFC 8032 vectors 1–2) and `Ed25519Keyring` (public keys per actor, revocation, strict s < q, lowercase hex). History records are signed over the canonical record body (incl. `prev_hash`, index, `package_sha256`), checked on append and on every verify; unsigned, foreign-key, altered, replayed and revoked records are rejected (L153–L160). Threat model: `THREAT_MODEL_ACTOR_VERIFIER.md`. Promotion requires the cryptographic keyring and is still hard-blocked by `BASELINE_PROMOTION_AUTHORIZED = False`.

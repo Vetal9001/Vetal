@@ -134,17 +134,39 @@ def sign(secret: bytes, msg: bytes) -> bytes:
     return Rs + int.to_bytes(s, 32, "little")
 
 
+_IDENTITY = (0, 1, 1, 0)
+
+
+def _is_prime_order_point(encoded: bytes) -> bool:
+    """Accept only canonical, non-identity points in the prime-order Ed25519 subgroup.
+
+    RFC-style curve decoding alone is insufficient: it also admits small-order points.
+    Requiring [q]P = identity and P != identity rejects the torsion subgroup, including
+    the identity-point forgery (A = R = identity, S = 0).
+    """
+    if not isinstance(encoded, bytes) or len(encoded) != 32:
+        return False
+    P = _decompress(encoded)
+    if P is None or _compress(P) != encoded:
+        return False
+    if _equal(P, _IDENTITY):
+        return False
+    return _equal(_mul(_q, P), _IDENTITY)
+
+
 def verify(public: bytes, msg: bytes, signature: bytes) -> bool:
-    """Strict: 32-byte key, 64-byte signature, valid points, s < q (rejects malleable signatures)."""
+    """Strict Ed25519 verification: canonical prime-subgroup points and S < q."""
+    if not isinstance(public, bytes) or not isinstance(signature, bytes):
+        return False
     if len(public) != 32 or len(signature) != 64:
         return False
-    A = _decompress(public)
-    if not A:
+    if not _is_prime_order_point(public):
         return False
     Rs = signature[:32]
-    R = _decompress(Rs)
-    if not R:
+    if not _is_prime_order_point(Rs):
         return False
+    A = _decompress(public)
+    R = _decompress(Rs)
     s = int.from_bytes(signature[32:], "little")
     if s >= _q:
         return False
@@ -185,8 +207,8 @@ class Ed25519Keyring:
                 raise ValueError(f"malformed keyring entry: {k!r}")
             if k["key_id"] in self.keys:
                 raise ValueError(f"duplicate key id {k['key_id']}")
-            if _decompress(bytes.fromhex(k["public_key"])) is None:
-                raise ValueError(f"key {k['key_id']} is not a valid Ed25519 point")
+            if not _is_prime_order_point(bytes.fromhex(k["public_key"])):
+                raise ValueError(f"key {k['key_id']} is not a canonical, non-identity prime-order Ed25519 point")
             self.keys[k["key_id"]] = {"actor": k["actor"], "public": bytes.fromhex(k["public_key"]),
                                       "revoked": bool(k.get("revoked", False))}
         if not self.keys:
