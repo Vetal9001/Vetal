@@ -80,7 +80,7 @@ export async function check(db, stub, exp, id) {
   if (!chain.ok) fail('audit chain broken');
   const seqs = (await q('SELECT seq FROM audit_log ORDER BY seq')).map((r) => r.seq);
   if (seqs.some((s, i) => s !== i + 1)) fail('audit seq gap or repeat');
-  const ch = (await q("SELECT COUNT(*) n FROM stub_calls WHERE chat='CHANNEL'"))[0].n;
+  const ch = (await q("SELECT COUNT(*) n FROM stub_calls WHERE chat='CHANNEL'"))[0].n; // stub_calls is in the database, so this also works across invocations
   if (ch !== exp.channel) fail(`channel calls ${ch} != ${exp.channel}`);
   const notices = (await q("SELECT COUNT(*) n FROM outbox WHERE class='SAFE_REPEAT'"))[0].n;
   if (notices !== exp.notices) fail(`owner notices ${notices} != ${exp.notices}`);
