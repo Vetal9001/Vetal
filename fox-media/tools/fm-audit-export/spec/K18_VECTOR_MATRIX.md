@@ -56,4 +56,4 @@
 3. If OpenSSH cannot parse a malformed input, classify as REJECT, not tool failure. If OpenSSH itself is missing or cannot execute, K18 FAIL.
 4. No expected result may be changed after a failing run without a documented spec change, review, and new test fixture version.
 5. The vector corpus must be deterministic and regenerated from fixed public test fixtures or RFC vectors. Private fixture keys are ephemeral and must be deleted; only public fixtures and hashes may persist.
-6. K18 PASS requires 40/40 vectors to produce their approved outcomes, zero OUR-ACCEPT / SSH-REJECT cases, and exact OpenSSH version recorded.
+6. K18 PASS requires 40/40 vectors to produce their approved outcomes, zero OUR-ACCEPT / SSH-REJECT cases, and exact OpenSSH version recorded. For the vector runner, ACCEPT maps to status VALID / exit 0; REJECT maps to INVALID / exit 3; pre-parser size-limit rejection maps to INVALID_INPUT / exit 3. MUST BE MEASURED entries are not accepted as final expectations until the pinned CI run records both implementations; the approved result is then frozen in the fixture manifest.
