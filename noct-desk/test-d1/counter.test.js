@@ -88,8 +88,8 @@ test('production D1 wrapper defaults to a hard 45-call ceiling', async () => {
 });
 
 test('mixed inbox and publication backlog stays under the production budget', async () => {
-  const doneBefore = t.db.q("SELECT COUNT(*) n FROM inbox WHERE status='DONE'")[0].n;
   const t = await approved(5);
+  const doneBefore = t.db.q("SELECT COUNT(*) n FROM inbox WHERE status='DONE'")[0].n;
   t.noBackground();
   for (let i = 0; i < 20; i++) await t.send(t.ownerText(`NEW mixed ${i}`), { flush: false });
   t.dropPending();
