@@ -2,21 +2,21 @@ Self-assessment of the executor, not an auditor verdict.
 
 | Category | Weight | Self-assessed /100 | Confirmed by CI or API /100 |
 |---|---|---|---|
-| Security and access control | 20 % | 50 | 40 |
-| Reliability and fault tolerance | 20 % | 42 | 38 |
+| Security and access control | 20 % | 65 | 55 |
+| Reliability and fault tolerance | 20 % | 58 | 38 |
 | Data integrity and auditability | 15 % | 40 | 40 |
 | Functional correctness | 15 % | 70 | 70 |
 | Production quality | 15 % | 40 | 0 |
 | Automation and maintainability | 10 % | 55 | 45 |
 | Cost and compliance | 5 % | 50 | 15 |
 
-Self-assessed score: 49/100. Confirmed score: 37/100.
+Self-assessed score: 55/100. Confirmed score: 40/100.
 Open P0/P1 findings: 7 (FQ-01, QB-01, QB-02, QB-03, QB-04, QB-05, FQ-07). 90+ BLOCKED
 
 Not confirmed by CI or API (counted 0 in the confirmed score):
 - S6 dependency audit of shipped code: PASS, evidence class LOCAL
 - S7 least-privilege review of tokens and connectors: UNVERIFIED, evidence class NONE
-- R3 concurrency proven on real Cloudflare D1: UNVERIFIED, evidence class NONE
+- R3 concurrency proven on real Cloudflare D1: PASS, evidence class LOCAL
 - R6 production line survives interruption: PARTIAL, evidence class THREAD
 - D4 all components under version control: FAIL, evidence class LOCAL
 - F5 Radar and Performance Lab usable: FAIL, evidence class LOCAL
@@ -33,7 +33,7 @@ Not confirmed by CI or API (counted 0 in the confirmed score):
 ## Security and access control
 - PASS (4) [CI] S1 no secrets in any git ref: CI check repository/secret pattern scan (patterns only)
 - PASS (4) [CI] S2 inbound authentication (webhook secret, owner-only, image studio OAuth): test S01/S02, workerd E5, image-studio 100/100
-- FAIL (3) [API] S3 default branch protected: CLOSURE/evidence/E07
+- PASS (3) [API] S3 default branch protected: GitHub ruleset protect-master active on master (PR required, no deletion, no force push); no required status checks
 - FAIL (2) [API] S4 GitHub secret scanning enabled: CLOSURE/evidence/E06
 - FAIL (2) [API] S5 one-time setup secret removed: CLOSURE/evidence/E02
 - PASS (2) [LOCAL] S6 dependency audit of shipped code: image studio npm audit 0; desk has no dependencies
@@ -42,7 +42,7 @@ Not confirmed by CI or API (counted 0 in the confirmed score):
 ## Reliability and fault tolerance
 - FAIL (6) [API] R1 deployed version free of known P1 defects: CLOSURE/evidence/E01
 - PASS (4) [CI] R2 fixed version passes failure tests (emulation + workerd, incl. process kill): 126/126, E1-E13, 540/540, CI L8
-- UNVERIFIED (3) [NONE] R3 concurrency proven on real Cloudflare D1: not run
+- PASS (3) [LOCAL] R3 concurrency proven on real Cloudflare D1: real D1 54/54 rounds (R5.3/real-d1/rounds.json); executor run, test database deleted afterwards
 - PARTIAL (3) [CI] R4 recovery and rollback rehearsed on the live system: /reconcile tested in emulation; no live rollback rehearsal
 - PASS (2) [API] R5 liveness signal from production: CLOSURE/evidence/E03
 - PARTIAL (2) [THREAD] R6 production line survives interruption: reported by its thread (2 restarts); only unit tests re-run
