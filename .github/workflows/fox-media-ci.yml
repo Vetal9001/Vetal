@@ -3,9 +3,6 @@ name: FOX MEDIA CI
 on:
   pull_request:
     branches: [master]
-    paths:
-      - "fox-media-pipeline/**"
-      - ".github/workflows/fox-media-ci.yml"
 
 permissions:
   contents: read
