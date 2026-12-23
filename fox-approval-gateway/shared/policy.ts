@@ -22,6 +22,15 @@ export const RESERVED_ACTIONS = [
 
 export type RoutineAction = (typeof ROUTINE_ACTIONS)[number];
 
+const ALLOWED_OPERATIONS: Record<RoutineAction, string> = {
+  inspect_repository: "read repository contents",
+  run_tests: "run repository tests",
+  edit_documentation: "modify documentation files",
+  create_isolated_branch: "create isolated feature branch",
+  create_draft_pr: "create draft pull request",
+  rerun_ci: "rerun existing CI workflow"
+};
+
 export interface ApprovalInput {
   schema_version: 1;
   request_id: string;
@@ -75,15 +84,34 @@ export function evaluateApproval(input: ApprovalInput, context: PolicyContext): 
   if (!ROUTINE_ACTIONS.includes(input.action as RoutineAction)) {
     return deny("Action is reserved or not explicitly included in routine delegation.");
   }
-  if (["create_isolated_branch", "edit_documentation", "create_draft_pr"].includes(input.action)) {
-    const branch = input.resource.branch ?? "";
-    if (!branch.startsWith(context.branchPrefix)) {
-      return deny("Branch is outside the isolated delegated branch namespace.");
-    }
+
+  const action = input.action as RoutineAction;
+  if (input.scope.operation !== ALLOWED_OPERATIONS[action]) {
+    return deny("Requested operation does not match the delegated action.");
   }
-  if (input.resource.environment && input.resource.environment.toLowerCase() === "production") {
+
+  const environments = [input.resource.environment, input.scope.environment].filter(Boolean);
+  if (environments.some((environment) => environment!.trim().toLowerCase() === "production")) {
     return deny("Production resources are never covered by routine delegation.");
   }
+
+  if (["create_isolated_branch", "edit_documentation", "create_draft_pr"].includes(action)) {
+    const branch = input.resource.branch ?? "";
+    if (!branch.startsWith(context.branchPrefix) || branch.includes("..") || branch.endsWith("/") || branch.includes("@{")) {
+      return deny("Branch is outside the isolated delegated branch namespace or is malformed.");
+    }
+  }
+
+  if (action === "edit_documentation") {
+    const paths = input.scope.paths ?? [];
+    if (paths.length === 0 || paths.some((path) =>
+      path.startsWith("/") || path.split("/").includes("..") ||
+      !(path.startsWith("docs/") || path.toLowerCase().endsWith(".md"))
+    )) {
+      return deny("Documentation edits are limited to Markdown files and docs/ paths.");
+    }
+  }
+
   if (!/^[0-9a-f]{40}$/.test(input.commit_sha)) {
     return deny("A full immutable commit SHA is required.");
   }
