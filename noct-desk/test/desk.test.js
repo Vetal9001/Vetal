@@ -257,7 +257,7 @@ test('K03 BOT_ENABLED=false -> webhook does nothing', async () => {
 test('K04 daily limit 10 -> 11th not published, desk paused, owner told', async () => {
   const t = makeDesk();
   for (let i = 0; i < 11; i++) await t.approveFlow(`post ${i}`);
-  for (let i = 0; i < 4; i++) { await t.cron(); t.advance(MIN); }
+  for (let i = 0; i < 6; i++) { await t.cron(); t.advance(MIN); }
   assert.equal(t.channelPosts().length, 10);
   assert.equal(t.db.one("SELECT value FROM settings WHERE key='paused'").value, '1');
   assert.ok(t.toOwner().some((x) => /daily limit/.test(x.payload.text)));
