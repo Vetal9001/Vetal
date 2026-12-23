@@ -175,8 +175,8 @@ export { ApprovalLedger };
 
 export default new OAuthResourceServer<Env, AuthProps>({
   resourceMetadata: {
-    resource: workerEnv.MCP_SERVER_URL,
-    authorization_servers: [workerEnv.AUTH_SERVER_URL]
+    resource: (workerEnv as unknown as { MCP_SERVER_URL: string }).MCP_SERVER_URL,
+    authorization_servers: [(workerEnv as unknown as { AUTH_SERVER_URL: string }).AUTH_SERVER_URL]
   },
   requiredScopes: ["mcp:read"],
   validateToken: (env) => env.AUTH_SERVER.validateToken,
