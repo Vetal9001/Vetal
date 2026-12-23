@@ -31,6 +31,7 @@ class ProtectedPathTests(unittest.TestCase):
             "noct-desk/test-local/run_local.py",
             "noct-desk/package.json",
             "noct-desk/package-lock.json",
+            "noct-desk/wrangler.toml",
             "noct-desk/tools/test_d1_budget_monitor.py",
         ):
             with self.subTest(path=path):
