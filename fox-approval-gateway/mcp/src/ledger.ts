@@ -84,11 +84,13 @@ export class ApprovalLedger extends DurableObject<Env> {
     });
   }
 
-  async consume(input: { request_id: string; action: string; resource: Record<string, unknown>; scope: Record<string, unknown>; commit_sha: string }) {
+  async consume(input: { request_id: string; action: string; resource: Record<string, unknown>; scope: Record<string, unknown>; commit_sha: string; clientId: string; policyVersion: string }) {
     return this.ctx.storage.transaction(async (txn) => {
       const approval = await txn.get<ApprovalRecord>(`approval:${input.request_id}`);
       if (!approval) throw new Error("approval request not found");
       if (Date.parse(approval.expires_at) <= Date.now()) throw new Error("approval expired");
+      if (approval.actor.client_id !== input.clientId) throw new Error("approval belongs to a different authenticated Claude connector");
+      if (approval.policy_version !== input.policyVersion) throw new Error("approval was issued under a stale delegation policy");
       if (approval.action !== input.action || approval.commit_sha !== input.commit_sha ||
           canonical(approval.resource) !== canonical(input.resource) ||
           canonical(approval.scope) !== canonical(input.scope)) {
