@@ -22,7 +22,7 @@
 | K02b | Подмена keyring при настоящем external anchor | INVALID / ANCHOR_MISMATCH | 3 |
 | K03 | Malformed anchor: uppercase, wrong length, whitespace, invalid chain_id | INVALID / ANCHOR_MALFORMED | 3 |
 | K04 | Anchor на epoch 3, предъявлены только epoch 1–2 | INVALID / ANCHOR_MISMATCH | 3 |
-| K05 | Два валидных rotate соседа | INVALID / FORK_OBSERVED | 3 |
+| K05 | Две валидные конкурирующие версии с одинаковыми epoch и prev (generic fork fixture) | INVALID / FORK_OBSERVED | 3 |
 | K06a | Версия подписана OWNER, отозванным до этой epoch | INVALID / INVALID_SIGNER_REVOKED | 3 |
 | K06b | Keyring подписан AUDITOR | INVALID / INVALID_SIGNER_ROLE | 3 |
 | K07a | v2 record пытается проверяться через v1 keyring | INVALID / DOWNGRADE_REFUSED | 3 |
