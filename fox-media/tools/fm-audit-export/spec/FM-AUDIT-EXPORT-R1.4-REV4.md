@@ -105,7 +105,7 @@ Principal: `<key_id>.<ROLE>@fox`. `key_id` соответствует `^[a-z][a-
 - лимиты R1.4: максимум 1 MiB на keyring/history JSON, 4 MiB на SSHSIG armor, 32 уровня вложенности, 10 000 элементов суммарно, 16 KiB на строку. Превышение — INVALID_INPUT, без частичной обработки.
 - SHA-256 считается над exact bytes файла; lowercase hex ровно 64 символа.
 - anchor keyring: `fox-keyring-v2:<chain_id>:<epoch>:<sha256>`.
-- anchor history: `fox-history-v2:<chain_id>:<seq>:<sha256>`.
+- anchor history: `fox-history-v2:<history_lineage_id>:<seq>:<sha256>`. History records carry both `history_lineage_id` and current `chain_id`.
 Сравнение полное; префиксные сравнения запрещены.
 
 ## 4. Keyring v2
@@ -199,7 +199,7 @@ Genesis новой chain содержит `parent_chain`:
 Transition statement включает старые chain_id, keyring anchor и history anchor, новые chain_id и genesis hash, transition_kind и nonce. Подписи старой authority и новых genesis keys проверяются отдельно. Повтор nonce запрещён в пределах истории новой chain.
 
 ### 6.3 История при переходе
-History seq глобально монотонен в рамках FOX MEDIA и никогда не сбрасывается/переиспользуется. Первая запись новой chain:
+History seq монотонен и никогда не переиспользуется внутри `history_lineage_id`. При CRYPTOGRAPHIC/OWNER_ATTESTED переходе, когда старый history anchor сохранён и проверен, lineage_id сохраняется, а seq продолжается с предыдущего + 1. Если старый history anchor утрачен или недоступен, новая история получает новый случайный history_lineage_id, seq=1 и continuity=DISCONTINUITY; запрещено заявлять глобальную непрерывность. Первая запись новой chain:
 - получает seq = предыдущий seq + 1;
 - prev = SHA-256 последней старой записи;
 - содержит `chain_transition` с точными parent anchors, новой chain_id, transition_kind, continuity и hash transition statement;
