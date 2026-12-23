@@ -28,7 +28,7 @@ jobs:
           PR_NUMBER: ${{ github.event.pull_request.number }}
         run: |
           python - <<'PY'
-          import json, os, sys, time, urllib.error, urllib.parse, urllib.request
+          import json, os, sys, time, urllib.parse, urllib.request
 
           repo = os.environ["REPOSITORY"]
           sha = os.environ["HEAD_SHA"]
@@ -47,12 +47,16 @@ jobs:
               with urllib.request.urlopen(req, timeout=20) as response:
                   return json.load(response)
 
-          # The trusted gate must never accept a PR that edits its own test definition.
-          files = []
+          # Reject edits, deletions, and renames of either trusted workflow.
+          files = set()
           page = 1
           while True:
               data = get(f"/repos/{repo}/pulls/{pr_number}/files?per_page=100&page={page}")
-              files.extend(item["filename"] for item in data)
+              for item in data:
+                  files.add(item.get("filename", ""))
+                  previous = item.get("previous_filename")
+                  if previous:
+                      files.add(previous)
               if len(data) < 100:
                   break
               page += 1
