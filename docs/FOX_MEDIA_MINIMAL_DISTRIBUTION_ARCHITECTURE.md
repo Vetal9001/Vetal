@@ -75,7 +75,12 @@ No environment variable, GitHub label, CI success, agent instruction, or previou
 
 DRAFT → VALIDATED → QC_PASSED → AWAITING_OWNER_APPROVAL → APPROVED_FOR_MANUAL_PUBLISH → PUBLISHED (manual evidence required).
 
-Each asset declares `sha256` and `size_bytes`; the gate reads the file and refuses a missing, empty, changed or symlinked one. Approval is recorded with `python tools/distribution_gate.py release.json --approve --approved-by NAME` and is accepted only while the matching record is in `release.json.audit.jsonl`. Validate again right before the manual upload.
+Each asset declares `sha256` and `size_bytes`; the gate reads the file and refuses a missing, empty, changed or symlinked one.
+
+1. `python tools/distribution_gate.py release.json --approve --approved-by LABEL` prints an approval record hash. The owner keeps it outside the release folder.
+2. Right before the manual upload: `python tools/distribution_gate.py release.json --expect-record HASH`.
+
+**Trust boundaries.** `approved_by` is a label, not an identity; nothing is signed. The gate detects changed files, edited manifests, replayed older approvals, and a rewritten audit log (only because of the kept hash). It does not detect an approval made and reported by someone who is not the owner. Real owner identity needs signing keys or a separate approval service; neither is built, and that risk stays open.
 
 Any missing measurement is UNKNOWN. A failed gate is BLOCKED. Approval is bound to the exact content manifest digest and target list. This implementation deliberately stops at APPROVED_FOR_MANUAL_PUBLISH; it does not perform the final publish action.
 

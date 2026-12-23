@@ -84,7 +84,8 @@ class DistributionGateTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             log = Path(tmp) / "audit.jsonl"
             gate.append_audit(log, "approve", data, [])
-            self.assertEqual(gate.validate_manifest(data, Path(RELEASE_DIR.name), log), [])
+            record = gate.read_audit(log)[-1]["hash"]
+            self.assertEqual(gate.validate_manifest(data, Path(RELEASE_DIR.name), log, record), [])
         data["assets"][0]["caption"] = "Changed after approval"
         self.assertTrue(any("digest" in e for e in check(data)))
 
@@ -146,7 +147,15 @@ class FileIntegrityTests(unittest.TestCase):
                               capture_output=True, text=True)
 
     def approve(self):
-        return self.run_gate("--approve", "--approved-by", "owner")
+        result = self.run_gate("--approve", "--approved-by", "owner")
+        for line in result.stdout.splitlines():
+            if line.startswith("APPROVAL RECORD: "):
+                self.record = line.split(": ", 1)[1]
+        return result
+
+    def validate(self, record=None):
+        record = record or getattr(self, "record", None)
+        return self.run_gate(*(["--expect-record", record] if record else []))
 
     def assert_blocked(self, result, text):
         self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
@@ -154,7 +163,7 @@ class FileIntegrityTests(unittest.TestCase):
 
     def test_approved_release_with_unchanged_file_passes(self):
         self.assertEqual(self.approve().returncode, 0)
-        self.assertEqual(self.run_gate().returncode, 0)
+        self.assertEqual(self.validate().returncode, 0)
         self.assertEqual([r["action"] for r in gate.read_audit(self.log)], ["approve", "validate"])
 
     def test_missing_file_is_blocked(self):
@@ -173,12 +182,12 @@ class FileIntegrityTests(unittest.TestCase):
         other = self.dir / "other.mp4"
         other.write_bytes(b"a completely different video")
         other.replace(self.file)
-        self.assert_blocked(self.run_gate(), "does not match sha256")
+        self.assert_blocked(self.validate(), "does not match sha256")
 
     def test_content_changed_with_same_size_is_blocked(self):
         self.approve()
         self.file.write_bytes(CONTENT[:-1] + b"X")
-        self.assert_blocked(self.run_gate(), "does not match sha256")
+        self.assert_blocked(self.validate(), "does not match sha256")
 
     def test_new_hash_of_other_content_under_same_name_voids_the_approval(self):
         self.approve()
@@ -187,7 +196,7 @@ class FileIntegrityTests(unittest.TestCase):
         data = json.loads(self.manifest.read_text(encoding="utf-8"))
         data["assets"][0].update(sha256=hashlib.sha256(new).hexdigest(), size_bytes=len(new))
         self.manifest.write_text(json.dumps(data), encoding="utf-8")
-        self.assert_blocked(self.run_gate(), "approval digest does not match")
+        self.assert_blocked(self.validate(), "approval digest does not match")
 
     def test_sha_mismatch_and_missing_sha_are_blocked(self):
         for value, text in (("0" * 64, "does not match sha256"), (None, "sha256 is required")):
@@ -206,9 +215,9 @@ class FileIntegrityTests(unittest.TestCase):
         good = self.log.read_text(encoding="utf-8")
         for bad in (good.replace('"owner"', '"intruder"'), "not json\n"):
             self.log.write_text(bad, encoding="utf-8")
-            self.assert_blocked(self.run_gate(), "BLOCKED")
+            self.assert_blocked(self.validate(), "BLOCKED")
         self.log.unlink()
-        self.assert_blocked(self.run_gate(), "no matching approve record")
+        self.assert_blocked(self.validate(), "no matching approve record")
 
     def test_hand_written_approval_without_record_is_blocked(self):
         data = valid_manifest()
@@ -216,7 +225,7 @@ class FileIntegrityTests(unittest.TestCase):
         data["approval"] = {"approved": True, "approved_by": "anyone", "approved_at": "now",
                             "release_digest": gate.canonical_digest(data), "target_platforms": ["youtube_shorts"]}
         self.manifest.write_text(json.dumps(data), encoding="utf-8")
-        self.assert_blocked(self.run_gate(), "no matching approve record")
+        self.assert_blocked(self.validate(), "no matching approve record")
 
     def test_symlink_and_path_escape_are_blocked(self):
         outside = self.dir / "outside.mp4"
@@ -234,6 +243,80 @@ class FileIntegrityTests(unittest.TestCase):
         self.file.mkdir()
         self.assert_blocked(self.approve(), "not a regular file")
         self.assertTrue(any("no release folder" in e for e in gate.validate_manifest(valid_manifest())))
+
+
+class ApprovalTamperingTests(unittest.TestCase):
+    """R5.1: replaying, replacing and rewriting approvals."""
+
+    setUp = FileIntegrityTests.setUp
+    run_gate = FileIntegrityTests.run_gate
+    approve = FileIntegrityTests.approve
+    validate = FileIntegrityTests.validate
+    assert_blocked = FileIntegrityTests.assert_blocked
+
+    def rewrite(self, **asset):
+        data = valid_manifest()
+        data["assets"][0].update(asset)
+        self.manifest.write_text(json.dumps(data), encoding="utf-8")
+
+    def test_approved_release_needs_the_expected_record(self):
+        self.approve()
+        self.assert_blocked(self.run_gate(), "--expect-record")
+        self.assert_blocked(self.validate("0" * 64), "does not match the expected hash")
+        self.assertEqual(self.validate().returncode, 0)
+
+    def test_full_replacement_of_manifest_and_log_is_caught_by_the_kept_hash(self):
+        self.approve()
+        kept = self.record
+        evil = b"swapped video"
+        self.file.write_bytes(evil)
+        self.log.unlink()
+        self.rewrite(sha256=hashlib.sha256(evil).hexdigest(), size_bytes=len(evil))
+        self.assertEqual(self.approve().returncode, 0)  # anyone with folder access can do this
+        self.assert_blocked(self.validate(kept), "does not match the expected hash")
+
+    def test_known_limit_whoever_supplies_the_hash_is_trusted(self):
+        """Not a defence: documents that the label and the hash identify nobody."""
+        r = self.run_gate("--approve", "--approved-by", "Vetal")
+        record = r.stdout.split("APPROVAL RECORD: ")[1].split()[0]
+        self.assertEqual(self.validate(record).returncode, 0)
+        self.assertIn("not a verified identity", r.stdout)
+
+    def test_superseded_approval_cannot_be_replayed(self):
+        self.approve()
+        old_manifest, old_record = self.manifest.read_text(encoding="utf-8"), self.record
+        data = valid_manifest()
+        data["assets"][0]["caption"] = "corrected caption"
+        self.manifest.write_text(json.dumps(data), encoding="utf-8")
+        self.assertEqual(self.approve().returncode, 0)
+        self.manifest.write_text(old_manifest, encoding="utf-8")
+        self.assert_blocked(self.validate(old_record), "latest approval")
+
+    def test_record_of_another_release_cannot_be_reused(self):
+        self.approve()
+        data = json.loads(self.manifest.read_text(encoding="utf-8"))
+        data["release_id"] = "DT-PILOT-002"
+        data["approval"]["release_digest"] = gate.canonical_digest(data)
+        self.manifest.write_text(json.dumps(data), encoding="utf-8")
+        self.assert_blocked(self.validate(), "no matching approve record")
+
+    def test_manifest_edited_with_recomputed_hashes_is_blocked(self):
+        self.approve()
+        new = b"another cut"
+        self.file.write_bytes(new)
+        data = json.loads(self.manifest.read_text(encoding="utf-8"))
+        data["assets"][0].update(sha256=hashlib.sha256(new).hexdigest(), size_bytes=len(new))
+        data["approval"]["release_digest"] = gate.canonical_digest(data)
+        self.manifest.write_text(json.dumps(data), encoding="utf-8")
+        self.assert_blocked(self.validate(), "latest approval")
+
+    def test_log_truncated_or_reordered_is_blocked(self):
+        self.approve()
+        self.validate()
+        lines = self.log.read_text(encoding="utf-8").splitlines(True)
+        for bad in ("".join(reversed(lines)), "".join(lines[1:])):
+            self.log.write_text(bad, encoding="utf-8")
+            self.assert_blocked(self.validate(), "BLOCKED")
 
 
 if __name__ == "__main__":

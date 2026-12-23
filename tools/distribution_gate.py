@@ -6,8 +6,13 @@ Standard-library only.
 
 Approval is bound to file content: each asset declares "sha256" and "size_bytes", both are checked against the file on
 disk, and both are covered by the approval digest. Every approve/validate attempt is appended to a hash-chained audit log.
-Limits: the tool cannot prove who ran "approve"; someone with write access to the folder can rewrite the whole log; a
-file changed after validation is only caught by validating again (do it right before the manual upload).
+An approved release is accepted only with --expect-record HASH: the hash printed by --approve, kept by the owner outside
+this folder. Without it a rewritten manifest plus a rewritten log would look valid.
+
+TRUST BOUNDARIES. "approved_by" is a label typed by whoever runs the command. It is NOT an identity and nothing here
+signs anything. The tool cannot tell the owner from anyone else who can run it. The expected record hash protects only if
+it is kept and typed by a person who did not get it from this folder. A file changed after validation is caught only by
+validating again (do it right before the manual upload).
 """
 from __future__ import annotations
 
@@ -114,21 +119,29 @@ def append_audit(log: Path, action: str, data: dict, errors: list[str]) -> None:
         os.fsync(fh.fileno())
 
 
-def check_approval_record(data: dict, log: Path) -> list[str]:
+def check_approval_record(data: dict, log: Path, expect_record: str | None) -> list[str]:
     """An approved manifest is valid only if the audit log holds the matching approve record."""
     try:
         records = read_audit(log)
     except (OSError, ValueError) as exc:
         return [f"approval record cannot be trusted: {exc}"]
     approval = data.get("approval") or {}
-    want = (canonical_digest(data), approval.get("approved_by"), approval.get("approved_at"))
-    if not any(r["action"] == "approve" and r["result"] == "OK"
-               and (r["digest"], r["approved_by"], r["approved_at"]) == want for r in records):
+    approvals = [r for r in records if r["action"] == "approve" and r["result"] == "OK" and r["release_id"] == data.get("release_id")]
+    if not approvals:
         return ["no matching approve record in the audit log"]
+    latest = approvals[-1]  # an older approval of the same release is superseded and cannot be reused
+    if (latest["digest"], latest["approved_by"], latest["approved_at"]) != (
+            canonical_digest(data), approval.get("approved_by"), approval.get("approved_at")):
+        return ["no matching approve record: the manifest is not the latest approval of this release"]
+    if not expect_record:
+        return ["expected approval record hash not given (--expect-record)"]
+    if latest["hash"] != expect_record:
+        return ["approval record does not match the expected hash"]
     return []
 
 
-def validate_manifest(data: dict, base_dir: Path | None = None, audit_log: Path | None = None) -> list[str]:
+def validate_manifest(data: dict, base_dir: Path | None = None, audit_log: Path | None = None,
+                      expect_record: str | None = None) -> list[str]:
     errors: list[str] = []
     if not isinstance(data, dict):
         return ["manifest must be a JSON object"]
@@ -188,7 +201,7 @@ def validate_manifest(data: dict, base_dir: Path | None = None, audit_log: Path 
             if audit_log is None:
                 errors.append("approval cannot be verified: no audit log given")
             else:
-                errors.extend(check_approval_record(data, Path(audit_log)))
+                errors.extend(check_approval_record(data, Path(audit_log), expect_record))
     elif data.get("approval") is not None:
         errors.append("approval must be absent until the exact release is explicitly approved")
     return errors
@@ -229,7 +242,8 @@ def main() -> int:
     parser.add_argument("--base-dir", type=Path, help="folder that asset paths are relative to (default: manifest folder)")
     parser.add_argument("--audit-log", type=Path, help="default: <manifest>.audit.jsonl")
     parser.add_argument("--approve", action="store_true", help="record the owner's approval of this exact release")
-    parser.add_argument("--approved-by", default="")
+    parser.add_argument("--approved-by", default="", help="a label only; it does not identify anyone")
+    parser.add_argument("--expect-record", help="approval record hash printed by --approve and kept outside this folder")
     args = parser.parse_args()
     base = args.base_dir or args.manifest.parent
     log = args.audit_log or args.manifest.with_name(args.manifest.name + ".audit.jsonl")
@@ -242,7 +256,7 @@ def main() -> int:
         if args.approve:
             errors = approve(args.manifest, data, base, log, args.approved_by)
         else:
-            errors = validate_manifest(data, base, log)
+            errors = validate_manifest(data, base, log, args.expect_record)
             if isinstance(data, dict) and data.get("status") == "APPROVED_FOR_MANUAL_PUBLISH":
                 append_audit(log, "validate", data, errors)
     except (OSError, ValueError) as exc:
@@ -250,6 +264,10 @@ def main() -> int:
     if errors:
         print("\n".join(f"BLOCKED: {e}" for e in errors), file=sys.stderr)
         return 1
+    if args.approve:
+        print(f"APPROVAL RECORD: {read_audit(log)[-1]['hash']}")
+        print("Keep this hash outside the release folder; it is required to validate the approved release.")
+        print('"approved_by" is a label, not a verified identity.')
     if args.digest:
         print(canonical_digest(data))
     print("VALIDATED: metadata and file content checked; no upload or publication performed.")
