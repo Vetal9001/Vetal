@@ -2,7 +2,7 @@
 """Fail-closed validator for FOX MEDIA platform release manifests.
 
 This tool validates release metadata AND the bytes of every referenced file. It never uploads, schedules, or publishes.
-Standard-library only.
+Python standard library plus OpenSSH ssh-keygen (required for SSHSIG signing and verification).
 
 Approval is bound to file content: each asset declares "sha256" and "size_bytes", both are checked against the file on
 disk, and both are covered by the approval digest. Every approve/validate attempt is appended to a hash-chained audit log.
@@ -263,6 +263,8 @@ def validate_manifest(data: dict, base_dir: Path | None = None, audit_log: Path 
                 errors.append("approval target_platforms must exactly match manifest platforms")
             if not isinstance(approval.get("approved_by"), str) or not approval["approved_by"].strip():
                 errors.append("approval.approved_by is required")
+            if approval.get("approved_by") != approval.get("owner_identity"):
+                errors.append("approved_by must match the cryptographically verified owner_identity")
             if not isinstance(approval.get("approved_at"), str) or not approval["approved_at"].strip():
                 errors.append("approval.approved_at is required")
             errors.extend(verify_owner_signature(data, allowed_signers))
