@@ -15,6 +15,7 @@ export interface ApprovalRecord {
   decision: "ALLOW";
   issued_at: string;
   expires_at: string;
+  nonce: string;
   sequence: number;
   previous_record_hash: string;
   record_hash: string;
@@ -30,7 +31,7 @@ type AuditEntry = {
   [key: string]: unknown;
 };
 
-export type ApprovalSubmission = Omit<ApprovalRecord, "issued_at" | "sequence" | "previous_record_hash" | "record_hash">;
+export type ApprovalSubmission = Omit<ApprovalRecord, "nonce" | "issued_at" | "sequence" | "previous_record_hash" | "record_hash">;
 
 export interface Env {
   APPROVAL_LEDGER: DurableObjectNamespace<ApprovalLedger>;
@@ -47,7 +48,9 @@ function canonical(value: unknown): string {
     const object = value as Record<string, unknown>;
     return `{${Object.keys(object).sort().map((key) => `${JSON.stringify(key)}:${canonical(object[key])}`).join(",")}}`;
   }
-  return JSON.stringify(value);
+  const encoded = JSON.stringify(value);
+  if (encoded === undefined) throw new TypeError("Audit records must contain JSON values only.");
+  return encoded;
 }
 
 export class ApprovalLedger extends DurableObject<Env> {
@@ -65,6 +68,7 @@ export class ApprovalLedger extends DurableObject<Env> {
       const previous = (await txn.get<string>("audit:last")) ?? "GENESIS";
       const unsigned = {
         ...record,
+        nonce: crypto.randomUUID(),
         event_type: "approval_issued",
         sequence,
         previous_record_hash: previous,
@@ -80,14 +84,15 @@ export class ApprovalLedger extends DurableObject<Env> {
     });
   }
 
-  async consume(input: { request_id: string; action: string; resource: Record<string, unknown>; commit_sha: string }) {
+  async consume(input: { request_id: string; action: string; resource: Record<string, unknown>; scope: Record<string, unknown>; commit_sha: string }) {
     return this.ctx.storage.transaction(async (txn) => {
       const approval = await txn.get<ApprovalRecord>(`approval:${input.request_id}`);
       if (!approval) throw new Error("approval request not found");
       if (Date.parse(approval.expires_at) <= Date.now()) throw new Error("approval expired");
       if (approval.action !== input.action || approval.commit_sha !== input.commit_sha ||
-          canonical(approval.resource) !== canonical(input.resource)) {
-        throw new Error("approval scope does not exactly match the requested action, resource and commit SHA");
+          canonical(approval.resource) !== canonical(input.resource) ||
+          canonical(approval.scope) !== canonical(input.scope)) {
+        throw new Error("approval scope does not exactly match the requested action, resource, scope and commit SHA");
       }
       if (await txn.get(`approval:consumed:${input.request_id}`)) throw new Error("approval has already been consumed");
 
@@ -98,6 +103,7 @@ export class ApprovalLedger extends DurableObject<Env> {
         request_id: input.request_id,
         action: input.action,
         resource: input.resource,
+        scope: input.scope,
         commit_sha: input.commit_sha,
         sequence,
         previous_record_hash: previous,
@@ -140,11 +146,28 @@ export class ApprovalLedger extends DurableObject<Env> {
   }
 
   async revoke(clientId: string) {
-    await this.ctx.storage.put(`revoked:${clientId}`, {
-      revoked_at: new Date().toISOString(),
-      client_id: clientId
+    return this.ctx.storage.transaction(async (txn) => {
+      const key = `revoked:${clientId}`;
+      const prior = await txn.get<{ revoked_at: string; client_id: string }>(key);
+      if (prior) return { revoked: true, client_id: clientId, already_revoked: true };
+      const sequence = ((await txn.get<number>("audit:sequence")) ?? 0) + 1;
+      const previous = (await txn.get<string>("audit:last")) ?? "GENESIS";
+      const unsigned = {
+        event_type: "agent_revoked",
+        request_id: `revoke:${clientId}`,
+        client_id: clientId,
+        sequence,
+        previous_record_hash: previous,
+        issued_at: new Date().toISOString()
+      };
+      const recordHash = await sha256(canonical(unsigned));
+      const event = { ...unsigned, record_hash: recordHash };
+      await txn.put(key, { revoked_at: unsigned.issued_at, client_id: clientId });
+      await txn.put(`audit:record:${sequence.toString().padStart(12, "0")}`, event);
+      await txn.put("audit:sequence", sequence);
+      await txn.put("audit:last", recordHash);
+      return { revoked: true, client_id: clientId, already_revoked: false };
     });
-    return { revoked: true, client_id: clientId };
   }
 
   async isRevoked(clientId: string): Promise<boolean> {
