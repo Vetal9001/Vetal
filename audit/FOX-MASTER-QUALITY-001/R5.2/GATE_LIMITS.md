@@ -23,6 +23,15 @@ It:
 - The workflow cannot prove the identity of a human approver for QB-03.
 - The workflow does not validate production D1, real Telegram, or deployed Worker behavior.
 
+## Current integration chain
+
+The current draft PR chain is:
+- PR #2: `claude/project-thread-ttifrv` ← `claude/project-thread-lom67q`
+- PR #14: `claude/project-thread-lom67q` ← `claude/r5.1-gate-hardening`
+- PR #15: `claude/r5.1-gate-hardening` ← `fox-media/r5.2-independent-release-gate`
+
+None of these PRs targets `master`. The new trusted workflow therefore cannot become active on the default branch through the current chain without an owner-approved integration/bootstrap decision.
+
 ## Owner actions still required
 
 1. Install the trusted workflow on the default branch.
