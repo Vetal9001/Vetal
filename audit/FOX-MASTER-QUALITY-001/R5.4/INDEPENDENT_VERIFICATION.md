@@ -45,9 +45,9 @@ Latest R5.4 head tested: `72fb316bd1e5de6204f96360c922bcdbb6cea364`.
 
 ## QB-03 owner-signature implementation in progress
 
-The dedicated distribution-gate branch used by the quality suite (`claude/r5.1-qb03-approval`, PR #12) now requires an OpenSSH SSHSIG signature for an owner approval. The signed, domain-separated payload binds the signature to the release id, exact release digest, owner principal, approval timestamp and exact target-platform list. Verification uses a pinned OpenSSH `allowed_signers` file. A typed `approved_by` label alone is no longer sufficient.
+The dedicated distribution-gate branch used by the quality suite (`claude/r5.1-qb03-approval`, proposed in stacked draft PR #19 on top of PR #12) now requires an OpenSSH SSHSIG signature for an owner approval. The signed, domain-separated payload binds the signature to the release id, exact release digest, owner principal, approval timestamp and exact target-platform list. Verification uses a pinned OpenSSH `allowed_signers` file. A typed `approved_by` label alone is no longer sufficient.
 
-Tests have been updated to generate ephemeral Ed25519 keys and reject unsigned approvals and approvals signed by an untrusted key. These changes have not yet passed the R5.4 CI suite; the next head update will exercise them.
+Tests have been updated to generate ephemeral Ed25519 keys and reject unsigned approvals and approvals signed by an untrusted key. These changes are being exercised by the current R5.4 CI runs (`51280400396` and `51280400436`); no PASS is claimed until both complete.
 
 **QB-03 remains OPEN** until CI passes and the owner's real public signing key is enrolled and independently challenge-verified. The private key must remain on the owner's device and must never be uploaded or pasted into chat. The allowed-signers file must be protected by the eventual default-branch rules (QB-04).
 
