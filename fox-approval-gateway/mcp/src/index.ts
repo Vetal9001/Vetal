@@ -88,6 +88,9 @@ function createServer(env: Env) {
     if (!ownerCanWrite()) return denied("authenticated owner write access is required.");
     if (await revoked()) return denied("this Claude connector has been revoked.");
 
+    const auditBeforeIssue = await ledger.verifyAudit();
+    if (!auditBeforeIssue.valid) return denied("audit chain integrity check failed; approvals are disabled.");
+
     const request = input as ApprovalInput;
     const decision = evaluateApproval(request, {
       ownerPrincipal: env.OWNER_PRINCIPAL,
@@ -142,6 +145,8 @@ function createServer(env: Env) {
   }, async (input) => {
     if (!ownerCanWrite()) return denied("authenticated owner write access is required.");
     if (await revoked()) return denied("this Claude connector has been revoked.");
+    const auditBeforeConsume = await ledger.verifyAudit();
+    if (!auditBeforeConsume.valid) return denied("audit chain integrity check failed; approval consumption is disabled.");
     try {
       return result(await ledger.consume({
         ...input,
