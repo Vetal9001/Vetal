@@ -2,7 +2,7 @@ Self-assessment of the executor, not an auditor verdict.
 
 | Category | Weight | Self-assessed /100 | Confirmed by CI or API /100 |
 |---|---|---|---|
-| Security and access control | 20 % | 65 | 55 |
+| Security and access control | 20 % | 75 | 65 |
 | Reliability and fault tolerance | 20 % | 58 | 38 |
 | Data integrity and auditability | 15 % | 40 | 40 |
 | Functional correctness | 15 % | 70 | 70 |
@@ -10,7 +10,7 @@ Self-assessment of the executor, not an auditor verdict.
 | Automation and maintainability | 10 % | 55 | 45 |
 | Cost and compliance | 5 % | 50 | 15 |
 
-Self-assessed score: 55/100. Confirmed score: 40/100.
+Self-assessed score: 57/100. Confirmed score: 42/100.
 Open P0/P1 findings: 7 (FQ-01, QB-01, QB-02, QB-03, QB-04, QB-05, FQ-07). 90+ BLOCKED
 
 Not confirmed by CI or API (counted 0 in the confirmed score):
@@ -34,7 +34,7 @@ Not confirmed by CI or API (counted 0 in the confirmed score):
 - PASS (4) [CI] S1 no secrets in any git ref: CI check repository/secret pattern scan (patterns only)
 - PASS (4) [CI] S2 inbound authentication (webhook secret, owner-only, image studio OAuth): test S01/S02, workerd E5, image-studio 100/100
 - PASS (3) [API] S3 default branch protected: GitHub ruleset protect-master active on master (PR required, no deletion, no force push); no required status checks
-- FAIL (2) [API] S4 GitHub secret scanning enabled: CLOSURE/evidence/E06
+- PASS (2) [API] S4 GitHub secret scanning enabled: secret scanning enabled by owner, checked via GitHub API 23.12 (push protection off)
 - FAIL (2) [API] S5 one-time setup secret removed: CLOSURE/evidence/E02
 - PASS (2) [LOCAL] S6 dependency audit of shipped code: image studio npm audit 0; desk has no dependencies
 - UNVERIFIED (3) [NONE] S7 least-privilege review of tokens and connectors: not performed

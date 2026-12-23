@@ -32,8 +32,8 @@
     [
      "S4 GitHub secret scanning enabled",
      2,
-     "FAIL",
-     "CLOSURE/evidence/E06",
+     "PASS",
+     "secret scanning enabled by owner, checked via GitHub API 23.12 (push protection off)",
      "API"
     ],
     [
@@ -58,8 +58,8 @@
      "NONE"
     ]
    ],
-   "self": 65,
-   "confirmed": 55
+   "self": 75,
+   "confirmed": 65
   },
   {
    "name": "Reliability and fault tolerance",
