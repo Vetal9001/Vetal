@@ -63,3 +63,10 @@ Tests have been updated to generate ephemeral Ed25519 keys and reject unsigned a
 ## QB-03 test correction
 
 Direct PR #19 workflow run `51280976587` exercised the new SSHSIG path: 32/33 tests passed. The single failure was an incorrect test expectation after an untrusted signature was rejected; the release correctly remained in `AWAITING_OWNER_APPROVAL`. The test now asserts that no approval is written after the failed signature attempt (fix commit `b0d60f3767195d5d45cbbc6a19c9a457c4bd6099`). A fresh CI run is required before claiming QB-03 implementation tests pass.
+
+
+## QB-04 read-only repository settings check
+
+Read-only GitHub ruleset inspection found active repository ruleset `protect-master` (ID `30297472`), targeting `~DEFAULT_BRANCH`. It currently requires pull requests, blocks deletion and non-fast-forward updates, and has no bypass actors (`current_user_can_bypass: never`). However, it requires **zero approvals** and does not require any status checks. The branch-protection endpoint itself returned 403 to the connected integration, so no additional classic-protection claims are made.
+
+This is partial protection, not closure of QB-04. Required CI checks and at least one independent approval still need to be configured and verified. No ruleset or branch-protection settings were changed during this audit.
