@@ -9,7 +9,7 @@ import type { Env as LedgerEnv } from "./ledger";
 
 type AuthProps = {
   userId: string;
-  email: string;
+  githubLogin: string;
   ownerPrincipal: string;
   clientId: string;
   scopes: string[];
@@ -40,7 +40,7 @@ const resourceSchema = z.object({
 }).strict();
 
 function createServer(env: Env) {
-  const server = new McpServer({ name: "FOX Approval Gateway", version: "0.1.0" });
+  const server = new McpServer({ name: "FOX Approval Gateway", version: "0.2.0" });
   const auth = getMcpAuthContext()?.props as AuthProps | undefined;
   const ledger = env.APPROVAL_LEDGER.get(env.APPROVAL_LEDGER.idFromName("fox-media-global"));
   const ownerCanRead = () => Boolean(auth && auth.ownerPrincipal === env.OWNER_PRINCIPAL && auth.scopes.includes("mcp:read"));
@@ -55,7 +55,8 @@ function createServer(env: Env) {
     if (await revoked()) return denied("this Claude connector has been revoked.");
     return result({
       policy_version: POLICY_VERSION,
-      authenticated_user: auth?.email ?? "unknown",
+      authenticated_user: auth?.githubLogin ?? "unknown",
+      authenticated_identity: { provider: "github", user_id: auth?.userId ?? "unknown", login: auth?.githubLogin ?? "unknown" },
       actor: { type: "oauth_client", client_id: auth?.clientId ?? "unknown" },
       allowed_repository: env.ALLOWED_REPOSITORY,
       allowed_branch_prefix: env.BRANCH_PREFIX,
