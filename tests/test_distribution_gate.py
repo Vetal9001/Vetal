@@ -294,7 +294,9 @@ class ApprovalTamperingTests(unittest.TestCase):
         forged = self.approve(key=attacker)
         self.assertEqual(forged.returncode, 1, forged.stdout + forged.stderr)
         self.assertIn("not signed by the pinned owner key", forged.stderr)
-        self.assert_blocked(self.validate(kept), "does not match the expected hash")
+        after = json.loads(self.manifest.read_text(encoding="utf-8"))
+        self.assertEqual(after["status"], "AWAITING_OWNER_APPROVAL")
+        self.assertNotIn("approval", after)
 
     def test_a_different_private_key_cannot_impersonate_the_owner(self):
         attacker = self.dir / "attacker_ed25519"
