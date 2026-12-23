@@ -15,9 +15,12 @@ export interface ApprovalRecord {
   decision: "ALLOW";
   issued_at: string;
   expires_at: string;
+  sequence: number;
   previous_record_hash: string;
   record_hash: string;
 }
+
+export type ApprovalSubmission = Omit<ApprovalRecord, "issued_at" | "sequence" | "previous_record_hash" | "record_hash">;
 
 export interface Env {
   APPROVAL_LEDGER: DurableObjectNamespace<ApprovalLedger>;
@@ -38,7 +41,7 @@ function canonical(value: unknown): string {
 }
 
 export class ApprovalLedger extends DurableObject<Env> {
-  async submit(record: Omit<ApprovalRecord, "previous_record_hash" | "record_hash">) {
+  async submit(record: ApprovalSubmission) {
     return this.ctx.storage.transaction(async (txn) => {
       const key = `approval:${record.request_id}`;
       const existing = await txn.get<ApprovalRecord>(key);
@@ -50,16 +53,19 @@ export class ApprovalLedger extends DurableObject<Env> {
         return { ...existing, idempotent_replay: true };
       }
 
+      const sequence = ((await txn.get<number>("audit:sequence")) ?? 0) + 1;
       const previous = (await txn.get<string>("audit:last")) ?? "GENESIS";
       const unsigned = {
         ...record,
+        sequence,
         previous_record_hash: previous,
         issued_at: new Date().toISOString()
       };
       const recordHash = await sha256(canonical(unsigned));
       const saved: ApprovalRecord = { ...unsigned, record_hash: recordHash };
       await txn.put(key, saved);
-      await txn.put(`audit:${record.request_id}`, saved);
+      await txn.put(`audit:record:${sequence.toString().padStart(12, "0")}`, saved);
+      await txn.put("audit:sequence", sequence);
       await txn.put("audit:last", recordHash);
       return { ...saved, idempotent_replay: false };
     });
@@ -70,6 +76,22 @@ export class ApprovalLedger extends DurableObject<Env> {
     if (!record) return null;
     if (Date.parse(record.expires_at) <= Date.now()) return { ...record, decision: "EXPIRED" as const };
     return record;
+  }
+
+  async verifyAudit() {
+    const records = await this.ctx.storage.list<ApprovalRecord>({ prefix: "audit:record:" });
+    let previous = "GENESIS";
+    let count = 0;
+    for (const record of records.values()) {
+      const { record_hash, ...unsigned } = record;
+      if (record.previous_record_hash !== previous || await sha256(canonical(unsigned)) !== record_hash) {
+        return { valid: false, records_checked: count + 1, last_hash: previous };
+      }
+      previous = record_hash;
+      count += 1;
+    }
+    const storedLast = (await this.ctx.storage.get<string>("audit:last")) ?? "GENESIS";
+    return { valid: storedLast === previous, records_checked: count, last_hash: previous };
   }
 
   async revoke(clientId: string) {
