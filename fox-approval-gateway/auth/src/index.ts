@@ -1,7 +1,6 @@
 import {
   AuthorizationError,
-  OAuthAuthorizationServer,
-  type AuthorizationServerBinding
+  OAuthAuthorizationServer
 } from "@cloudflare/workers-oauth-provider";
 import { WorkerEntrypoint } from "cloudflare:workers";
 import { createRemoteJWKSet, jwtVerify } from "jose";
