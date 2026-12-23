@@ -46,7 +46,7 @@ The gateway's application-level revoke flag blocks future tool operations for th
 
 1. Deploy both Workers on the account's free `workers.dev` subdomain; a paid plan or custom domain is not required for this layout. In Zero Trust → Access → Applications, create a self-hosted application for the authorization Worker's exact `workers.dev/authorize*` path and restrict it to the owner's exact email. Protect only this authorization path: do not put Access in front of the OAuth token/discovery endpoints or the MCP endpoint. The Worker independently validates the Access JWT issuer and audience. Cloudflare documents path-level Access for `workers.dev` hostnames.
 2. Create a free KV namespace for `OAUTH_KV`; put its ID in `auth/wrangler.toml`.
-3. Set the Worker secret `CONSENT_SECRET` (at least 32 random characters) using Wrangler secret storage. Never commit it.
+3. Set the Worker secrets `CONSENT_SECRET` (at least 32 random characters) and `OWNER_EMAIL` (the exact email allowed by Cloudflare Access) using Wrangler secret storage. Never commit either value.
 4. Replace all `SET_*`, `YOUR_TEAM`, `AUTH_HOSTNAME`, and `MCP_HOSTNAME` placeholders with the account's exact `workers.dev` hostnames. The `ISSUER`, `AUTH_SERVER_URL`, and OAuth resource URL must match exactly.
 5. Deploy the authorization Worker first, then the MCP Worker. Confirm both remain within the free plan; stop if Cloudflare requests an upgrade, payment method, or paid resource.
 6. In Claude on iPhone, add a custom connector using the MCP HTTPS URL. Select OAuth and Claude's published identity; approve only the requested `mcp:read` and `mcp:write` scopes after checking the consent screen.
