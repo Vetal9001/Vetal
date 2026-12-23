@@ -67,6 +67,10 @@ describe("FOX standing delegation policy", () => {
       ...request,
       scope: { ...request.scope, environment: "Production" }
     }, context).allowed).toBe(false);
+    expect(evaluateApproval({
+      ...request,
+      resource: { ...request.resource, environment: "unknown-env" }
+    }, context).allowed).toBe(false);
   });
 
   it("denies identity mismatch and stale policy", () => {
