@@ -64,3 +64,14 @@ test('"tomorrow 18:00" waits for its time; a queued post can be cancelled from t
   assert.equal(t.draft(b.id).status, 'PUBLISHED');
   assert.ok((await verifyLog(t.db)).ok);
 });
+
+test('a post deleted from the panel is not reported as a late send', async () => {
+  const t = makeDesk();
+  const id = await t.approveFlow('to be deleted');
+  await run(t);
+  t.db.raw.prepare("UPDATE drafts SET status='DELETED' WHERE id=?").run(id);
+  const before = t.calls.length;
+  await run(t); await run(t);
+  assert.equal(t.calls.slice(before).filter((x) => /LATE/.test(String(x.payload.text))).length, 0);
+  assert.equal(t.db.q("SELECT COUNT(*) n FROM audit_log WHERE action='late_proof'")[0].n, 0);
+});

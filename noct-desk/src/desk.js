@@ -496,14 +496,14 @@ export async function cron(c) {
   // the single-row fallback (SENT) was stored. Runs BEFORE scheduling, so a re-approved newer version is held before it
   // can be sent a second time. The owner notice id `late:<row>` is the marker: it is inserted LAST and every statement is
   // conditioned on it not existing yet, so a second worker writes nothing. Rows that cron step 5a finishes (draft still
-  // PUBLISHING this version) and normal publications (draft PUBLISHED with this message id) are excluded.
-  const unacked = (await db.prepare("SELECT o.id AS oid, o.draft_id AS id, o.result AS msg FROM outbox o JOIN drafts d ON d.id=o.draft_id WHERE o.class='ONCE' AND o.status='SENT' AND NOT EXISTS (SELECT 1 FROM outbox n WHERE n.id = 'late:' || o.id) AND NOT (d.status='PUBLISHING' AND o.id = 'cron:' || d.id || ':' || d.version) AND NOT (d.status='PUBLISHED' AND IFNULL(d.published_msg, -1) = CAST(o.result AS INTEGER)) LIMIT 5").all()).results;
+  // PUBLISHING this version) and normal publications (draft PUBLISHED with this message id, or DELETED from the panel later) are excluded.
+  const unacked = (await db.prepare("SELECT o.id AS oid, o.draft_id AS id, o.result AS msg FROM outbox o JOIN drafts d ON d.id=o.draft_id WHERE o.class='ONCE' AND o.status='SENT' AND NOT EXISTS (SELECT 1 FROM outbox n WHERE n.id = 'late:' || o.id) AND NOT (d.status='PUBLISHING' AND o.id = 'cron:' || d.id || ':' || d.version) AND NOT (d.status='PUBLISHED' AND IFNULL(d.published_msg, -1) = CAST(o.result AS INTEGER)) AND d.status != 'DELETED' LIMIT 5").all()).results;
   for (const u of unacked) {
     if (!room(c)) break;
     const prev = await lastAudit(db);
     // R5: the SELECT's exclusions are re-checked inside the transaction, so 2b can never act on a row that step 5a or a
     // normal publication handles by the time this batch commits.
-    const fresh = "NOT EXISTS (SELECT 1 FROM outbox WHERE id=?) AND EXISTS (SELECT 1 FROM outbox WHERE id=? AND status='SENT') AND NOT EXISTS (SELECT 1 FROM drafts x WHERE x.id=? AND ((x.status='PUBLISHING' AND 'cron:' || x.id || ':' || x.version = ?) OR (x.status='PUBLISHED' AND x.published_msg = CAST(? AS INTEGER))))";
+    const fresh = "NOT EXISTS (SELECT 1 FROM outbox WHERE id=?) AND EXISTS (SELECT 1 FROM outbox WHERE id=? AND status='SENT') AND NOT EXISTS (SELECT 1 FROM drafts x WHERE x.id=? AND ((x.status='PUBLISHING' AND 'cron:' || x.id || ':' || x.version = ?) OR (x.status='PUBLISHED' AND x.published_msg = CAST(? AS INTEGER)) OR x.status='DELETED'))";
     const fp = [`late:${u.oid}`, u.oid, u.id, u.oid, u.msg];
     try {
       await db.batch([
