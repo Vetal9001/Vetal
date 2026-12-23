@@ -50,14 +50,14 @@ class ProtectedPathTests(unittest.TestCase):
     def test_check_paths_file_blocks_trusted_file_changes(self):
         with tempfile.TemporaryDirectory() as d:
             p = pathlib.Path(d) / "changed.txt"
-            p.write_text("noct-desk/src/desk.js\nquality/policy.py\n", encoding="utf-8")
+            p.write_text("noct-desk/src/desk.js\0quality/policy.py\0", encoding="utf-8")
             with self.assertRaisesRegex(base_gate.GateError, "quality/policy.py"):
                 base_gate.check_paths_file(str(p))
 
     def test_check_paths_file_allows_application_only_changes(self):
         with tempfile.TemporaryDirectory() as d:
             p = pathlib.Path(d) / "changed.txt"
-            p.write_text("noct-desk/src/desk.js\n", encoding="utf-8")
+            p.write_text("noct-desk/src/desk.js\0", encoding="utf-8")
             self.assertEqual(base_gate.check_paths_file(str(p)), ["noct-desk/src/desk.js"])
 
     def test_protected_changes_are_sorted_and_unique(self):
@@ -118,6 +118,46 @@ class TrustedTestRunTests(unittest.TestCase):
                 SHA,
                 lambda run_id: jobs("success" if run_id == 1 else "failure"),
             )
+
+
+class RealGitDiffTests(unittest.TestCase):
+    """The exact git command of the workflow, on a throw-away repository."""
+
+    def changed(self, edit):
+        import re, subprocess
+        wf = (pathlib.Path(__file__).resolve().parent.parent / ".github/workflows/release-gate-base.yml").read_text()
+        command = re.search(r'git (diff [^\n]*?) "\$BASE_SHA\.\.\.FETCH_HEAD"', wf).group(1).split()
+        with tempfile.TemporaryDirectory() as d:
+            d = pathlib.Path(d)
+            git = lambda *a: subprocess.run(["git", "-c", "user.email=t@t", "-c", "user.name=t", *a], cwd=d, check=True, capture_output=True).stdout
+            git("init", "-q")
+            (d / "quality").mkdir()
+            (d / "quality/policy.py").write_text("rules\n" * 50)
+            git("add", "-A"); git("commit", "-qm", "base")
+            edit(d, git)
+            git("add", "-A"); git("commit", "-qm", "head")
+            (d / "list").write_bytes(git(*command, "HEAD~1...HEAD"))
+            with self.assertRaises(base_gate.GateError) as e:
+                base_gate.check_paths_file(str(d / "list"))
+            return str(e.exception)
+
+    def test_moving_a_trusted_file_away_is_seen(self):
+        self.assertIn("quality/policy.py", self.changed(lambda d, git: git("mv", "quality/policy.py", "moved.txt")))
+
+    def test_non_ascii_workflow_name_is_seen(self):
+        def edit(d, git):
+            (d / ".github/workflows").mkdir(parents=True)
+            (d / ".github/workflows/\u00e9.yml").write_text("x")
+        self.assertIn(".github/workflows/", self.changed(edit))
+
+    def test_files_that_redirect_the_test_commands_are_protected(self):
+        for p in (".npmrc", "noct-desk/.npmrc", "noct-desk/tools/unittest.py", "noct-desk/wrangler.jsonc",
+                  "noct-desk/node_modules/x/index.js", "package.json"):
+            self.assertTrue(base_gate.is_protected_path(p), p)
+
+    def test_fetch_url_names_the_github_host(self):
+        wf = (pathlib.Path(__file__).resolve().parent.parent / ".github/workflows/release-gate-base.yml").read_text()
+        self.assertIn('"https://github.com/${HEAD_REPO}.git"', wf)
 
 
 if __name__ == "__main__":

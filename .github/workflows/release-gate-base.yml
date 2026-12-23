@@ -20,8 +20,8 @@ jobs:
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
           HEAD_REPO: ${{ github.event.pull_request.head.repo.full_name }}
         run: |
-          git fetch --no-tags "https://${HEAD_REPO}.git" "$HEAD_SHA"
-          git diff --name-only "$BASE_SHA...FETCH_HEAD" > /tmp/changed-files.txt
+          git fetch --no-tags "https://github.com/${HEAD_REPO}.git" "$HEAD_SHA"
+          git diff -z --no-renames --name-only "$BASE_SHA...FETCH_HEAD" > /tmp/changed-files.txt
           python3 quality/base_gate.py --check-paths /tmp/changed-files.txt
           reg=audit/FOX-MASTER-QUALITY-001/R5.1/FINDINGS_REGISTER.json
           git show "$HEAD_SHA:$reg" > /tmp/head.json || { echo "RELEASE GATE: BLOCKED (register missing in the pull request)"; exit 1; }

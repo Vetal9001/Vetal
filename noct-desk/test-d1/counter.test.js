@@ -162,3 +162,36 @@ test('measured: one harness round (the harness runs 3 per invocation) against th
     if (n > 2) assert.ok(count.total > FREE_QUERIES_PER_INVOCATION, 'if this fails, the protocol statement about the harness is out of date');
   }
 });
+
+test('at any budget, a post that reached Telegram is recorded (nothing is published and then lost)', async () => {
+  for (let limit = 8; limit <= D1_QUERY_BUDGET; limit++) {
+    const t = await approved(2);
+    const b = withD1Budget(t.db, { limit });
+    try { await cron({ ...t.c, db: b.db, d1Budget: b.count }); } catch (e) { assert.ok(e instanceof D1BudgetExceeded, String(e)); }
+    const recorded = t.db.q("SELECT COUNT(*) n FROM outbox WHERE class='ONCE' AND status='SENT'")[0].n;
+    assert.equal(recorded, t.channelPosts().length, `limit ${limit}`);
+  }
+});
+
+test('with the production budget, a heavy mixed backlog drains: no refusal, no UNKNOWN, every post once', async () => {
+  const t = await approved(6);
+  t.noBackground();
+  for (let i = 0; i < 25; i++) await t.send(t.ownerText(`NEW heavy ${i}`), { flush: false });
+  t.dropPending();
+  let refused = 0, max = 0;
+  for (let i = 0; i < 80; i++) {
+    const b = withD1Budget(t.db);
+    await cron({ ...t.c, db: b.db, d1Budget: b.count });
+    refused += b.count.refused;
+    max = Math.max(max, b.count.total);
+    t.advance(120_000);
+  }
+  const posts = t.channelPosts().map((p) => p.payload.text);
+  console.log(`# D1HEAVY ${JSON.stringify({ posts: posts.length, max, refused })}`);
+  assert.equal(refused, 0);
+  assert.equal(posts.length, 6);
+  assert.equal(new Set(posts).size, 6);
+  assert.equal(t.db.q("SELECT COUNT(*) n FROM drafts WHERE status='UNKNOWN'")[0].n, 0);
+  assert.equal(t.db.q("SELECT COUNT(*) n FROM inbox WHERE status!='DONE'")[0].n, 0);
+  assert.equal(t.db.q("SELECT COUNT(*) n FROM outbox WHERE status='PENDING'")[0].n, 0);
+});
