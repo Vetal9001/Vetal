@@ -343,10 +343,12 @@ const CURRENT_ONCE = "EXISTS (SELECT 1 FROM drafts d WHERE d.id=outbox.draft_id 
 export async function drainOutbox(c, limit = 20) {
   const { db } = c;
   const now = c.now();
+  // Keep the bound a fixed numeric literal: the FakeD1 emulator does not parse a bound LIMIT consistently.
+  const safeLimit = Math.max(1, Math.min(20, Math.trunc(Number(limit) || 20)));
   // R3 (R2-P1-03): a ONCE row is sent only while it is the publication row of the draft's CURRENT version and the draft
   // is PUBLISHING. Rows of older versions are never sent (they are closed by cron step 5c).
-  const rows = (await db.prepare(`SELECT * FROM outbox WHERE status='PENDING' AND (not_before IS NULL OR not_before <= ?) AND (class!='ONCE' OR ${CURRENT_ONCE}) ORDER BY created_at, id LIMIT ?`)
-    .bind(iso(now), limit).all()).results;
+  const rows = (await db.prepare(`SELECT * FROM outbox WHERE status='PENDING' AND (not_before IS NULL OR not_before <= ?) AND (class!='ONCE' OR ${CURRENT_ONCE}) ORDER BY created_at, id LIMIT ${safeLimit}`)
+    .bind(iso(now)).all()).results;
   const canPublish = await publishEnabled(c);
   for (const r of rows) {
     if (r.class === ONCE && !canPublish) continue;
