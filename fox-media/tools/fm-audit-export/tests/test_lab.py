@@ -1765,6 +1765,62 @@ class T15_ScannerCorpus(Lab):
                    (True, False, True, False, True, False, True, False), got)
 
 
+class T16_RealMountFindings(Lab):
+    """R1.3: found by running the lab on the real rclone FUSE mount (evidence real_mount_fs_classes.txt):
+    files written seconds earlier change metadata while the snapshot hashes them -> RaceError escaped as a crash (exit 1)."""
+
+    def _race_on_call(self, n):
+        real = FS.fs_snapshot
+        calls = {"n": 0}
+
+        def fake(*a, **k):
+            calls["n"] += 1
+            if calls["n"] == n:
+                raise FS.RaceError("docs/README.md: changed while being hashed")
+            return real(*a, **k)
+        return real, fake
+
+    def test_race_in_start_snapshot(self):
+        real, fake = self._race_on_call(1)
+        FS.fs_snapshot = fake
+        try:
+            code, d, m = self.export()
+        finally:
+            FS.fs_snapshot = real
+        self.check("L167", "source changing during the START snapshot -> controlled FAIL (exit 3), sealed manifest, no ZIP",
+                   ("FAIL", 3, True, False), (m["status"], code, any("start snapshot" in e for e in m["errors"]), any(d.glob("*.zip"))))
+
+    def test_race_in_end_snapshot(self):
+        real, fake = self._race_on_call(2)
+        FS.fs_snapshot = fake
+        try:
+            code, d, m = self.export()
+        finally:
+            FS.fs_snapshot = real
+        buf = io.StringIO()
+        vrc = E.verify_package(d, out=lambda x: buf.write(x + "\n"))
+        self.check("L168", "source changing during the END snapshot -> FAIL (exit 3), originals_unchanged False; --verify says not acceptable",
+                   ("FAIL", 3, False, 4), (m["status"], code, m["originals_unchanged"], vrc))
+
+    def test_crash_never_exits_1(self):
+        real = E.run
+        E.run = lambda a: 1 / 0
+        try:
+            with contextlib.redirect_stderr(io.StringIO()):
+                code = E.main(["--project", "lab", "--config", str(self.cfg_path), "--source", str(self.src), "--out", str(self.out)])
+        finally:
+            E.run = real
+        realv = E.verify_package
+        E.verify_package = lambda *a, **k: [][1]
+        try:
+            with contextlib.redirect_stderr(io.StringIO()):
+                vcode = E.main(["--verify", str(self.tmp)])
+        finally:
+            E.verify_package = realv
+        self.check("L169", "unexpected crash in export or --verify -> exit 3 (FAIL), never Python's default 1 (= PASS_WITH_WARNINGS)",
+                   (3, 3), (code, vcode))
+
+
 # ---------------------------------------------------------------- runner
 def main():
     out_dir = Path(os.environ.get("FMAE_LAB_OUT") or tempfile.gettempdir())

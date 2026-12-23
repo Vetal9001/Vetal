@@ -33,6 +33,7 @@ import re
 import shutil
 import subprocess
 import sys
+import traceback
 import tempfile
 import zipfile
 from collections import Counter
@@ -410,7 +411,15 @@ def run(args) -> int:
             if not snap["clean"]:
                 manifest["warnings"].append(f"Git scope not clean: modified {len(snap['modified'])}, staged {len(snap['staged'])}, untracked {len(snap['untracked'])}")
         no_read = no_read_rule(cfg)
-        snap0 = FS.fs_snapshot(src, no_read=no_read)
+        try:
+            snap0 = FS.fs_snapshot(src, no_read=no_read)
+        except FS.RaceError as ex:  # R1.3: real rclone mount showed this; a controlled FAIL, never a crash (exit 1 = PASS_WITH_WARNINGS)
+            manifest["errors"].append(f"source changing while the start snapshot was taken: {ex}")
+            manifest["fs_snapshot"] = {"start": None}
+            manifest["status"] = "FAIL"
+            finish(out, manifest)
+            report(out, manifest)
+            return EXIT["FAIL"]
         manifest["fs_snapshot"] = {"start": snapshot_record(snap0)}
         cands, excluded = classify_entries(snap0, cfg)
         manifest["excluded"] = excluded
@@ -567,12 +576,21 @@ def run(args) -> int:
                               "archive": file_status.get(f["path"], (None, None))[1]} for f in files]
 
         # 7. source unchanged? Full second snapshot (every entry, incl. excluded/ignored) + Git state
-        snap1 = FS.fs_snapshot(src, no_read=no_read)
-        d = FS.diff_snapshots(snap0, snap1)
-        manifest["fs_snapshot"]["end"] = {k: v for k, v in snapshot_record(snap1).items() if k != "entries"}
-        manifest["fs_snapshot"]["diff"] = d
-        manifest["originals_unchanged"] = not d["changed"] and not manifest["errors"]
-        if d["changed"]:
+        try:
+            snap1 = FS.fs_snapshot(src, no_read=no_read)
+        except FS.RaceError as ex:  # R1.3: changing while the end snapshot is taken = changed during export -> FAIL
+            snap1 = None
+            ok = False
+            manifest["errors"].append(f"source changed during export (end snapshot could not be completed: {ex})")
+            manifest["fs_snapshot"]["end"] = None
+            manifest["fs_snapshot"]["diff"] = None
+            manifest["originals_unchanged"] = False
+        if snap1 is not None:
+            d = FS.diff_snapshots(snap0, snap1)
+            manifest["fs_snapshot"]["end"] = {k: v for k, v in snapshot_record(snap1).items() if k != "entries"}
+            manifest["fs_snapshot"]["diff"] = d
+            manifest["originals_unchanged"] = not d["changed"] and not manifest["errors"]
+        if snap1 is not None and d["changed"]:
             ok = False
             manifest["errors"].append("source changed during export (archives hold the scanned staged version): "
                                       + "; ".join(f"{k} {d[k]}" for k in ("added", "deleted", "modified", "renamed", "type_changed") if d[k]))
@@ -932,9 +950,14 @@ def main(argv=None):
     a = ap.parse_args(argv)
     if a.expected_manifest_sha256 and not a.verify:
         ap.error("--expected-manifest-sha256 requires --verify")
-    if a.verify:
-        return verify_package(Path(a.verify), expected_manifest_sha256=a.expected_manifest_sha256)
-    return run(a)
+    try:
+        if a.verify:
+            return verify_package(Path(a.verify), expected_manifest_sha256=a.expected_manifest_sha256)
+        return run(a)
+    except Exception:  # R1.3: an unhandled crash must not exit 1 (= PASS_WITH_WARNINGS / authenticated pass with warnings)
+        traceback.print_exc()
+        print(f"\nCRASHED: unexpected error, nothing may be trusted. Exit {EXIT['FAIL']} (FAIL).", file=sys.stderr)
+        return EXIT["FAIL"]
 
 
 if __name__ == "__main__":
