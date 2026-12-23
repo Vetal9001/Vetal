@@ -130,6 +130,12 @@ function createServer(env: Env) {
       request_id: z.string().uuid(),
       action: z.enum(ROUTINE_ACTIONS),
       resource: resourceSchema,
+      scope: z.object({
+        operation: z.string().min(1).max(64),
+        paths: z.array(z.string()).optional(),
+        platforms: z.array(z.string()).optional(),
+        environment: z.string().optional()
+      }).strict(),
       commit_sha: z.string().regex(/^[0-9a-f]{40}$/)
     }
   }, async (input) => {
