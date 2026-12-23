@@ -1,0 +1,316 @@
+{
+ "id": "FOX-COMPANY-SCORECARD-R5.3",
+ "date": "2026-12-23",
+ "version": "NOCT Desk production d259a10; audited code: see run block",
+ "rule": "PASS=full weight, PARTIAL=half, FAIL=0, UNVERIFIED=0. Weights unchanged since FOX-COMPANY-SCORECARD-001. Confirmed score counts only criteria whose evidence class is CI or API; LOCAL, THREAD, OWNER and NONE count 0 there. Unmerged or undeployed code does not raise a production criterion. Any open P0/P1 finding caps the rating at 89.",
+ "categories": [
+  {
+   "name": "Security and access control",
+   "weight": 20,
+   "criteria": [
+    [
+     "S1 no secrets in any git ref",
+     4,
+     "PASS",
+     "CI check repository/secret pattern scan (patterns only)",
+     "CI"
+    ],
+    [
+     "S2 inbound authentication (webhook secret, owner-only, image studio OAuth)",
+     4,
+     "PASS",
+     "test S01/S02, workerd E5, image-studio 100/100",
+     "CI"
+    ],
+    [
+     "S3 default branch protected",
+     3,
+     "PASS",
+     "GitHub ruleset protect-master active on master (PR required, no deletion, no force push); no required status checks",
+     "API"
+    ],
+    [
+     "S4 GitHub secret scanning enabled",
+     2,
+     "PASS",
+     "secret scanning enabled by owner, checked via GitHub API 23.12 (push protection off)",
+     "API"
+    ],
+    [
+     "S5 one-time setup secret removed",
+     2,
+     "FAIL",
+     "CLOSURE/evidence/E02",
+     "API"
+    ],
+    [
+     "S6 dependency audit of shipped code",
+     2,
+     "PASS",
+     "image studio npm audit 0; desk has no dependencies",
+     "LOCAL"
+    ],
+    [
+     "S7 least-privilege review of tokens and connectors",
+     3,
+     "UNVERIFIED",
+     "not performed",
+     "NONE"
+    ]
+   ],
+   "self": 75,
+   "confirmed": 65
+  },
+  {
+   "name": "Reliability and fault tolerance",
+   "weight": 20,
+   "criteria": [
+    [
+     "R1 deployed version free of known P1 defects",
+     6,
+     "FAIL",
+     "CLOSURE/evidence/E01",
+     "API"
+    ],
+    [
+     "R2 fixed version passes failure tests (emulation + workerd, incl. process kill)",
+     4,
+     "PASS",
+     "126/126, E1-E13, 540/540, CI L8",
+     "CI"
+    ],
+    [
+     "R3 concurrency proven on real Cloudflare D1",
+     3,
+     "PASS",
+     "real D1 54/54 rounds (R5.3/real-d1/rounds.json); executor run, test database deleted afterwards",
+     "LOCAL"
+    ],
+    [
+     "R4 recovery and rollback rehearsed on the live system",
+     3,
+     "PARTIAL",
+     "/reconcile tested in emulation; no live rollback rehearsal",
+     "CI"
+    ],
+    [
+     "R5 liveness signal from production",
+     2,
+     "PASS",
+     "CLOSURE/evidence/E03",
+     "API"
+    ],
+    [
+     "R6 production line survives interruption",
+     2,
+     "PARTIAL",
+     "reported by its thread (2 restarts); only unit tests re-run",
+     "THREAD"
+    ]
+   ],
+   "self": 58,
+   "confirmed": 38
+  },
+  {
+   "name": "Data integrity and auditability",
+   "weight": 15,
+   "criteria": [
+    [
+     "D1 audit hash chain verified on live data",
+     3,
+     "PASS",
+     "CLOSURE/evidence/E04",
+     "API"
+    ],
+    [
+     "D2 deployed code cannot write duplicate audit rows",
+     3,
+     "FAIL",
+     "test R2-07b fails on d259a10",
+     "CI"
+    ],
+    [
+     "D3 publication registry holds real records",
+     4,
+     "PARTIAL",
+     "R5.3/PUBLICATION_REGISTRY.md: real publications recorded after the fact, no approval chain",
+     "API"
+    ],
+    [
+     "D4 all components under version control",
+     3,
+     "FAIL",
+     "production line, watchdog, radar, renderer, architecture only in project files",
+     "LOCAL"
+    ],
+    [
+     "D5 approval bound to exact content",
+     2,
+     "PARTIAL",
+     "CI probe on PR #8: still not bound; fix only in unmerged PR #12",
+     "CI"
+    ]
+   ],
+   "self": 40,
+   "confirmed": 40
+  },
+  {
+   "name": "Functional correctness",
+   "weight": 15,
+   "criteria": [
+    [
+     "F1 all existing test suites pass",
+     5,
+     "PASS",
+     "CI run of the quality suite (git components only)",
+     "CI"
+    ],
+    [
+     "F2 CI runs tests on every component",
+     3,
+     "PARTIAL",
+     "CLOSURE/evidence/E08 and CI check runs",
+     "API"
+    ],
+    [
+     "F3 publish flow exercised on live Telegram (test channel)",
+     3,
+     "PASS",
+     "CLOSURE/evidence/E03: 3 publications SENT (test channel)",
+     "API"
+    ],
+    [
+     "F4 video publication path YouTube/TikTok",
+     2,
+     "PARTIAL",
+     "one real publication each on YouTube and TikTok, posted by hand; no automatic path used",
+     "API"
+    ],
+    [
+     "F5 Radar and Performance Lab usable",
+     2,
+     "FAIL",
+     "radar retro 3 mismatches, no data source; Perf Lab absent",
+     "LOCAL"
+    ]
+   ],
+   "self": 70,
+   "confirmed": 70
+  },
+  {
+   "name": "Production quality",
+   "weight": 15,
+   "criteria": [
+    [
+     "Q1 technical QC of a real file",
+     4,
+     "PASS",
+     "qc-real-file.log FM-001 v4",
+     "LOCAL"
+    ],
+    [
+     "Q2 factual claims sourced",
+     3,
+     "FAIL",
+     "FM-EP-001 12/13, FM-EP-002 11/14 FACT lines with < 2 non-encyclopedia sources (script source tags)",
+     "LOCAL"
+    ],
+    [
+     "Q3 character motion and anatomy accepted",
+     3,
+     "FAIL",
+     "owner rejected; rework in progress in its own thread",
+     "OWNER"
+    ],
+    [
+     "Q4 independent audit PASS of a publishable video",
+     2,
+     "PARTIAL",
+     "FM-001 v4 PASS 92 (18.12), before the anatomy rejection",
+     "OWNER"
+    ],
+    [
+     "Q5 rights, licences and AI disclosure verified on platforms",
+     2,
+     "UNVERIFIED",
+     "C2PA private upload test not done",
+     "NONE"
+    ],
+    [
+     "Q6 owner can review on iPhone",
+     1,
+     "PASS",
+     "phone review copies <= 25 MB",
+     "OWNER"
+    ]
+   ],
+   "self": 40,
+   "confirmed": 0
+  },
+  {
+   "name": "Automation and maintainability",
+   "weight": 10,
+   "criteria": [
+    [
+     "A1 one-command reproducible test suite",
+     3,
+     "PASS",
+     "quality/run_quality.py",
+     "CI"
+    ],
+    [
+     "A2 code in git with reviewable history",
+     3,
+     "PARTIAL",
+     "bot/tools yes, production code no",
+     "API"
+    ],
+    [
+     "A3 single merged baseline",
+     2,
+     "FAIL",
+     "11 open PRs, master = 18.12 backup",
+     "API"
+    ],
+    [
+     "A4 status documents current",
+     2,
+     "PARTIAL",
+     "FOX_PROJECT_STATUS stale",
+     "LOCAL"
+    ]
+   ],
+   "self": 55,
+   "confirmed": 45
+  },
+  {
+   "name": "Cost and compliance",
+   "weight": 5,
+   "criteria": [
+    [
+     "C1 0 EUR, free plans only",
+     2,
+     "PARTIAL",
+     "no paid resource created by Claude; billing pages not visible to Claude",
+     "LOCAL"
+    ],
+    [
+     "C2 usage against free limits monitored",
+     1.5,
+     "PARTIAL",
+     "CLOSURE/evidence/E05; monitor run by hand",
+     "API"
+    ],
+    [
+     "C3 provider terms and platform rules reviewed",
+     1.5,
+     "PARTIAL",
+     "YouTube/TikTok AI rules read 19.12; not verified by upload",
+     "LOCAL"
+    ]
+   ],
+   "self": 50,
+   "confirmed": 15
+  }
+ ]
+}

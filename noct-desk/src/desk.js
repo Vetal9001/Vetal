@@ -14,6 +14,10 @@ const DAILY_PUBLISH_LIMIT = 10;
 const MAX_INBOX_SWEEP_PER_INVOCATION = 1;
 const MAX_PUBLISH_PER_INVOCATION = 2;
 const MAX_OUTBOX_PER_INVOCATION = 8;
+// Calls that must be left before a new piece of work starts. A send needs claim + last audit row + batch + fallback: if
+// the budget ran out after Telegram accepted a post, the proof could not be stored.
+const D1_RESERVE = 8;
+const room = (c) => !c.d1Budget || c.d1Budget.remaining >= D1_RESERVE;
 const MAX_BODY = 3500;
 
 // ---------- small helpers ----------
@@ -352,6 +356,7 @@ export async function drainOutbox(c, limit = 20) {
   const canPublish = await publishEnabled(c);
   for (const r of rows) {
     if (r.class === ONCE && !canPublish) continue;
+    if (!room(c)) break; // stays PENDING for the next run
     const claim = await db.prepare(`UPDATE outbox SET status='SENDING', attempts=attempts+1, sending_at=? WHERE id=? AND status='PENDING' AND (class!='ONCE' OR ${CURRENT_ONCE})`)
       .bind(iso(c.now()), r.id).run();
     if (claim.meta.changes === 0) continue;
@@ -431,7 +436,7 @@ export async function cron(c) {
   // 1. inbox sweep (lost waitUntil, retries, expired leases)
   const stuck = (await db.prepare("SELECT update_id FROM inbox WHERE status IN ('NEW','RETRY') OR (status='PROCESSING' AND lease_until < ?) ORDER BY update_id LIMIT " + MAX_INBOX_SWEEP_PER_INVOCATION)
     .bind(iso(now)).all()).results;
-  for (const s of stuck) await processUpdate(s.update_id, c);
+  for (const s of stuck) if (room(c)) await processUpdate(s.update_id, c);
   out.swept = stuck.length;
 
   // 2. expire drafts older than 72 h
@@ -445,6 +450,7 @@ export async function cron(c) {
   // PUBLISHING this version) and normal publications (draft PUBLISHED with this message id) are excluded.
   const unacked = (await db.prepare("SELECT o.id AS oid, o.draft_id AS id, o.result AS msg FROM outbox o JOIN drafts d ON d.id=o.draft_id WHERE o.class='ONCE' AND o.status='SENT' AND NOT EXISTS (SELECT 1 FROM outbox n WHERE n.id = 'late:' || o.id) AND NOT (d.status='PUBLISHING' AND o.id = 'cron:' || d.id || ':' || d.version) AND NOT (d.status='PUBLISHED' AND IFNULL(d.published_msg, -1) = CAST(o.result AS INTEGER)) LIMIT 5").all()).results;
   for (const u of unacked) {
+    if (!room(c)) break;
     const prev = await lastAudit(db);
     // R5: the SELECT's exclusions are re-checked inside the transaction, so 2b can never act on a row that step 5a or a
     // normal publication handles by the time this batch commits.
@@ -464,6 +470,7 @@ export async function cron(c) {
   if (await publishEnabled(c)) {
     const due = (await db.prepare("SELECT id, version FROM drafts WHERE status='APPROVED' AND publish_at <= ? ORDER BY publish_at LIMIT " + MAX_PUBLISH_PER_INVOCATION).bind(iso(now)).all()).results;
     for (const d of due) {
+    if (!room(c)) break;
       const cnt = await db.prepare("SELECT COUNT(*) AS n FROM outbox WHERE class='ONCE' AND created_at >= ?").bind(iso(now - 24 * 3600_000)).first();
       if (cnt.n >= DAILY_PUBLISH_LIMIT) {
         await db.batch([
@@ -518,6 +525,7 @@ export async function cron(c) {
   // 5. SENDING ONCE rows older than 10 min -> UNKNOWN (no automatic resend)
   const lost = (await db.prepare("SELECT id, draft_id FROM outbox WHERE class='ONCE' AND status='SENDING' AND sending_at < ?").bind(iso(now - UNKNOWN_AFTER_MS)).all()).results;
   for (const l of lost) {
+    if (!room(c)) break;
     const prev = await lastAudit(db);
     try {
       // R2-02 pattern: audit + notice first, conditioned on the row still being SENDING inside the same transaction;
@@ -536,6 +544,7 @@ export async function cron(c) {
   // 5a. finish publications whose proof (SENT + message_id) was stored but whose draft/audit write failed (NDX-03)
   const proven = (await db.prepare("SELECT o.id AS oid, o.draft_id AS id, o.result AS msg FROM outbox o JOIN drafts d ON o.id = 'cron:' || d.id || ':' || d.version WHERE o.class='ONCE' AND o.status='SENT' AND d.status='PUBLISHING'").all()).results;
   for (const p of proven) {
+    if (!room(c)) break;
     const prev = await lastAudit(db);
     try {
       const open = "EXISTS (SELECT 1 FROM drafts WHERE id=? AND status='PUBLISHING' AND 'cron:' || id || ':' || version = ?)";
@@ -552,6 +561,7 @@ export async function cron(c) {
   // proof that nothing appeared in the channel, and an UNKNOWN/FAILED record is quoted as such. Never resolved automatically.
   const orphan = (await db.prepare("SELECT d.id AS id, d.version AS version, o.status AS rec, o.result AS res FROM drafts d LEFT JOIN outbox o ON o.id = 'cron:' || d.id || ':' || d.version WHERE d.status='PUBLISHING' AND NOT EXISTS (SELECT 1 FROM outbox x WHERE x.id = 'cron:' || d.id || ':' || d.version AND x.class='ONCE' AND x.status IN ('PENDING','SENDING','SENT'))").all()).results;
   for (const o of orphan) {
+    if (!room(c)) break;
     const what = !o.rec
       ? `no send attempt is recorded for version ${o.version}. That is not proof that nothing appeared in the channel.`
       : o.rec === 'FAILED'

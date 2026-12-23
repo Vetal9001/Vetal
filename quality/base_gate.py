@@ -27,26 +27,34 @@ class GateError(RuntimeError):
 
 def is_protected_path(path: str) -> bool:
     """Files that define or execute the trusted test/gate system cannot change in an ordinary PR."""
-    p = pathlib.PurePosixPath(path.strip()).as_posix()
+    p = pathlib.PurePosixPath(path).as_posix()
+    name, parts = p.rsplit("/", 1)[-1], p.split("/")
+    # These change what the test commands really do without touching a test file.
+    if name == ".npmrc" or "node_modules" in parts or p in ("package.json", "package-lock.json"):
+        return True
+    if p.startswith("noct-desk/") and (name.startswith(("wrangler.", ".dev.vars")) or p.startswith("noct-desk/tools/")):
+        return True
     if p.startswith(".github/"):
         return True
     if p.startswith("quality/"):
         return True
     if p.startswith(("noct-desk/test/", "noct-desk/test-d1/", "noct-desk/test-local/")):
         return True
-    if p in ("noct-desk/package.json", "noct-desk/package-lock.json", "noct-desk/wrangler.toml"):
-        return True
-    if p == "noct-desk/tools/test_d1_budget_monitor.py":
+    if p in ("noct-desk/package.json", "noct-desk/package-lock.json"):
         return True
     return False
 
 
 def protected_changes(paths: list[str]) -> list[str]:
-    return sorted({p.strip() for p in paths if p.strip() and is_protected_path(p)})
+    return sorted({p for p in paths if p and is_protected_path(p)})
 
 
 def check_paths_file(path: str) -> list[str]:
-    changed = pathlib.Path(path).read_text(encoding="utf-8").splitlines()
+    # NUL-separated output of `git diff -z --no-renames --name-only`: nothing is quoted and a rename shows both paths.
+    data = pathlib.Path(path).read_bytes().decode("utf-8", "surrogateescape")
+    changed = [p for p in data.split("\0") if p]
+    if data and not data.endswith("\0"):
+        raise GateError("changed-file list is not NUL separated (git diff -z is required)")
     blocked = protected_changes(changed)
     if blocked:
         raise GateError("PR changes trusted CI/test files: " + ", ".join(blocked))
