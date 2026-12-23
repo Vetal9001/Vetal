@@ -20,6 +20,16 @@ export interface ApprovalRecord {
   record_hash: string;
 }
 
+type AuditEntry = {
+  event_type: string;
+  request_id: string;
+  sequence: number;
+  issued_at: string;
+  previous_record_hash: string;
+  record_hash: string;
+  [key: string]: unknown;
+};
+
 export type ApprovalSubmission = Omit<ApprovalRecord, "issued_at" | "sequence" | "previous_record_hash" | "record_hash">;
 
 export interface Env {
@@ -47,9 +57,7 @@ export class ApprovalLedger extends DurableObject<Env> {
       const existing = await txn.get<ApprovalRecord>(key);
       if (existing) {
         const priorInput = Object.fromEntries(Object.keys(record).map((field) => [field, (existing as unknown as Record<string, unknown>)[field]]));
-        if (canonical(priorInput) !== canonical(record)) {
-          throw new Error("request_id already exists with different content");
-        }
+        if (canonical(priorInput) !== canonical(record)) throw new Error("request_id already exists with different content");
         return { ...existing, idempotent_replay: true };
       }
 
@@ -57,12 +65,13 @@ export class ApprovalLedger extends DurableObject<Env> {
       const previous = (await txn.get<string>("audit:last")) ?? "GENESIS";
       const unsigned = {
         ...record,
+        event_type: "approval_issued",
         sequence,
         previous_record_hash: previous,
         issued_at: new Date().toISOString()
       };
       const recordHash = await sha256(canonical(unsigned));
-      const saved: ApprovalRecord = { ...unsigned, record_hash: recordHash };
+      const saved = { ...unsigned, record_hash: recordHash };
       await txn.put(key, saved);
       await txn.put(`audit:record:${sequence.toString().padStart(12, "0")}`, saved);
       await txn.put("audit:sequence", sequence);
@@ -71,15 +80,51 @@ export class ApprovalLedger extends DurableObject<Env> {
     });
   }
 
+  async consume(input: { request_id: string; action: string; resource: Record<string, unknown>; commit_sha: string }) {
+    return this.ctx.storage.transaction(async (txn) => {
+      const approval = await txn.get<ApprovalRecord>(`approval:${input.request_id}`);
+      if (!approval) throw new Error("approval request not found");
+      if (Date.parse(approval.expires_at) <= Date.now()) throw new Error("approval expired");
+      if (approval.action !== input.action || approval.commit_sha !== input.commit_sha ||
+          canonical(approval.resource) !== canonical(input.resource)) {
+        throw new Error("approval scope does not exactly match the requested action, resource and commit SHA");
+      }
+      if (await txn.get(`approval:consumed:${input.request_id}`)) throw new Error("approval has already been consumed");
+
+      const sequence = ((await txn.get<number>("audit:sequence")) ?? 0) + 1;
+      const previous = (await txn.get<string>("audit:last")) ?? "GENESIS";
+      const unsigned = {
+        event_type: "approval_consumed",
+        request_id: input.request_id,
+        action: input.action,
+        resource: input.resource,
+        commit_sha: input.commit_sha,
+        sequence,
+        previous_record_hash: previous,
+        issued_at: new Date().toISOString()
+      };
+      const recordHash = await sha256(canonical(unsigned));
+      const event = { ...unsigned, record_hash: recordHash };
+      await txn.put(`approval:consumed:${input.request_id}`, event);
+      await txn.put(`audit:record:${sequence.toString().padStart(12, "0")}`, event);
+      await txn.put("audit:sequence", sequence);
+      await txn.put("audit:last", recordHash);
+      return { consumed: true, approval, consumption_record_hash: recordHash };
+    });
+  }
+
   async status(requestId: string) {
     const record = await this.ctx.storage.get<ApprovalRecord>(`approval:${requestId}`);
     if (!record) return null;
-    if (Date.parse(record.expires_at) <= Date.now()) return { ...record, decision: "EXPIRED" as const };
-    return record;
+    const consumed = await this.ctx.storage.get(`approval:consumed:${requestId}`);
+    return {
+      ...record,
+      decision: Date.parse(record.expires_at) <= Date.now() ? "EXPIRED" : consumed ? "CONSUMED" : "ALLOW"
+    };
   }
 
   async verifyAudit() {
-    const records = await this.ctx.storage.list<ApprovalRecord>({ prefix: "audit:record:" });
+    const records = await this.ctx.storage.list<AuditEntry>({ prefix: "audit:record:" });
     let previous = "GENESIS";
     let count = 0;
     for (const record of records.values()) {
