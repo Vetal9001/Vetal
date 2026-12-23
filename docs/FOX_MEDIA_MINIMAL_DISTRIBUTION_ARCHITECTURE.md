@@ -75,14 +75,16 @@ No environment variable, GitHub label, CI success, agent instruction, or previou
 
 DRAFT → VALIDATED → QC_PASSED → AWAITING_OWNER_APPROVAL → APPROVED_FOR_MANUAL_PUBLISH → PUBLISHED (manual evidence required).
 
-Each asset declares `sha256` and `size_bytes`; the gate reads the file and refuses a missing, empty, changed or symlinked one.
+Each asset declares `sha256` and `size_bytes`; the gate reads the file and refuses a missing, empty, changed or symlinked one. An approval also requires an OpenSSH SSHSIG signature over a domain-separated payload containing the release id, exact canonical digest, owner principal, timestamp and exact target-platform list.
 
-1. `python tools/distribution_gate.py release.json --approve --approved-by LABEL` prints an approval record hash. The owner keeps it outside the release folder.
-2. Right before the manual upload: `python tools/distribution_gate.py release.json --expect-record HASH`.
+1. The owner registers a dedicated Ed25519 SSH signing public key in GitHub **Settings → SSH and GPG keys → New SSH signing key**. The private key remains on the owner's device.
+2. The public key is pinned in the protected OpenSSH `allowed_signers` file under principal `Vetal9001`. A fresh enrollment challenge must be signed and verified before this key is trusted.
+3. Approve with `python tools/distribution_gate.py release.json --approve --signing-key ~/.ssh/fox_media_owner --owner-identity Vetal9001 --allowed-signers ./allowed_signers`.
+4. Keep the printed approval record hash outside the release folder. Right before manual upload, validate with `python tools/distribution_gate.py release.json --allowed-signers ./allowed_signers --expect-record HASH`.
 
-**Trust boundaries.** `approved_by` is a label, not an identity; nothing is signed. The gate detects changed files, edited manifests, replayed older approvals, and a rewritten audit log (only because of the kept hash). It does not detect an approval made and reported by someone who is not the owner. Real owner identity needs signing keys or a separate approval service; neither is built, and that risk stays open.
+**Trust boundaries.** A typed `approved_by` label alone is rejected. The owner signature is verified against the pinned allowlist; the allowlist itself must be protected by default-branch rules (QB-04). The signature proves possession of the registered private key and binds that approval to the exact release, but does not authorize publication by itself. The gate still stops at APPROVED_FOR_MANUAL_PUBLISH and does not upload or publish anything.
 
-Any missing measurement is UNKNOWN. A failed gate is BLOCKED. Approval is bound to the exact content manifest digest and target list. This implementation deliberately stops at APPROVED_FOR_MANUAL_PUBLISH; it does not perform the final publish action.
+Any missing measurement is UNKNOWN. A failed gate is BLOCKED. A changed media file, manifest, owner principal, target list or approval timestamp invalidates the signed approval.
 
 ## Minimum analytics
 
