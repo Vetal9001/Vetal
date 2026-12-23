@@ -1749,21 +1749,21 @@ class T14_Ed25519ActorVerifier(Lab):
         # Identity (order 1), y=0 (order 4), and y=-1 (order 2) are valid curve
         # encodings but are not acceptable Ed25519 public keys or signature R points.
         small_order = [
-            b"\\x01" + b"\\x00" * 31,
+            b"\x01" + b"\x00" * 31,
             bytes(32),
             (SIG._p - 1).to_bytes(32, "little"),
         ]
         valid_public = SIG.public_key(TEST_SEEDS["OWNER"])
         got = []
         for point in small_order:
-            got.append(SIG.verify(point, b"small-order A", point + b"\\x00" * 32))
-            got.append(SIG.verify(valid_public, b"small-order R", point + b"\\x00" * 32))
+            got.append(SIG.verify(point, b"small-order A", point + b"\x00" * 32))
+            got.append(SIG.verify(valid_public, b"small-order R", point + b"\x00" * 32))
         self.check("L171", "identity, order-4 and order-2 points rejected in both public-key and R positions",
                    [False] * 6, got)
 
     def test_keyring_rejects_small_order_keys(self):
         small_order = [
-            b"\\x01" + b"\\x00" * 31,
+            b"\x01" + b"\x00" * 31,
             bytes(32),
             (SIG._p - 1).to_bytes(32, "little"),
         ]
