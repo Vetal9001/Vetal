@@ -52,12 +52,17 @@ export function trimWithEntities(text, entities = []) {
 }
 
 // Draft kinds: 'post' plain text (old rows), 'html' formatted text, 'photo:<asset>' a picture shipped with the Worker,
-// 'tgphoto:<file_id>' a picture the owner sent to the bot (Telegram keeps the file, so no deploy is needed).
+// 'tgphoto:<file_id>' a picture the owner sent to the bot (Telegram keeps the file, so no deploy is needed),
+// 'poll' escaped lines: the question, then the options. Channel polls are always anonymous.
 export function publication(env, kind, body) {
   const chat_id = env.CHANNEL_ID;
   const caption = body ? { caption: body, parse_mode: 'HTML' } : {};
   if (kind.startsWith('photo:')) return { method: 'sendPhoto', payload: { chat_id, photo: `${new URL(env.WEBHOOK_URL).origin}/media/${kind.slice(6)}`, ...caption } };
   if (kind.startsWith('tgphoto:')) return { method: 'sendPhoto', payload: { chat_id, photo: kind.slice(8), ...caption } };
+  if (kind === 'poll') {
+    const [question, ...options] = plainOf(body).split('\n');
+    return { method: 'sendPoll', payload: { chat_id, question, options: options.map((text) => ({ text })), is_anonymous: true } };
+  }
   return { method: 'sendMessage', payload: { chat_id, text: body, ...(kind === 'html' ? { parse_mode: 'HTML' } : {}) } };
 }
 

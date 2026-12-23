@@ -1,7 +1,9 @@
 // Channel control and seasonal design for the owner's channel.
 // Every change visible in the channel needs the owner's tap on a preview, or the auto mode the owner switched on.
 // All changes go through the outbox (SAFE_REPEAT: setting the same title or photo twice gives the same result).
-import { plainOf, pragueTime } from './compose.js';
+import { plainOf, pragueTime, pragueAt } from './compose.js';
+import { summaryText } from './stats.js';
+import { RUBRIC_HELP } from './rubrics.js';
 import { SAFE, auditRow, auditStmt, outboxStmt, lastAudit, toOwner, nonceFor, doneStmt } from './desk.js';
 
 const PENDING_TTL_MS = 72 * 3600_000;
@@ -118,7 +120,8 @@ async function homeScreen(c, now) {
     text: lines.join('\n'),
     keyboard: [
       [{ text: '🎨 Дизайн', callback_data: 'm:themes' }, { text: '📌 Посты', callback_data: 'm:posts' }],
-      [{ text: '🗓 Очередь', callback_data: 'm:queue' }],
+      [{ text: '🗓 Очередь', callback_data: 'm:queue' }, { text: '📊 Сводка', callback_data: 'm:stats' }],
+      [{ text: '🧩 Рубрики и опросы', callback_data: 'm:rubrics' }],
       [{ text: on ? '⏸ Пауза' : '▶️ Включить', callback_data: on ? 'm:pause' : 'm:resume' }, { text: '🔄 Обновить', callback_data: 'm:home' }],
     ],
   };
@@ -243,6 +246,8 @@ export async function channelPlan(kind, data, uid, c, now) {
     if (op === 'themes') return screen(await themesScreen(c));
     if (op === 'posts') return screen(await postsScreen(c));
     if (op === 'queue') return screen(await queueScreen(c));
+    if (op === 'stats') return screen({ text: await summaryText(c, await subscribers(c, now)), keyboard: [HOME] });
+    if (op === 'rubrics') return screen({ text: RUBRIC_HELP, keyboard: [HOME] });
     if (op === 'drop' && /^[a-z0-9]+$/.test(arg || '')) {
       const mark = 'EXISTS (SELECT 1 FROM drafts WHERE id=? AND last_update_id=?)';
       const mp = [arg, uid];
@@ -340,6 +345,18 @@ export async function seasonTick(c) {
     await audit('season_offer'),
   ]);
   return 'offered';
+}
+
+// The same summary once a week, Sunday from 19:00 Prague, after the evening post. The week is marked in the batch that queues the message.
+export async function weeklySummary(c) {
+  const { db, env } = c;
+  const now = c.now();
+  const day = pragueDate(now);
+  if (new Date(`${day}T12:00:00Z`).getUTCDay() !== 0 || now < pragueAt(now, 0, 19)) return 'wait';
+  if ((await getSetting(db, 'summary_week')) === day) return 'same';
+  const text = await summaryText(c, await subscribers(c, now));
+  await db.batch([setStmt(db, 'summary_week', day), outboxStmt(db, `summary:${day}`, 'sendMessage', toOwner(env, text), SAFE, now)]);
+  return 'sent';
 }
 
 // Compares the channel with the last check and tells the owner about changes that did not go through this bot.

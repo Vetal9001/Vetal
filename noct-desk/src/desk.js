@@ -3,8 +3,9 @@
 // Every failure must end in an omission the owner can see, never in a duplicate or unapproved publication.
 
 import { videoWatch } from './auto.js';
-import { MAX_TEXT, MAX_CAPTION, publication, toHtml, escapeHtml as escapeText, trimWithEntities, pragueAt, pragueTime } from './compose.js';
-import { channelPlan, seasonTick, watchChannel, signSeason, currentTheme } from './channel.js';
+import { MAX_TEXT, MAX_CAPTION, publication, toHtml, escapeHtml as escapeText, trimWithEntities, pragueAt, pragueTime, plainOf } from './compose.js';
+import { channelPlan, seasonTick, watchChannel, weeklySummary, signSeason, currentTheme } from './channel.js';
+import { RUBRICS, RUBRIC_HELP, rubricPost, pollDraft } from './rubrics.js';
 
 export const SAFE = 'SAFE_REPEAT';
 export const ONCE = 'ONCE';
@@ -127,6 +128,8 @@ export async function extract(upd, env) {
         if (Array.isArray(m.caption_entities)) data.entities = m.caption_entities;
         if (m.media_group_id) data.album = true;
       }
+      // A Telegram poll made in the chat with the bot is the same as typing /poll.
+      if (m.poll) data.text = ['/poll', m.poll.question, ...m.poll.options.map((o) => o.text)].join('\n');
       return { kind: 'owner_msg', data };
     }
     return { kind: 'stranger', data: { h: (await hmac(env.HMAC_KEY, `user:${m.from && m.from.id}`)).slice(0, 16) } };
@@ -294,10 +297,18 @@ async function planFor(kind, data, uid, c, now) {
       }
       return st;
     }
-    const help = 'Пришлите текст поста или фото с подписью: я покажу черновик. Жирный, курсив и цитаты сохраняются.\nКоманды: /panel /status /pause /resume /resolve <id> published [номер сообщения] | pending';
-    if (!data.photo && (!text || text.startsWith('/'))) return [reply(help), doneStmt(db, uid, "'noop'")];
+    const help = 'Пришлите текст поста или фото с подписью: я покажу черновик. Жирный, курсив и цитаты сохраняются.\nРубрики и опросы: /templates\nКоманды: /panel /status /pause /resume /resolve <id> published [номер сообщения] | pending';
+    if (text === '/templates') return [reply(RUBRIC_HELP), doneStmt(db, uid, "'noop'")];
+    const cmd = /^\/(case|fact|update|poll)(?=\s|$)/.exec(text);
+    if (!data.photo && (!text || (text.startsWith('/') && !cmd))) return [reply(help), doneStmt(db, uid, "'noop'")];
     if (data.album) return [reply('Пришлите одну фотографию: альбомы пока не поддерживаются.'), doneStmt(db, uid, "'noop'")];
+    let made = null;
+    if (cmd && cmd[1] === 'poll') {
+      made = data.photo ? { error: 'Опрос без фото: пришлите только текст.' } : pollDraft(text.slice(cmd[0].length));
+    } else if (cmd && RUBRICS[cmd[1]]) made = rubricPost(cmd[1], text.slice(cmd[0].length));
+    if (made && made.error) return [reply(made.error), doneStmt(db, uid, "'noop'")];
     const clean = trimWithEntities(data.text || '', data.entities);
+    if (made) clean.text = plainOf(made.html || made.body);
     const max = data.photo ? MAX_CAPTION : MAX_TEXT;
     if (clean.text.length > max) {
       return [reply(`Слишком длинно: ${clean.text.length} знаков, можно ${max}${data.photo ? ' (подпись к фото)' : ''}. Ничего не сохранено.`), doneStmt(db, uid, "'noop'")];
@@ -305,8 +316,10 @@ async function planFor(kind, data, uid, c, now) {
     // New draft. Deterministic id and nonce: a re-run of this update cannot create a second draft.
     const id = `d${uid}`;
     const nonce = await nonceFor(env, uid, 'new');
-    const kindNew = data.photo ? `tgphoto:${data.photo}` : 'html';
-    const signed = clean.text ? signSeason(toHtml(clean.text, clean.entities), await currentTheme(db)) : '';
+    const kindNew = data.photo ? `tgphoto:${data.photo}` : made && made.body ? 'poll' : 'html';
+    let signed = '';
+    if (kindNew === 'poll') signed = made.body;
+    else if (clean.text) signed = signSeason(made ? made.html : toHtml(clean.text, clean.entities), await currentTheme(db));
     return [
       db.prepare("INSERT OR IGNORE INTO drafts (id, kind, body, target, status, version, nonce, created_at, last_update_id) VALUES (?,?,?,?,?,1,?,?,?)")
         .bind(id, kindNew, signed, 'channel', 'PENDING', nonce, ts, uid),
@@ -382,7 +395,7 @@ function previewStmt(db, env, oid, id, nonce, kind, body, now, cond = null, cond
   const yes = planned ? { text: `Выпустить ${pragueTime(planned)}`, callback_data: `p:${id}:${nonce}` } : { text: 'Одобрить', callback_data: `a:${id}:${nonce}` };
   const keys = { reply_markup: { inline_keyboard: [[yes, { text: 'Отклонить', callback_data: `r:${id}:${nonce}` }]] } };
   const post = publication(env, kind, body);
-  if (post.method === 'sendPhoto') return outboxStmt(db, oid, 'sendPhoto', toOwner(env, undefined, { ...post.payload, chat_id: owner(env), ...keys }), SAFE, now, id, cond, condParams);
+  if (post.method !== 'sendMessage') return outboxStmt(db, oid, post.method, toOwner(env, undefined, { ...post.payload, chat_id: owner(env), ...keys }), SAFE, now, id, cond, condParams);
   const header = `ЧЕРНОВИК ${id} -> ${target(env)}`;
   const text = kind === 'html' ? `${escapeText(header)}\n\n${body}` : `${header}\n\n${body}`;
   return outboxStmt(db, oid, 'sendMessage', toOwner(env, text, { ...(kind === 'html' ? { parse_mode: 'HTML' } : {}), ...keys }), SAFE, now, id, cond, condParams);
@@ -604,6 +617,9 @@ export async function cron(c) {
   // 3a. seasonal design; 3b. watch the channel every 15 min
   if (room(c)) { try { out.season = await seasonTick(c); } catch { out.season = 'error'; } }
   if (room(c) && new Date(now).getUTCMinutes() % 15 === 5) { try { out.watch = await watchChannel(c); } catch { out.watch = 'error'; } }
+
+  // The summary is not urgent: it starts only with plenty of the call budget left, so publishing is never squeezed.
+  if (!c.d1Budget || c.d1Budget.remaining >= 2 * D1_RESERVE) { try { out.summary = await weeklySummary(c); } catch { out.summary = 'error'; } }
 
   // 4. send outbox
   await drainOutbox(c, MAX_OUTBOX_PER_INVOCATION);

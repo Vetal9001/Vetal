@@ -14,6 +14,13 @@ Built on the live v0.2.0, plus the audit fixes (D1 call budget, late-proof recov
 
 Deploy needs `migrations/0002_indexes.sql` applied to the database once.
 
+## Version 2.1 (stage 2, NOT deployed)
+- `/panel` → «📊 Сводка», and once a week (Sunday 19:00 Prague): subscribers, views of the latest posts (read from the public page `t.me/s/<channel>`; the Bot API has no views), votes of the latest poll, the queue;
+- polls: `/poll` + lines, or a Telegram poll sent to the bot; anonymous, same approval as any post;
+- rubrics: `/case`, `/fact`, `/update` + lines become a formatted post (`/templates`).
+
+No database migration and no new settings.
+
 ## What it does
 Owner sends the exact post text to the bot in a private chat → bot shows a preview with Approve / Reject →
 Approve asks Confirm / Cancel → after Confirm the Cron publishes it to `CHANNEL_ID`. Nothing is ever published

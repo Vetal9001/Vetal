@@ -128,3 +128,65 @@ test('/media serves a stored picture by its exact name only', async () => {
   assert.equal(await (await get('db-abcdefgh.jpg')).text(), 'img');
   assert.equal((await get('db-zzzzzzzz.jpg')).status, 404);
 });
+
+test('a rubric command becomes a formatted post with its tags and the season mark', async () => {
+  const t = makeDesk();
+  await t.send(t.ownerText('/case\nThe man on the beach\nNo name <at all>.\nAn unused ticket.\n#SomertonMan'));
+  const d = t.db.q('SELECT kind, body FROM drafts')[0];
+  assert.equal(d.kind, 'html');
+  assert.equal(d.body, '🗂 <b>The man on the beach</b>\n\nNo name &lt;at all&gt;.\n\n<blockquote expandable>An unused ticket.</blockquote>\n\n— NOCT #CaseFile #SomertonMan');
+  await t.send(t.ownerText('/fact\nonly a title'));
+  await t.send(t.ownerText('/casex'));
+  assert.equal(t.db.q('SELECT COUNT(*) n FROM drafts')[0].n, 1);
+});
+
+test('a poll: preview is a real poll, one tap flow, one sendPoll to the channel', async () => {
+  const t = makeDesk();
+  await t.send(t.ownerText('/poll Which case <next>?\nMary Celeste\nLead Masks'));
+  assert.equal(t.calls.find((x) => x.method === 'sendPoll').payload.chat_id, OWNER);
+  await press(t, 'Одобрить'); await press(t, 'Сейчас');
+  await run(t); await run(t);
+  const sent = inChannel(t);
+  assert.equal(sent.length, 1);
+  assert.deepEqual([sent[0].method, sent[0].payload.question, sent[0].payload.options, sent[0].payload.is_anonymous],
+    ['sendPoll', 'Which case <next>?', [{ text: 'Mary Celeste' }, { text: 'Lead Masks' }], true]);
+  assert.ok((await verifyLog(t.db)).ok);
+});
+
+test('a poll made in the chat works too; one option is refused', async () => {
+  const t = makeDesk();
+  const u = t.ownerText(undefined);
+  u.message.poll = { question: 'Q?', options: [{ text: 'a' }, { text: 'b' }] };
+  await t.send(u);
+  await t.send(t.ownerText('/poll Q?\nonly'));
+  assert.deepEqual(t.db.q('SELECT kind, body FROM drafts').map((d) => [d.kind, d.body]), [['poll', 'Q?\na\nb']]);
+});
+
+const page = '<div data-post="chan/1"></div><div data-post="chan/5"><div class="tgme_widget_message_text js-message_text" dir="auto"><b>Big case</b><br/>more</div><span class="tgme_widget_message_views">1.2K</span></div>';
+const statsTg = (method) => ({
+  getChat: { ok: true, result: { username: 'chan', title: 'T' } },
+  getChatMemberCount: { ok: true, result: 12 },
+  forwardMessage: { ok: true, result: { message_id: 77, poll: { question: 'Q?', total_voter_count: 4, options: [{ text: 'a', voter_count: 3 }, { text: 'b', voter_count: 1 }] } } },
+}[method] || { ok: true, result: { message_id: 1 } });
+
+test('weekly summary: once, on Sunday, with views and poll votes', async () => {
+  const t = makeDesk({ tg: statsTg }); // 2026-12-20 is a Sunday
+  t.setNow('2026-12-20T18:00:00Z');
+  t.c.fetchText = async () => page;
+  t.db.raw.prepare("INSERT INTO drafts (id, kind, body, target, status, version, created_at, published_msg) VALUES ('p1','poll','Q?\na\nb','channel','PUBLISHED',1,'2026-12-19T00:00:00.000Z',4)").run();
+  await t.cron(); await run(t);
+  const got = t.calls.filter((x) => /Сводка/.test(String(x.payload.text)));
+  assert.equal(got.length, 1);
+  for (const part of ['Подписчики: 12', '• 1.2K — Big case', 'голосов: 4', '• 75% — a']) assert.ok(got[0].payload.text.includes(part), part);
+  assert.ok(t.calls.some((x) => x.method === 'deleteMessage' && x.payload.message_id === 77));
+  t.setNow('2026-12-21T12:00:00Z'); await t.cron();
+  assert.equal(t.calls.filter((x) => /Сводка/.test(String(x.payload.text))).length, 1);
+});
+
+test('the panel summary still answers when the public page is unreachable', async () => {
+  const t = makeDesk({ tg: statsTg });
+  t.c.fetchText = async () => { throw new Error('down'); };
+  await t.send(t.press('m:stats'));
+  const s = t.calls.find((x) => x.method === 'editMessageText');
+  assert.match(s.payload.text, /Просмотры: нет данных/);
+});

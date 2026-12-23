@@ -1,6 +1,6 @@
 {
   "name": "noct-desk",
-  "version": "2.0.0",
+  "version": "2.1.0",
   "private": true,
   "type": "module",
   "description": "NOCT Desk: owner-approval Telegram bot for DARK TRACE (Cloudflare Worker + D1). Draft, untested in production.",
