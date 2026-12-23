@@ -24,7 +24,7 @@ MUTANTS = [
     ("paths filter added to the gate", Q, "  pull_request:\n", '  pull_request:\n    paths: ["noct-desk/**"]\n'),
     ("gate job skippable", Q, "reported to GitHub as success.\n    if: always()\n", "reported to GitHub as success.\n    if: false\n"),
     ("gate failure ignored", Q, 'run: bash quality/run_gate.sh /tmp/fq-out/results.json "$BASE_SHA" "$HEAD_SHA"', 'run: bash quality/run_gate.sh /tmp/fq-out/results.json "$BASE_SHA" "$HEAD_SHA" || true'),
-    ("default-branch gate checks out PR code", B, "with: { persist-credentials: true, fetch-depth: 1 }", 'with: { ref: "${{ github.event.pull_request.head.sha }}" }'),
+    ("default-branch gate checks out PR code", B, 'ref: "${{ github.event.pull_request.base.sha }}"', 'ref: "${{ github.event.pull_request.head.sha }}"'),
     ("base gate missing accepted by the script", S, 'echo "RELEASE GATE: BLOCKED (the base branch has no gate to confirm against)"; rc=1', 'true'),
 
     ("PR may change trusted CI files", "quality/base_gate.py", 'if p.startswith(".github/"):', 'if False:'),
@@ -37,7 +37,7 @@ MUTANTS = [
 
 
 def tests(tree):
-    p = subprocess.run([sys.executable, "-B", "-m", "unittest", "test_policy", "test_workflows"], cwd=tree / "quality",
+    p = subprocess.run([sys.executable, "-B", "-m", "unittest", "test_policy", "test_workflows", "test_base_gate"], cwd=tree / "quality",
                        capture_output=True, text=True, timeout=300)
     return p.returncode
 
