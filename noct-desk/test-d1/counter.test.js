@@ -96,6 +96,15 @@ test('cron defers before any D1 call when fewer than eight calls remain', async 
   assert.equal(t.channelPosts().length, 0);
 });
 
+test('cron may start when exactly eight D1 calls remain', async () => {
+  const t = makeDesk();
+  const { db, count } = withD1Budget(t.db, { limit: 8 });
+  try { await cron({ ...t.c, db, d1Budget: count }); } catch (error) {
+    assert.ok(error instanceof D1BudgetExceeded, String(error));
+  }
+  assert.ok(count.total > 0, 'exactly eight remaining calls must not be deferred at entry');
+});
+
 test('mixed inbox and publication backlog stays under the production budget', async () => {
   const t = await approved(5);
   const doneBefore = t.db.q("SELECT COUNT(*) n FROM inbox WHERE status='DONE'")[0].n;
