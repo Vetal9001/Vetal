@@ -32,6 +32,13 @@ function denied(message: string) {
   return { isError: true, content: [{ type: "text" as const, text: `DENIED: ${message}` }] };
 }
 
+const resourceSchema = z.object({
+  repository: z.string(),
+  branch: z.string().optional(),
+  pull_request: z.number().int().positive().optional(),
+  environment: z.string().optional()
+}).strict();
+
 function createServer(env: Env) {
   const server = new McpServer({ name: "FOX Approval Gateway", version: "0.1.0" });
   const auth = getMcpAuthContext()?.props as AuthProps | undefined;
@@ -66,12 +73,7 @@ function createServer(env: Env) {
       schema_version: z.literal(1),
       request_id: z.string().uuid(),
       action: z.enum(ROUTINE_ACTIONS),
-      resource: z.object({
-        repository: z.string(),
-        branch: z.string().optional(),
-        pull_request: z.number().int().positive().optional(),
-        environment: z.string().optional()
-      }).strict(),
+      resource: resourceSchema,
       commit_sha: z.string().regex(/^[0-9a-f]{40}$/),
       scope: z.object({
         operation: z.string().min(1).max(64),
@@ -114,11 +116,29 @@ function createServer(env: Env) {
       });
       return result({
         ...saved,
-        enforcement: "A downstream FOX executor must validate this exact request_id, resource, action, commit_sha and expiry before acting.",
-        execution_performed: false
+        execution_performed: false,
+        next_step: "The downstream executor must call fox_consume_approval with this exact request_id, action, resource and commit_sha immediately before acting."
       });
     } catch (error) {
       return { isError: true, content: [{ type: "text" as const, text: error instanceof Error ? error.message : "Approval ledger failed closed." }] };
+    }
+  });
+
+  server.registerTool("fox_consume_approval", {
+    description: "Atomically consume a one-shot approval. The exact action, repository/resource and commit SHA must match; expired, reused, revoked or mismatched approvals are denied.",
+    inputSchema: {
+      request_id: z.string().uuid(),
+      action: z.enum(ROUTINE_ACTIONS),
+      resource: resourceSchema,
+      commit_sha: z.string().regex(/^[0-9a-f]{40}$/)
+    }
+  }, async (input) => {
+    if (!ownerCanWrite()) return denied("authenticated owner write access is required.");
+    if (await revoked()) return denied("this Claude connector has been revoked.");
+    try {
+      return result(await ledger.consume(input));
+    } catch (error) {
+      return denied(error instanceof Error ? error.message : "approval consumption failed closed.");
     }
   });
 
