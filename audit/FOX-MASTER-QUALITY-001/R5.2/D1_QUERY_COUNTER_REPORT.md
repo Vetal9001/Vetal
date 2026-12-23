@@ -43,9 +43,9 @@ These counts are from the emulated D1 counter tests. The wrapper's behavior was 
 
 ## CI evidence
 
-- NOCT Desk unit/regression: 145/145 PASS.
-- Workerd + local D1 end-to-end: 13/13 PASS.
-- Concurrency harness: 540/540 rounds PASS.
+- NOCT Desk unit/regression: 145/145 PASS (run 51212866603).
+- Workerd + local D1 end-to-end: 13/13 PASS (run 51212866603).
+- Concurrency harness: 540/540 rounds PASS in 68 seconds; local D1 meta totals 92,123 rows read and 21,495 written (run 51212866603).
 - FOX quality suite: tests job PASS; full suite summary 17 PASS / 0 FAIL / 1 EXPECTED_DEFECT / 6 NOT_RUN.
 
 The 540-round concurrency harness is a local stress test of idempotency/concurrency. It is not used as a per-Worker-invocation query-count measurement; per-invocation D1 limits are measured separately by the production wrapper tests.
