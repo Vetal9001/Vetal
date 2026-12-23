@@ -2,6 +2,7 @@ import hashlib
 import importlib.util
 import json
 import subprocess
+import shutil
 import sys
 import tempfile
 import unittest
@@ -70,22 +71,16 @@ class DistributionGateTests(unittest.TestCase):
         data["assets"].append(dict(data["assets"][0]))
         self.assertTrue(any("duplicate platform" in e for e in check(data)))
 
-    def test_approval_is_bound_to_exact_manifest_and_targets(self):
+    def test_approval_requires_a_cryptographic_owner_signature(self):
         data = valid_manifest()
         data["status"] = "APPROVED_FOR_MANUAL_PUBLISH"
         data["approval"] = {
-            "approved": True,
-            "approved_by": "owner",
+            "approved": True, "approved_by": "Vetal9001", "owner_identity": "Vetal9001",
             "approved_at": "2026-12-20T21:00:00+01:00",
             "release_digest": gate.canonical_digest(data),
             "target_platforms": ["youtube_shorts"]
         }
-        self.assertTrue(any("audit log" in e for e in check(data)))  # no record given -> refused
-        with tempfile.TemporaryDirectory() as tmp:
-            log = Path(tmp) / "audit.jsonl"
-            gate.append_audit(log, "approve", data, [])
-            record = gate.read_audit(log)[-1]["hash"]
-            self.assertEqual(gate.validate_manifest(data, Path(RELEASE_DIR.name), log, record), [])
+        self.assertTrue(any("cryptographic owner signature" in e for e in check(data)))
         data["assets"][0]["caption"] = "Changed after approval"
         self.assertTrue(any("digest" in e for e in check(data)))
 
@@ -132,6 +127,8 @@ class FileIntegrityTests(unittest.TestCase):
     """QB-03: approval must be bound to the real file. All checks go through the real CLI of the gate."""
 
     def setUp(self):
+        if not shutil.which("ssh-keygen"):
+            self.skipTest("OpenSSH ssh-keygen is required for cryptographic approval tests")
         self.tmp = tempfile.TemporaryDirectory()
         self.addCleanup(self.tmp.cleanup)
         self.dir = Path(self.tmp.name)
@@ -140,14 +137,22 @@ class FileIntegrityTests(unittest.TestCase):
         self.file.write_bytes(CONTENT)
         self.manifest = self.dir / "release.json"
         self.log = self.dir / "release.json.audit.jsonl"
+        self.identity = "Vetal9001"
+        self.key = self.dir / "owner_ed25519"
+        subprocess.run(["ssh-keygen", "-q", "-t", "ed25519", "-N", "", "-f", str(self.key)], check=True)
+        public = self.key.with_suffix(".pub").read_text(encoding="utf-8").split()
+        self.allowed_signers = self.dir / "allowed_signers"
+        self.allowed_signers.write_text(f"{self.identity} {public[0]} {public[1]}\\n", encoding="utf-8")
         self.manifest.write_text(json.dumps(valid_manifest()), encoding="utf-8")
 
     def run_gate(self, *args):
-        return subprocess.run([sys.executable, str(ROOT / "tools" / "distribution_gate.py"), str(self.manifest), *args],
+        return subprocess.run([sys.executable, str(ROOT / "tools" / "distribution_gate.py"), str(self.manifest),
+                               "--allowed-signers", str(self.allowed_signers), *args],
                               capture_output=True, text=True)
 
-    def approve(self):
-        result = self.run_gate("--approve", "--approved-by", "owner")
+    def approve(self, key=None):
+        result = self.run_gate("--approve", "--owner-identity", self.identity,
+                               "--signing-key", str(key or self.key))
         for line in result.stdout.splitlines():
             if line.startswith("APPROVAL RECORD: "):
                 self.record = line.split(": ", 1)[1]
