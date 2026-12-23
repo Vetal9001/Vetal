@@ -1,0 +1,174 @@
+import { OAuthResourceServer, insufficientScope, type AuthorizationServerBinding } from "@cloudflare/workers-oauth-provider";
+import { McpServer } from "@modelcontextprotocol/server";
+import { createMcpHandler, getMcpAuthContext } from "agents/mcp/server";
+import { z } from "zod";
+import { evaluateApproval, POLICY_VERSION, ROUTINE_ACTIONS, RESERVED_ACTIONS, type ApprovalInput } from "../../shared/policy";
+import { ApprovalLedger } from "./ledger";
+import type { Env as LedgerEnv } from "./ledger";
+
+type AuthProps = {
+  userId: string;
+  email: string;
+  ownerPrincipal: string;
+  clientId: string;
+  scopes: string[];
+};
+
+interface Env extends LedgerEnv {
+  AUTH_SERVER: AuthorizationServerBinding<AuthProps>;
+  AUTH_SERVER_URL: string;
+  MCP_SERVER_URL: string;
+  OWNER_PRINCIPAL: string;
+  ALLOWED_REPOSITORY: string;
+  BRANCH_PREFIX: string;
+}
+
+function result(value: unknown) {
+  return { content: [{ type: "text" as const, text: JSON.stringify(value, null, 2) }] };
+}
+
+function createServer(env: Env) {
+  const server = new McpServer({ name: "FOX Approval Gateway", version: "0.1.0" });
+  const auth = getMcpAuthContext()?.props as AuthProps | undefined;
+
+  const ledger = env.APPROVAL_LEDGER.get(env.APPROVAL_LEDGER.idFromName("fox-media-global"));
+
+  server.registerTool(
+    "fox_get_approval_policy",
+    {
+      description: "Read the current FOX MEDIA delegation policy. This tool is read-only.",
+      inputSchema: {}
+    },
+    async () => result({
+      policy_version: POLICY_VERSION,
+      authenticated_user: auth?.email ?? "unknown",
+      actor: { type: "oauth_client", client_id: auth?.clientId ?? "unknown" },
+      allowed_repository: env.ALLOWED_REPOSITORY,
+      allowed_branch_prefix: env.BRANCH_PREFIX,
+      automatically_allowed: ROUTINE_ACTIONS,
+      explicitly_reserved: RESERVED_ACTIONS,
+      one_shot_ttl_minutes: 15,
+      budget_eur: 0,
+      note: "The gateway records scoped permission decisions. It does not merge, deploy, publish, mutate production data, or spend money."
+    })
+  );
+
+  server.registerTool(
+    "fox_submit_approval",
+    {
+      description: "Request a one-shot approval under the owner's standing delegation policy. Only routine actions in the configured repository and isolated branch namespace can be approved.",
+      inputSchema: {
+        schema_version: z.literal(1),
+        request_id: z.string().uuid(),
+        action: z.enum(ROUTINE_ACTIONS),
+        resource: z.object({
+          repository: z.string(),
+          branch: z.string().optional(),
+          pull_request: z.number().int().positive().optional(),
+          environment: z.string().optional()
+        }).strict(),
+        commit_sha: z.string().regex(/^[0-9a-f]{40}$/),
+        scope: z.object({
+          operation: z.string().min(1).max(64),
+          paths: z.array(z.string()).optional(),
+          platforms: z.array(z.string()).optional(),
+          environment: z.string().optional()
+        }).strict(),
+        reason: z.string().min(1).max(1000),
+        delegation_policy_version: z.string()
+      }
+    },
+    async (input) => {
+      if (!auth || auth.ownerPrincipal !== env.OWNER_PRINCIPAL || !auth.scopes.includes("mcp:write")) {
+        return { isError: true, content: [{ type: "text" as const, text: "DENIED: owner authentication and mcp:write scope are required." }] };
+      }
+      if (await ledger.isRevoked(auth.clientId)) {
+        return { isError: true, content: [{ type: "text" as const, text: "DENIED: this Claude connector has been revoked." }] };
+      }
+
+      const request = input as ApprovalInput;
+      const decision = evaluateApproval(request, {
+        ownerPrincipal: env.OWNER_PRINCIPAL,
+        authenticatedUser: auth.userId,
+        clientId: auth.clientId,
+        allowedRepository: env.ALLOWED_REPOSITORY,
+        branchPrefix: env.BRANCH_PREFIX
+      });
+      if (!decision.allowed) return { isError: true, content: [{ type: "text" as const, text: JSON.stringify(decision) }] };
+
+      try {
+        const saved = await ledger.submit({
+          schema_version: 1,
+          request_id: request.request_id,
+          actor: { type: "oauth_client", client_id: auth.clientId },
+          owner_principal: env.OWNER_PRINCIPAL,
+          authenticated_user: auth.userId,
+          action: request.action,
+          resource: request.resource,
+          commit_sha: request.commit_sha,
+          scope: request.scope,
+          reason: request.reason,
+          policy_version: decision.policyVersion,
+          decision: "ALLOW",
+          expires_at: decision.expiresAt
+        });
+        return result({
+          ...saved,
+          enforcement: "A downstream FOX executor must validate this exact request_id, resource, action, commit_sha and expiry before acting.",
+          execution_performed: false
+        });
+      } catch (error) {
+        return { isError: true, content: [{ type: "text" as const, text: error instanceof Error ? error.message : "Approval ledger failed closed." }] };
+      }
+    }
+  );
+
+  server.registerTool(
+    "fox_get_approval_status",
+    {
+      description: "Read the status of a previously submitted approval request.",
+      inputSchema: { request_id: z.string().uuid() }
+    },
+    async ({ request_id }) => {
+      if (!auth || auth.ownerPrincipal !== env.OWNER_PRINCIPAL || !auth.scopes.includes("mcp:read")) {
+        return { isError: true, content: [{ type: "text" as const, text: "DENIED: authenticated owner read access is required." }] };
+      }
+      return result({ approval: await ledger.status(request_id) });
+    }
+  );
+
+  server.registerTool(
+    "fox_revoke_agent",
+    {
+      description: "Immediately revoke this authenticated Claude connector's delegated gateway permissions.",
+      inputSchema: { confirm: z.literal(true) }
+    },
+    async () => {
+      if (!auth || auth.ownerPrincipal !== env.OWNER_PRINCIPAL || !auth.scopes.includes("mcp:write")) {
+        return { isError: true, content: [{ type: "text" as const, text: "DENIED: authenticated owner write access is required." }] };
+      }
+      return result(await ledger.revoke(auth.clientId));
+    }
+  );
+
+  return server;
+}
+
+const mcpHandler = (env: Env) => createMcpHandler(() => createServer(env));
+
+export { ApprovalLedger };
+
+export default new OAuthResourceServer<Env, AuthProps>({
+  resourceMetadata: {
+    resource: "https://fox-approval-gateway.invalid/mcp",
+    authorization_servers: ["https://fox-approval-auth.invalid"]
+  },
+  requiredScopes: ["mcp:read"],
+  validateToken: (env) => env.AUTH_SERVER.validateToken,
+  handler: {
+    fetch(request, env, ctx) {
+      if (!ctx.auth.scope.includes("mcp:read")) return insufficientScope(ctx.auth, ["mcp:read"]);
+      return mcpHandler(env)(request, env, ctx);
+    }
+  }
+});
