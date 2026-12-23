@@ -90,9 +90,9 @@ export function evaluateApproval(input: ApprovalInput, context: PolicyContext): 
     return deny("Requested operation does not match the delegated action.");
   }
 
-  const environments = [input.resource.environment, input.scope.environment].filter(Boolean);
-  if (environments.some((environment) => environment!.trim().toLowerCase() === "production")) {
-    return deny("Production resources are never covered by routine delegation.");
+  const environments = [input.resource.environment, input.scope.environment].filter(Boolean).map((environment) => environment!.trim().toLowerCase());
+  if (environments.some((environment) => !["development", "test", "staging"].includes(environment))) {
+    return deny("Production and unknown environments are never covered by routine delegation.");
   }
 
   if (["create_isolated_branch", "edit_documentation", "create_draft_pr"].includes(action)) {
