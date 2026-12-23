@@ -1,4 +1,4 @@
-"""FQ-07: static checks of the gate workflows. They read the YAML as text; they do not prove what GitHub will do."""
+"""FQ-07: static checks of gate workflows. Behavioral API checks live in test_base_gate.py."""
 import pathlib, re, unittest
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
@@ -35,8 +35,20 @@ class WorkflowTests(unittest.TestCase):
         self.assertIn("pull_request_target", text)
         self.assertNotRegex(text, r"ref:\s*.*head")
         self.assertNotRegex(text, r"\b(npm|node|bash|sh|pip)\s")
-        self.assertEqual(re.findall(r"python3\s+(\S+)", text), ["quality/policy.py"])
+        self.assertEqual(re.findall(r"python3\s+(\S+)", text),
+                         ["quality/base_gate.py", "quality/base_gate.py", "quality/policy.py"])
         self.assertNotRegex(text, r"write")
+
+    def test_default_branch_gate_protects_trusted_tests_and_checks_exact_head(self):
+        text = code("release-gate-base.yml")
+        self.assertIn("actions: read", text)
+        self.assertIn("persist-credentials: false", text)
+        self.assertIn("python3 quality/base_gate.py --check-paths /tmp/changed-files.txt", text)
+        self.assertIn("python3 quality/base_gate.py --verify-tests --head-sha", text)
+        self.assertIn("python3 quality/policy.py --register /tmp/head.json --base-register", text)
+        self.assertIn("HEAD_REPO:", text)
+        self.assertNotIn("permissions:\n  contents: write", text)
+        self.assertNotIn("GITHUB_TOKEN", text.split("--verify-tests")[0])
 
 
 class GateScriptTests(unittest.TestCase):
