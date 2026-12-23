@@ -224,13 +224,14 @@ class FileIntegrityTests(unittest.TestCase):
         self.log.unlink()
         self.assert_blocked(self.validate(), "no matching approve record")
 
-    def test_hand_written_approval_without_record_is_blocked(self):
+    def test_hand_written_approval_without_signature_is_blocked(self):
         data = valid_manifest()
         data["status"] = "APPROVED_FOR_MANUAL_PUBLISH"
-        data["approval"] = {"approved": True, "approved_by": "anyone", "approved_at": "now",
-                            "release_digest": gate.canonical_digest(data), "target_platforms": ["youtube_shorts"]}
+        data["approval"] = {"approved": True, "approved_by": self.identity, "owner_identity": self.identity,
+                            "approved_at": "now", "release_digest": gate.canonical_digest(data),
+                            "target_platforms": ["youtube_shorts"]}
         self.manifest.write_text(json.dumps(data), encoding="utf-8")
-        self.assert_blocked(self.validate(), "no matching approve record")
+        self.assert_blocked(self.validate(), "cryptographic owner signature")
 
     def test_symlink_and_path_escape_are_blocked(self):
         outside = self.dir / "outside.mp4"
@@ -270,22 +271,26 @@ class ApprovalTamperingTests(unittest.TestCase):
         self.assert_blocked(self.validate("0" * 64), "does not match the expected hash")
         self.assertEqual(self.validate().returncode, 0)
 
-    def test_full_replacement_of_manifest_and_log_is_caught_by_the_kept_hash(self):
+    def test_rewritten_manifest_and_log_cannot_forge_owner_signature(self):
         self.approve()
         kept = self.record
         evil = b"swapped video"
         self.file.write_bytes(evil)
         self.log.unlink()
         self.rewrite(sha256=hashlib.sha256(evil).hexdigest(), size_bytes=len(evil))
-        self.assertEqual(self.approve().returncode, 0)  # anyone with folder access can do this
+        attacker = self.dir / "attacker_ed25519"
+        subprocess.run(["ssh-keygen", "-q", "-t", "ed25519", "-N", "", "-f", str(attacker)], check=True)
+        forged = self.approve(key=attacker)
+        self.assertEqual(forged.returncode, 1, forged.stdout + forged.stderr)
+        self.assertIn("not signed by the pinned owner key", forged.stderr)
         self.assert_blocked(self.validate(kept), "does not match the expected hash")
 
-    def test_known_limit_whoever_supplies_the_hash_is_trusted(self):
-        """Not a defence: documents that the label and the hash identify nobody."""
-        r = self.run_gate("--approve", "--approved-by", "Vetal")
-        record = r.stdout.split("APPROVAL RECORD: ")[1].split()[0]
-        self.assertEqual(self.validate(record).returncode, 0)
-        self.assertIn("not a verified identity", r.stdout)
+    def test_a_different_private_key_cannot_impersonate_the_owner(self):
+        attacker = self.dir / "attacker_ed25519"
+        subprocess.run(["ssh-keygen", "-q", "-t", "ed25519", "-N", "", "-f", str(attacker)], check=True)
+        result = self.approve(key=attacker)
+        self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
+        self.assertIn("not signed by the pinned owner key", result.stderr)
 
     def test_superseded_approval_cannot_be_replayed(self):
         self.approve()
