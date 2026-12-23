@@ -105,7 +105,7 @@ test('measured: idle cron is far below the limit', async () => {
   assert.ok(count.total < FREE_QUERIES_PER_INVOCATION);
 });
 
-test('measured: cron with 1..5 approved drafts (5 is the most one run picks up)', async () => {
+test('measured: cron with 1..5 approved drafts (max 2 published per invocation)', async () => {
   const totals = [];
   for (const n of [1, 2, 3, 4, 5]) totals.push((await measure(await approved(n), `publish ${n}`)).count.total);
   assert.deepEqual(totals, [...totals].sort((a, b) => a - b));
