@@ -54,11 +54,14 @@ export function trimWithEntities(text, entities = []) {
 // Draft kinds: 'post' plain text (old rows), 'html' formatted text, 'photo:<asset>' a picture shipped with the Worker,
 // 'tgphoto:<file_id>' a picture the owner sent to the bot (Telegram keeps the file, so no deploy is needed),
 // 'poll' escaped lines: the question, then the options. Channel polls are always anonymous.
+// 'video:<asset>' a stored clip (media table, /media/db-*.mp4), 'tgvideo:<file_id>' a video the owner sent to the bot.
 export function publication(env, kind, body) {
   const chat_id = env.CHANNEL_ID;
   const caption = body ? { caption: body, parse_mode: 'HTML' } : {};
   if (kind.startsWith('photo:')) return { method: 'sendPhoto', payload: { chat_id, photo: `${new URL(env.WEBHOOK_URL).origin}/media/${kind.slice(6)}`, ...caption } };
   if (kind.startsWith('tgphoto:')) return { method: 'sendPhoto', payload: { chat_id, photo: kind.slice(8), ...caption } };
+  if (kind.startsWith('video:')) return { method: 'sendVideo', payload: { chat_id, video: `${new URL(env.WEBHOOK_URL).origin}/media/${kind.slice(6)}`, supports_streaming: true, ...caption } };
+  if (kind.startsWith('tgvideo:')) return { method: 'sendVideo', payload: { chat_id, video: kind.slice(8), supports_streaming: true, ...caption } };
   if (kind === 'poll') {
     const [question, ...options] = plainOf(body).split('\n');
     return { method: 'sendPoll', payload: { chat_id, question, options: options.map((text) => ({ text })), is_anonymous: true } };

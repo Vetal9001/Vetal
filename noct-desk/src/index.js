@@ -40,9 +40,14 @@ export default {
       if (Object.hasOwn(MEDIA, name)) {
         return new Response(mediaBytes(name), { headers: { 'content-type': 'image/jpeg' } });
       }
-      if (/^db-[A-Za-z0-9_-]{8,}\.jpg$/.test(name)) {
+      const stored = /^db-[A-Za-z0-9_-]{8,}\.(jpg|mp4)$/.exec(name);
+      if (stored) {
         const row = await env.DB.prepare('SELECT data FROM media WHERE name=?').bind(name).first();
-        if (row) return new Response(Uint8Array.from(atob(row.data), (ch) => ch.charCodeAt(0)), { headers: { 'content-type': 'image/jpeg' } });
+        // fetch() of a data: URL decodes natively: a clip of 1 MB must not spend the Worker's CPU time in a JS loop.
+        if (row) {
+          const type = stored[1] === 'mp4' ? 'video/mp4' : 'image/jpeg';
+          return new Response(await (await fetch(`data:${type};base64,${row.data}`)).arrayBuffer(), { headers: { 'content-type': type } });
+        }
       }
     }
     return new Response('not found', { status: 404 });

@@ -215,8 +215,10 @@ export async function channelPlan(kind, data, uid, c, now) {
   }
 
   if (kind === 'owner_msg') {
-    if (!/^\/(start|panel|menu)$/.test((data.text || '').trim())) return null;
-    const s = await homeScreen(c, now);
+    const word = /^\/(start|panel|menu|stats|queue)$/.exec((data.text || '').trim());
+    if (!word) return null;
+    const s = word[1] === 'stats' ? { text: await summaryText(c, await subscribers(c, now)), keyboard: [HOME] }
+      : word[1] === 'queue' ? await queueScreen(c) : await homeScreen(c, now);
     return [
       outboxStmt(db, `${uid}:panel`, 'sendMessage', toOwner(env, s.text, { reply_markup: { inline_keyboard: s.keyboard } }), SAFE, now),
       doneStmt(db, uid, "'applied'"),

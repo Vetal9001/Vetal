@@ -128,8 +128,18 @@ export async function extract(upd, env) {
         if (Array.isArray(m.caption_entities)) data.entities = m.caption_entities;
         if (m.media_group_id) data.album = true;
       }
+      if (m.video) {
+        data.video = m.video.file_id;
+        data.text = typeof m.caption === 'string' ? m.caption : '';
+        if (Array.isArray(m.caption_entities)) data.entities = m.caption_entities;
+        if (m.media_group_id) data.album = true;
+      }
       // A Telegram poll made in the chat with the bot is the same as typing /poll.
-      if (m.poll) data.text = ['/poll', m.poll.question, ...m.poll.options.map((o) => o.text)].join('\n');
+      if (m.poll) {
+        const right = m.poll.correct_option_id; // present for a quiz
+        data.text = ['/poll', m.poll.question, ...m.poll.options.map((o, i) => (i === right ? '*' : '') + o.text),
+          ...(m.poll.explanation && Number.isInteger(right) ? [`= ${m.poll.explanation.replace(/\n/g, ' ')}`] : [])].join('\n');
+      }
       return { kind: 'owner_msg', data };
     }
     return { kind: 'stranger', data: { h: (await hmac(env.HMAC_KEY, `user:${m.from && m.from.id}`)).slice(0, 16) } };
@@ -297,26 +307,26 @@ async function planFor(kind, data, uid, c, now) {
       }
       return st;
     }
-    const help = 'Пришлите текст поста или фото с подписью: я покажу черновик. Жирный, курсив и цитаты сохраняются.\nРубрики и опросы: /templates\nКоманды: /panel /status /pause /resume /resolve <id> published [номер сообщения] | pending';
+    const help = 'Пришлите текст поста, фото или видео с подписью: я покажу черновик. Жирный, курсив и цитаты сохраняются.\nРубрики и опросы: /templates. Сводка: /stats. Очередь: /queue\nКоманды: /panel /status /pause /resume /resolve <id> published [номер сообщения] | pending';
     if (text === '/templates') return [reply(RUBRIC_HELP), doneStmt(db, uid, "'noop'")];
     const cmd = /^\/(case|fact|update|poll)(?=\s|$)/.exec(text);
-    if (!data.photo && (!text || (text.startsWith('/') && !cmd))) return [reply(help), doneStmt(db, uid, "'noop'")];
-    if (data.album) return [reply('Пришлите одну фотографию: альбомы пока не поддерживаются.'), doneStmt(db, uid, "'noop'")];
+    if (!data.photo && !data.video && (!text || (text.startsWith('/') && !cmd))) return [reply(help), doneStmt(db, uid, "'noop'")];
+    if (data.album) return [reply('Пришлите одно фото или видео: альбомы пока не поддерживаются.'), doneStmt(db, uid, "'noop'")];
     let made = null;
     if (cmd && cmd[1] === 'poll') {
-      made = data.photo ? { error: 'Опрос без фото: пришлите только текст.' } : pollDraft(text.slice(cmd[0].length));
+      made = data.photo || data.video ? { error: 'Опрос без фото и видео: пришлите только текст.' } : pollDraft(text.slice(cmd[0].length));
     } else if (cmd && RUBRICS[cmd[1]]) made = rubricPost(cmd[1], text.slice(cmd[0].length));
     if (made && made.error) return [reply(made.error), doneStmt(db, uid, "'noop'")];
     const clean = trimWithEntities(data.text || '', data.entities);
     if (made) clean.text = plainOf(made.html || made.body);
-    const max = data.photo ? MAX_CAPTION : MAX_TEXT;
+    const max = data.photo || data.video ? MAX_CAPTION : MAX_TEXT;
     if (clean.text.length > max) {
-      return [reply(`Слишком длинно: ${clean.text.length} знаков, можно ${max}${data.photo ? ' (подпись к фото)' : ''}. Ничего не сохранено.`), doneStmt(db, uid, "'noop'")];
+      return [reply(`Слишком длинно: ${clean.text.length} знаков, можно ${max}${data.photo || data.video ? ' (подпись)' : ''}. Ничего не сохранено.`), doneStmt(db, uid, "'noop'")];
     }
     // New draft. Deterministic id and nonce: a re-run of this update cannot create a second draft.
     const id = `d${uid}`;
     const nonce = await nonceFor(env, uid, 'new');
-    const kindNew = data.photo ? `tgphoto:${data.photo}` : made && made.body ? 'poll' : 'html';
+    const kindNew = data.video ? `tgvideo:${data.video}` : data.photo ? `tgphoto:${data.photo}` : made && made.body ? 'poll' : 'html';
     let signed = '';
     if (kindNew === 'poll') signed = made.body;
     else if (clean.text) signed = signSeason(made ? made.html : toHtml(clean.text, clean.entities), await currentTheme(db));
@@ -324,6 +334,12 @@ async function planFor(kind, data, uid, c, now) {
       db.prepare("INSERT OR IGNORE INTO drafts (id, kind, body, target, status, version, nonce, created_at, last_update_id) VALUES (?,?,?,?,?,1,?,?,?)")
         .bind(id, kindNew, signed, 'channel', 'PENDING', nonce, ts, uid),
       previewStmt(db, env, `${uid}:preview`, id, nonce, kindNew, signed, now),
+      // The answer waits (HELD) until its poll is really in the channel; then it gets its own preview and approval.
+      ...(made && made.answer ? [
+        db.prepare("INSERT OR IGNORE INTO drafts (id, kind, body, target, status, version, created_at) VALUES (?,'html',?,'channel','HELD',1,?)")
+          .bind(`${id}a`, signSeason(made.answer, await currentTheme(db)), ts),
+        outboxStmt(db, `${uid}:held`, 'sendMessage', toOwner(env, `Ответ сохранён. Когда опрос выйдет, пришлю пост с ответом: одобрите, и он выйдет на следующий день в ${SLOT_HOUR}:00.`), SAFE, now),
+      ] : []),
       auditStmt(db, await auditRow(prev.hash, seq, ts, 'owner', 'draft_created', id, { len: clean.text.length })),
       doneStmt(db, uid, "'applied'"),
     ];
@@ -538,6 +554,10 @@ export async function cron(c) {
     } catch { /* retried next minute */ }
   }
   out.late = unacked.length;
+
+  // 2b2. A published poll releases its held answer, planned for the next day.
+  await db.prepare("UPDATE drafts SET status='PLANNED', publish_at=? WHERE status='HELD' AND EXISTS (SELECT 1 FROM drafts p WHERE p.id || 'a' = drafts.id AND p.kind='poll' AND p.status='PUBLISHED')")
+    .bind(iso(pragueAt(now, 1, SLOT_HOUR))).run();
 
   // 2c. Planned posts (prepared ahead, or a new video): show the owner a preview. A planned post keeps its publish_at,
   // and created_at is set to it, so the 72 h expiry counts from the planned time.

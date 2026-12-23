@@ -109,7 +109,7 @@ test('measured: cron with 1..5 approved drafts (max 2 published per invocation)'
   const totals = [];
   for (const n of [1, 2, 3, 4, 5]) totals.push((await measure(await approved(n), `publish ${n}`)).count.total);
   assert.deepEqual(totals, [...totals].sort((a, b) => a - b));
-  assert.deepEqual(totals, [21, 29, 29, 29, 29]);
+  assert.deepEqual(totals, [22, 30, 30, 30, 30]);
   assert.ok(totals.every((n) => n <= D1_QUERY_BUDGET));
   console.log(`# D1TOTALS ${JSON.stringify(totals)}`);
 });

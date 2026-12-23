@@ -190,3 +190,61 @@ test('the panel summary still answers when the public page is unreachable', asyn
   const s = t.calls.find((x) => x.method === 'editMessageText');
   assert.match(s.payload.text, /Просмотры: нет данных/);
 });
+
+test('a poll with a marked answer: the answer is offered only after the poll is out, for the next day', async () => {
+  const t = makeDesk();
+  await t.send(t.ownerText('/poll How many <sets>?\n6 or 7\n*8 or 9\n= At 0:24.'));
+  const [poll, answer] = t.db.q('SELECT id, status, body FROM drafts ORDER BY id');
+  assert.equal(poll.body, 'How many &lt;sets&gt;?\n6 or 7\n8 or 9');
+  assert.deepEqual([answer.id, answer.status], [`${poll.id}a`, 'HELD']);
+  assert.equal(answer.body, '✅ <b>The answer</b>\n\nHow many &lt;sets&gt;?\n\n<b>8 or 9</b>\n\nAt 0:24.\n\n— NOCT #CaseFile #Answer');
+  await run(t);
+  assert.equal(t.draft(answer.id).status, 'HELD');
+  await press(t, 'Одобрить'); await press(t, 'Сейчас');
+  await run(t); await run(t); await run(t);
+  assert.deepEqual([t.draft(answer.id).status, t.draft(answer.id).publish_at], ['PENDING', '2026-12-21T17:00:00.000Z']);
+  await press(t, 'Выпустить');
+  assert.equal(inChannel(t).length, 1);
+  t.setNow('2026-12-21T17:00:30Z'); await run(t); await run(t);
+  assert.equal(inChannel(t).length, 2);
+  assert.match(inChannel(t)[1].payload.text, /The answer/);
+  assert.ok((await verifyLog(t.db)).ok);
+});
+
+test('a rejected poll never releases its answer; two marks are refused', async () => {
+  const t = makeDesk();
+  await t.send(t.ownerText('/poll Q?\n*a\n*b'));
+  assert.equal(t.db.q('SELECT COUNT(*) n FROM drafts')[0].n, 0);
+  await t.send(t.ownerText('/poll Q?\n*a\nb'));
+  await press(t, 'Отклонить');
+  await run(t); await run(t);
+  assert.deepEqual(t.db.q('SELECT status FROM drafts ORDER BY id').map((d) => d.status), ['REJECTED', 'HELD']);
+});
+
+test('/queue and /stats answer directly', async () => {
+  const t = makeDesk({ tg: statsTg });
+  t.c.fetchText = async () => page;
+  await t.send(t.ownerText('/queue'));
+  await t.send(t.ownerText('/stats'));
+  const texts = t.toOwner().map((x) => x.payload.text);
+  assert.ok(texts.some((x) => x === 'Очередь пуста.'));
+  assert.ok(texts.some((x) => x.includes('Сводка по каналу')));
+});
+
+test('a video from the chat goes out as one sendVideo with its caption', async () => {
+  const t = makeDesk();
+  const u = t.ownerText(undefined);
+  Object.assign(u.message, { video: { file_id: 'VID_1' }, caption: 'Watch' });
+  await t.send(u);
+  await press(t, 'Одобрить'); await press(t, 'Сейчас');
+  await run(t); await run(t);
+  assert.deepEqual(inChannel(t).map((x) => [x.method, x.payload.video, x.payload.caption]), [['sendVideo', 'VID_1', 'Watch']]);
+});
+
+test('/media serves a stored clip as video', async () => {
+  const { default: worker } = await import('../src/index.js');
+  const t = makeDesk();
+  t.db.raw.prepare("INSERT INTO media VALUES ('db-clipclip.mp4', ?, 'x')").run(btoa('vid'));
+  const r = await worker.fetch(new Request('https://d/media/db-clipclip.mp4'), { DB: t.db }, { waitUntil() {} });
+  assert.deepEqual([r.headers.get('content-type'), await r.text()], ['video/mp4', 'vid']);
+});
