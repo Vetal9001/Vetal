@@ -163,7 +163,7 @@
     "tests/test_distribution_gate.py (31, branch claude/r5.1-qb03-approval)",
     "distribution-gate-fix/probe"
    ],
-   "ci_run_id": "not run",
+   "ci_run_id": "51207895704",
    "evidence_paths": [
     "audit/FOX-MASTER-QUALITY-001/R5.1/R5.1_REPORT.md"
    ],
@@ -207,7 +207,7 @@
    "test_ids": [
     "noct-desk/test-d1/counter.test.js (12 tests)"
    ],
-   "ci_run_id": "not run",
+   "ci_run_id": "51207895704",
    "evidence_paths": [
     "audit/FOX-MASTER-QUALITY-001/R5.1/D1_QUERY_COUNTER_REPORT.md"
    ],
@@ -219,13 +219,15 @@
    "title": "Release gate could be avoided or lifted by the change under review",
    "initial_state": "OPEN",
    "final_state": "FIXED_NOT_VERIFIED",
-   "commit_sha": [],
+   "commit_sha": [
+    "a2cc959"
+   ],
    "test_ids": [
     "quality/test_policy.py",
     "quality/test_workflows.py",
     "quality/mutation_gate.py"
    ],
-   "ci_run_id": "not run",
+   "ci_run_id": "51207895704",
    "evidence_paths": [
     "audit/FOX-MASTER-QUALITY-001/R5.1/GATE_LIMITS.md"
    ],
