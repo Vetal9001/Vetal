@@ -6,6 +6,7 @@ import { readFileSync } from 'node:fs';
 import { makeDesk, makeEnv, FakeD1 } from '../test/harness.js';
 import { round } from './worker.js';
 import { cron } from '../src/desk.js';
+import { withD1Budget, D1BudgetExceeded, D1_QUERY_BUDGET } from '../src/d1_budget.js';
 
 const fresh = (opts) => countQueries(new FakeD1(), opts);
 const INS = "INSERT INTO settings (key, value) VALUES (?, '1')";
@@ -77,21 +78,45 @@ async function measure(t, label, limit) {
   return { count, error, t };
 }
 
+test('production D1 wrapper defaults to a hard 45-call ceiling', async () => {
+  const { db, count } = withD1Budget(new FakeD1());
+  assert.equal(D1_QUERY_BUDGET, 45);
+  for (let i = 0; i < D1_QUERY_BUDGET; i++) await db.prepare('SELECT 1').first();
+  await assert.rejects(db.prepare('SELECT 1').first(), D1BudgetExceeded);
+  assert.equal(count.total, D1_QUERY_BUDGET);
+  assert.equal(count.refused, 1);
+});
+
+test('mixed inbox and publication backlog stays under the production budget', async () => {
+  const t = await approved(5);
+  const doneBefore = t.db.q("SELECT COUNT(*) n FROM inbox WHERE status='DONE'")[0].n;
+  t.noBackground();
+  for (let i = 0; i < 20; i++) await t.send(t.ownerText(`NEW mixed ${i}`), { flush: false });
+  t.dropPending();
+  const { count, error } = await measure(t, 'mixed backlog 20 + 5 approved', D1_QUERY_BUDGET);
+  assert.equal(error, null);
+  assert.ok(count.total <= D1_QUERY_BUDGET, `used ${count.total} D1 calls`);
+  assert.equal(t.db.q("SELECT COUNT(*) n FROM inbox WHERE status='DONE'")[0].n - doneBefore, 1);
+  assert.ok(t.db.q("SELECT COUNT(*) n FROM drafts WHERE status='PUBLISHED'")[0].n <= 2);
+});
+
 test('measured: idle cron is far below the limit', async () => {
   const { count } = await measure(makeDesk(), 'idle cron');
   assert.ok(count.total < FREE_QUERIES_PER_INVOCATION);
 });
 
-test('measured: cron with 1..5 approved drafts (5 is the most one run picks up)', async () => {
+test('measured: cron with 1..5 approved drafts (max 2 published per invocation)', async () => {
   const totals = [];
   for (const n of [1, 2, 3, 4, 5]) totals.push((await measure(await approved(n), `publish ${n}`)).count.total);
   assert.deepEqual(totals, [...totals].sort((a, b) => a - b));
+  assert.deepEqual(totals, [20, 28, 28, 28, 28]);
+  assert.ok(totals.every((n) => n <= D1_QUERY_BUDGET));
   console.log(`# D1TOTALS ${JSON.stringify(totals)}`);
 });
 
 test('measured: with the limit enforced, repeated cron runs still publish every draft exactly once', async () => {
   const t = await approved(5);
-  for (let i = 0; i < 20; i++) { await measure(t, `limited run ${i}`, FREE_QUERIES_PER_INVOCATION); t.advance(60_000); }
+  for (let i = 0; i < 20; i++) { await measure(t, `limited run ${i}`, D1_QUERY_BUDGET); t.advance(60_000); }
   const posts = t.channelPosts().map((p) => p.payload.text);
   assert.equal(posts.length, new Set(posts).size, 'no duplicate posts');
   const states = t.db.q('SELECT status, COUNT(*) n FROM drafts GROUP BY status');
@@ -115,7 +140,7 @@ test('measured: a backlog of 20 under the enforced limit drains over several run
   t.dropPending();
   let runs = 0, hit = 0;
   for (; runs < 30 && t.db.q("SELECT COUNT(*) n FROM inbox WHERE status!='DONE'")[0].n; runs++) {
-    const { error } = await measure(t, `limited backlog ${runs}`, FREE_QUERIES_PER_INVOCATION);
+    const { error } = await measure(t, `limited backlog ${runs}`, D1_QUERY_BUDGET);
     if (error) hit++;
     t.advance(120_000);
   }

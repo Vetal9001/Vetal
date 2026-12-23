@@ -10,6 +10,10 @@ const DRAFT_TTL_MS = 72 * 3600_000;
 const UNKNOWN_AFTER_MS = 10 * 60_000;
 const INBOX_KEEP_MS = 3 * 24 * 3600_000;
 const DAILY_PUBLISH_LIMIT = 10;
+// Keep each Worker invocation below the D1 Free limit (50); the hard wrapper enforces a 45-call ceiling.
+const MAX_INBOX_SWEEP_PER_INVOCATION = 1;
+const MAX_PUBLISH_PER_INVOCATION = 2;
+const MAX_OUTBOX_PER_INVOCATION = 8;
 const MAX_BODY = 3500;
 
 // ---------- small helpers ----------
@@ -135,7 +139,7 @@ export async function handleWebhook(request, c) {
   } catch (e) {
     return new Response('retry later', { status: 500 }); // nothing stored; Telegram retries
   }
-  if (kind !== 'other') c.waitUntil(() => processUpdate(upd.update_id, c).then(() => drainOutbox(c)).catch(() => {}));
+  if (kind !== 'other') c.waitUntil(() => processUpdate(upd.update_id, c).then(() => drainOutbox(c, MAX_OUTBOX_PER_INVOCATION)).catch(() => {}));
   return new Response('ok');
 }
 
@@ -339,10 +343,12 @@ const CURRENT_ONCE = "EXISTS (SELECT 1 FROM drafts d WHERE d.id=outbox.draft_id 
 export async function drainOutbox(c, limit = 20) {
   const { db } = c;
   const now = c.now();
+  // Keep the bound a fixed numeric literal: the FakeD1 emulator does not parse a bound LIMIT consistently.
+  const safeLimit = Math.max(1, Math.min(20, Math.trunc(Number(limit) || 20)));
   // R3 (R2-P1-03): a ONCE row is sent only while it is the publication row of the draft's CURRENT version and the draft
   // is PUBLISHING. Rows of older versions are never sent (they are closed by cron step 5c).
-  const rows = (await db.prepare(`SELECT * FROM outbox WHERE status='PENDING' AND (not_before IS NULL OR not_before <= ?) AND (class!='ONCE' OR ${CURRENT_ONCE}) ORDER BY created_at, id LIMIT ?`)
-    .bind(iso(now), limit).all()).results;
+  const rows = (await db.prepare(`SELECT * FROM outbox WHERE status='PENDING' AND (not_before IS NULL OR not_before <= ?) AND (class!='ONCE' OR ${CURRENT_ONCE}) ORDER BY created_at, id LIMIT ${safeLimit}`)
+    .bind(iso(now)).all()).results;
   const canPublish = await publishEnabled(c);
   for (const r of rows) {
     if (r.class === ONCE && !canPublish) continue;
@@ -423,7 +429,7 @@ export async function cron(c) {
   // 0. setup-only webhook registration
   try { out.webhook = await ensureWebhook(c); } catch { out.webhook = 'error'; }
   // 1. inbox sweep (lost waitUntil, retries, expired leases)
-  const stuck = (await db.prepare("SELECT update_id FROM inbox WHERE status IN ('NEW','RETRY') OR (status='PROCESSING' AND lease_until < ?) ORDER BY update_id LIMIT 20")
+  const stuck = (await db.prepare("SELECT update_id FROM inbox WHERE status IN ('NEW','RETRY') OR (status='PROCESSING' AND lease_until < ?) ORDER BY update_id LIMIT " + MAX_INBOX_SWEEP_PER_INVOCATION)
     .bind(iso(now)).all()).results;
   for (const s of stuck) await processUpdate(s.update_id, c);
   out.swept = stuck.length;
@@ -456,7 +462,7 @@ export async function cron(c) {
 
   // 3. schedule approved drafts (ONCE rows), with daily limit
   if (await publishEnabled(c)) {
-    const due = (await db.prepare("SELECT id, version FROM drafts WHERE status='APPROVED' AND publish_at <= ? ORDER BY publish_at LIMIT 5").bind(iso(now)).all()).results;
+    const due = (await db.prepare("SELECT id, version FROM drafts WHERE status='APPROVED' AND publish_at <= ? ORDER BY publish_at LIMIT " + MAX_PUBLISH_PER_INVOCATION).bind(iso(now)).all()).results;
     for (const d of due) {
       const cnt = await db.prepare("SELECT COUNT(*) AS n FROM outbox WHERE class='ONCE' AND created_at >= ?").bind(iso(now - 24 * 3600_000)).first();
       if (cnt.n >= DAILY_PUBLISH_LIMIT) {
@@ -507,7 +513,7 @@ export async function cron(c) {
   }
 
   // 4. send outbox
-  await drainOutbox(c);
+  await drainOutbox(c, MAX_OUTBOX_PER_INVOCATION);
 
   // 5. SENDING ONCE rows older than 10 min -> UNKNOWN (no automatic resend)
   const lost = (await db.prepare("SELECT id, draft_id FROM outbox WHERE class='ONCE' AND status='SENDING' AND sending_at < ?").bind(iso(now - UNKNOWN_AFTER_MS)).all()).results;
@@ -592,7 +598,7 @@ export async function cron(c) {
       }
     } catch {}
   }
-  if (stuck.length || unacked.length || lost.length || orphan.length) await drainOutbox(c);
+  if (stuck.length || unacked.length || lost.length || orphan.length) await drainOutbox(c, MAX_OUTBOX_PER_INVOCATION);
   return out;
 }
 

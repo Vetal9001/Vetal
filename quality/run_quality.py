@@ -105,7 +105,7 @@ def main():
 
         py = [sys.executable, "-B"]
         suite("noct-desk", "unit+regression(emulated)", "noct-desk", ["npm", "test"])
-        suite("noct-desk", "quality-policy", "quality", [sys.executable, "-B", "-m", "unittest", "test_policy", "test_workflows"])
+        suite("noct-desk", "quality-policy", "quality", [sys.executable, "-B", "-m", "unittest", "test_policy", "test_workflows", "test_base_gate"])
         suite("noct-desk", "gate-mutations", ".", py + ["quality/mutation_gate.py", "--out", str(out / "mutation")])
         suite("noct-desk", "budget-monitor", "noct-desk/tools", py + ["-m", "unittest", "test_d1_budget_monitor"])
         suite("noct-desk-deployed", "own-tests(emulated)", "noct-desk", ["npm", "test"])

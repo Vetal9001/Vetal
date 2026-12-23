@@ -1,23 +1,36 @@
-# Runs the DEFAULT BRANCH's copy of this file and of the policy, so a pull request cannot rewrite its own gate (FQ-07).
-# Active only after this file reaches the default branch. The pull request's code is never checked out or executed: only
-# its register is read, as data.
-name: release gate (default branch rules)
+# This workflow is loaded from the default branch by pull_request_target.
+# It never executes PR code. PR changes are read as git metadata and JSON data only.
+name: FOX trusted release gate
 on:
   pull_request_target:
 permissions:
   contents: read
+  actions: read
 jobs:
-  register:
+  gate:
     name: release gate from the default branch
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
-        with: { persist-credentials: true, fetch-depth: 1 }
-      - name: Evaluate the pull request's register against the default branch's rules
+        with: { ref: "${{ github.event.pull_request.base.sha }}", fetch-depth: 0, persist-credentials: false }
+      - name: Fetch PR commit as data and reject changes to trusted CI/test files
         env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          HEAD_REPO: ${{ github.event.pull_request.head.repo.full_name }}
+        run: |
+          git fetch --no-tags "https://${HEAD_REPO}.git" "$HEAD_SHA"
+          git diff --name-only "$BASE_SHA...FETCH_HEAD" > /tmp/changed-files.txt
+          python3 quality/base_gate.py --check-paths /tmp/changed-files.txt
+          reg=audit/FOX-MASTER-QUALITY-001/R5.1/FINDINGS_REGISTER.json
+          git show "$HEAD_SHA:$reg" > /tmp/head.json || { echo "RELEASE GATE: BLOCKED (register missing in the pull request)"; exit 1; }
+      - name: Verify the exact PR head passed the trusted test job
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: python3 quality/base_gate.py --verify-tests --head-sha "$HEAD_SHA" --wait-seconds 600
+      - name: Evaluate the pull request register using default-branch policy
         run: |
           reg=audit/FOX-MASTER-QUALITY-001/R5.1/FINDINGS_REGISTER.json
-          git fetch --no-tags --depth=1 origin "$HEAD_SHA"
-          git show "$HEAD_SHA:$reg" > /tmp/head.json || { echo "RELEASE GATE: BLOCKED (register missing in the pull request)"; exit 1; }
           python3 quality/policy.py --register /tmp/head.json --base-register "$reg" --register-only
