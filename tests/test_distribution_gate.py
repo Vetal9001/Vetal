@@ -142,7 +142,7 @@ class FileIntegrityTests(unittest.TestCase):
         subprocess.run(["ssh-keygen", "-q", "-t", "ed25519", "-N", "", "-f", str(self.key)], check=True)
         public = self.key.with_suffix(".pub").read_text(encoding="utf-8").split()
         self.allowed_signers = self.dir / "allowed_signers"
-        self.allowed_signers.write_text(f"{self.identity} {public[0]} {public[1]}\\n", encoding="utf-8")
+        self.allowed_signers.write_text(f"{self.identity} {public[0]} {public[1]}\n", encoding="utf-8")
         self.manifest.write_text(json.dumps(valid_manifest()), encoding="utf-8")
 
     def run_gate(self, *args):
@@ -218,7 +218,7 @@ class FileIntegrityTests(unittest.TestCase):
     def test_damaged_or_missing_approval_record_is_blocked(self):
         self.approve()
         good = self.log.read_text(encoding="utf-8")
-        for bad in (good.replace('"owner"', '"intruder"'), "not json\n"):
+        for bad in (good.replace('"Vetal9001"', '"intruder"'), "not json\n"):
             self.log.write_text(bad, encoding="utf-8")
             self.assert_blocked(self.validate(), "BLOCKED")
         self.log.unlink()
