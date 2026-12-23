@@ -1,0 +1,62 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://fox-media.invalid/schemas/approval-request-v1.json",
+  "title": "FOX Approval Request v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "request_id",
+    "owner_principal",
+    "action",
+    "resource",
+    "commit_sha",
+    "scope",
+    "reason",
+    "expires_at",
+    "delegation_policy_version"
+  ],
+  "properties": {
+    "schema_version": { "const": 1 },
+    "request_id": { "type": "string", "format": "uuid" },
+    "owner_principal": { "const": "Vetal9001" },
+    "action": {
+      "type": "string",
+      "enum": [
+        "merge_draft_pr",
+        "publish_release",
+        "deploy_production",
+        "change_repository_protection"
+      ]
+    },
+    "resource": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["repository"],
+      "properties": {
+        "repository": { "type": "string", "pattern": "^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$" },
+        "pull_request": { "type": "integer", "minimum": 1 },
+        "release_id": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "environment": { "type": "string", "maxLength": 64 }
+      }
+    },
+    "commit_sha": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{40}$"
+    },
+    "scope": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["operation"],
+      "properties": {
+        "operation": { "type": "string", "minLength": 1, "maxLength": 64 },
+        "platforms": { "type": "array", "items": { "type": "string" }, "uniqueItems": true },
+        "paths": { "type": "array", "items": { "type": "string" }, "uniqueItems": true },
+        "environment": { "type": "string", "maxLength": 64 }
+      }
+    },
+    "reason": { "type": "string", "minLength": 1, "maxLength": 1000 },
+    "expires_at": { "type": "string", "format": "date-time" },
+    "delegation_policy_version": { "type": "string", "minLength": 1, "maxLength": 64 }
+  }
+}
