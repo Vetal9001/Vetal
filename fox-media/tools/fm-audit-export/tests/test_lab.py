@@ -1711,6 +1711,60 @@ class T14_Ed25519ActorVerifier(Lab):
                    ["rejected"] * 5 + ["Ed25519Keyring"], out)
 
 
+class T15_ScannerCorpus(Lab):
+    """R1.3: second, independent detection layer (fmae_detect) measured on the documented corpus (tests/scan_corpus.py)."""
+
+    @classmethod
+    def setUpClass(cls):
+        sys.path.insert(0, str(Path(__file__).resolve().parent))
+        import scan_corpus
+        cls.C = scan_corpus
+        cls.ev = scan_corpus.evaluate()
+
+    def _rows(self, group):
+        return [r for r in self.ev["rows"] if r["group"] == group]
+
+    def test_must_detect(self):
+        missed = [r["id"] for r in self._rows("MUST_DETECT") if not r["detected"]]
+        self.check("L161", f"corpus MUST_DETECT: all {len(self._rows('MUST_DETECT'))} samples found (known formats, structures, checksums, entropy)",
+                   [], missed)
+
+    def test_must_not_flag(self):
+        fp = [r["id"] for r in self._rows("MUST_NOT_FLAG") if r["detected"]]
+        self.check("L162", f"corpus MUST_NOT_FLAG: none of {len(self._rows('MUST_NOT_FLAG'))} harmless samples flagged (hashes, UUIDs, SRI, data URI, file names, decimals...)",
+                   [], fp)
+
+    def test_documentation_stays_true(self):
+        self.check("L163", "documented KNOWN_MISSES are still missed and KNOWN_FALSE_POSITIVES still flagged (coverage report stays honest)",
+                   ([], []), (self.ev["known_misses_detected"], self.ev["known_fp_not_flagged"]))
+
+    def test_independent_layer_adds_coverage(self):
+        only_indep = sorted(r["id"] for r in self._rows("MUST_DETECT") if r["detected"] and not r["regex_only"])
+        self.check("L164", "samples found ONLY by the independent layer (regex layer alone misses them): OpenSSH/PGP/PuTTY keys, "
+                   "unprefixed keys, Luhn cards without spaces, birth number",
+                   ["D12", "D13", "D14", "D26", "D27", "D28", "D34", "D35", "D36"], only_indep)
+
+    def test_independent_finding_blocks_export(self):
+        key = self.C.rnd(40)
+        (self.src / "docs" / "notes.md").write_text(f"# notes\nservice key {key}\n")
+        code, d, m = self.export()
+        rules = sorted({f["rule"] for f in m.get("security_findings", [])})
+        self.check("L165", "entropy-only secret in a text file -> export stopped (BLOCKED_SECRET, exit 2), no ZIP written",
+                   ("BLOCKED_SECRET", 2, True, False), (m["status"], code, "high_entropy_token" in rules, any(d.glob("*.zip"))))
+
+    def test_checksum_detector_edges(self):
+        D = S.D
+        good_iban = "CZ65 0800 0000 1920 " + "0014 5399"  # split: the lab file itself must not trip the scanner
+        got = (D._iban_ok(good_iban), D._iban_ok("CZ65 0800 0000 1920 0014 539"),
+               D._luhn("4111111111111111"), D._luhn("4111111111111112"),
+               bool(D.detect_line("rc 5301" + "01/123")), bool(D.detect_line("rc 6401" + "01/123")),
+               bool(D.detect_line("rc 855212/0006")) == (int("8552120006") % 11 == 0),
+               bool(D.detect_line("rc 851340/1234")))
+        self.check("L166", "checksum edges: IBAN ok / wrong length; Luhn ok / bad; birth no. 3-digit before 1954 ok, after 1954 not; "
+                   "mod 11 rule; impossible month",
+                   (True, False, True, False, True, False, True, False), got)
+
+
 # ---------------------------------------------------------------- runner
 def main():
     out_dir = Path(os.environ.get("FMAE_LAB_OUT") or tempfile.gettempdir())

@@ -23,6 +23,8 @@ import struct
 import subprocess
 import zipfile
 import zlib
+
+import fmae_detect as D
 from pathlib import Path, PurePosixPath
 
 TEXT_SCANNED = "TEXT_SCANNED"
@@ -53,6 +55,15 @@ SECRET_RULES = [
      r"(?i)\b[\w\-]*(?:api[_\-]?key|secret|passw(?:or)?d|pwd|token|auth[_\-]?key|access[_\-]?key|client[_\-]?secret|bearer)[\w\-]*"
      r"\s*[:=]\s*['\"]([^'\"\s]{8,})['\"]"),
     ("bearer_header", r"(?i)\bauthorization\s*[:=]\s*['\"]?bearer\s+[A-Za-z0-9._\-]{20,}"),
+    # R1.3 additions (known token formats)
+    ("gitlab_token", r"\bglpat-[A-Za-z0-9_\-]{20,}\b"),
+    ("npm_token", r"\bnpm_[A-Za-z0-9]{36}\b"),
+    ("pypi_token", r"\bpypi-AgEIcHlwaS5vcmc[A-Za-z0-9_\-]{50,}"),
+    ("huggingface_token", r"\bhf_[A-Za-z0-9]{34,}\b"),
+    ("sendgrid_key", r"\bSG\.[A-Za-z0-9_\-]{22}\.[A-Za-z0-9_\-]{43}\b"),
+    ("twilio_key", r"\bSK[0-9a-f]{32}\b"),
+    ("azure_storage_key", r"(?i)\bAccountKey=[A-Za-z0-9+/]{80,}={0,2}"),
+    ("netrc_password", r"(?i)^\s*machine\s+\S+\s+login\s+\S+\s+password\s+\S+"),
 ]
 PII_RULES = [
     ("email_address", r"\b[A-Za-z0-9._%+\-]+@[A-Za-z0-9.\-]+\.[A-Za-z]{2,}\b"),
@@ -64,6 +75,7 @@ PII_RULES = [
 PLACEHOLDER = re.compile(r"(?i)^(?:x{4,}|\*{3,}|<[^>]+>|\$\{?[A-Z_]+\}?|changeme|example|your[_\-]?\w*|dummy|placeholder|redacted|none|null|test(?:ing)?)$")
 EMAIL_OK = re.compile(r"(?i)@(?:example\.(?:com|org|net)|anthropic\.com|users\.noreply\.github\.com)$")
 COMPILED = [(n, re.compile(p), "secret") for n, p in SECRET_RULES] + [(n, re.compile(p), "personal_data") for n, p in PII_RULES]
+DETECTORS_ENABLED = True  # second, independent layer (fmae_detect); off only for corpus comparisons
 
 # ---------------------------------------------------------------- limits
 DEFAULT_LIMITS = {
@@ -100,7 +112,15 @@ def scan_lines(lines, rel: str, allow: list, where: str = "") -> list:
                     continue
                 if any(a.get("path") == rel and a.get("rule") == name and a.get("line") in (None, ln) for a in allow):
                     continue
-                f = {"path": rel, "line": ln, "rule": name, "kind": kind, "sample": mask(val)}
+                f = {"path": rel, "line": ln, "rule": name, "kind": kind, "sample": mask(val), "layer": "regex"}
+                if where:
+                    f["location"] = where
+                found.append(f)
+        if DETECTORS_ENABLED:
+            for name, kind, val in D.detect_line(line):
+                if any(a.get("path") == rel and a.get("rule") == name and a.get("line") in (None, ln) for a in allow):
+                    continue
+                f = {"path": rel, "line": ln, "rule": name, "kind": kind, "sample": mask(val), "layer": "independent"}
                 if where:
                     f["location"] = where
                 found.append(f)
