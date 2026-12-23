@@ -118,7 +118,7 @@ function createServer(env: Env) {
         expires_at: decision.expiresAt
       });
       return result({
-        ...saved,
+        approval: saved,
         execution_performed: false,
         next_step: "The downstream executor must call fox_consume_approval with this exact request_id, action, resource, scope, commit_sha and policy_version immediately before acting."
       });
