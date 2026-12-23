@@ -75,7 +75,7 @@ export function evaluateApproval(input: ApprovalInput, context: PolicyContext): 
   if (!ROUTINE_ACTIONS.includes(input.action as RoutineAction)) {
     return deny("Action is reserved or not explicitly included in routine delegation.");
   }
-  if (input.action === "create_isolated_branch" || input.action === "edit_documentation") {
+  if (["create_isolated_branch", "edit_documentation", "create_draft_pr"].includes(input.action)) {
     const branch = input.resource.branch ?? "";
     if (!branch.startsWith(context.branchPrefix)) {
       return deny("Branch is outside the isolated delegated branch namespace.");
