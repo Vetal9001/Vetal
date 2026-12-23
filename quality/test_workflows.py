@@ -47,6 +47,7 @@ class WorkflowTests(unittest.TestCase):
         self.assertIn("python3 quality/base_gate.py --verify-tests --head-sha", text)
         self.assertIn("python3 quality/policy.py --register /tmp/head.json --base-register", text)
         self.assertIn("HEAD_REPO:", text)
+        self.assertNotIn("--depth=1", text)
         self.assertNotIn("permissions:\n  contents: write", text)
         self.assertNotIn("GITHUB_TOKEN", text.split("      - name: Verify the exact PR head passed")[0])
 
