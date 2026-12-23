@@ -219,7 +219,7 @@
         "audit/FOX-MASTER-QUALITY-001/R5.2/D1_TEST_PROTOCOL.md",
         "audit/FOX-MASTER-QUALITY-001/R5.2/TEST_MATRIX.md"
       ],
-      "remaining_risks": "Counted in emulation (a batch is one call): idle 12, publishing 5 drafts 52, backlog of 20 updates 134. The earlier figure 87 counted batch statements and was wrong. Real D1 not run. Desk code not changed.",
+      "remaining_risks": "Real Cloudflare D1 and production Worker were not tested. The hard 45-call guard and cron caps are present only in the unmerged R5.2 branch; production remains on d259a10. Owner approval is required for isolated remote D1 validation.",
       "residual_risk": "Local emulated D1 and workerd/local-D1 tests pass. Real Cloudflare D1 and production Worker were not tested; production remains on d259a10. Owner approval is required for isolated remote D1 validation."
     },
     {
@@ -241,7 +241,7 @@
         "audit/FOX-MASTER-QUALITY-001/R5.2/GATE_LIMITS.md",
         "audit/FOX-MASTER-QUALITY-001/R5.2/TEST_MATRIX.md"
       ],
-      "remaining_risks": "Default branch is unprotected, so the gate is advisory. Under pull_request the change runs its own workflow file; release-gate-base.yml works only once on the default branch.",
+      "remaining_risks": "The trusted workflow and its verifier are present in draft PR #15, but the workflow has not executed from the default branch. Master remains unprotected, so the gate is advisory until owner-approved installation and required status checks.",
       "residual_risk": "Trusted gate code and tests are present in draft PR #15, but release-gate-base.yml has not executed from the default branch and master is unprotected. Do not close until installed on default branch and required status checks are enforced."
     }
   ]
