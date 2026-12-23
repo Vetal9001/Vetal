@@ -20,7 +20,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 12
     steps:
-      - name: Verify trusted CI workflow and exact head SHA
+      - name: Verify trusted CI workflow and exact PR head SHA
         env:
           GH_TOKEN: ${{ github.token }}
           REPOSITORY: ${{ github.repository }}
@@ -32,7 +32,7 @@ jobs:
 
           repo = os.environ["REPOSITORY"]
           sha = os.environ["HEAD_SHA"]
-          pr_number = os.environ["PR_NUMBER"]
+          pr_number = int(os.environ["PR_NUMBER"])
           token = os.environ["GH_TOKEN"]
           api = "https://api.github.com"
           headers = {
@@ -47,7 +47,7 @@ jobs:
               with urllib.request.urlopen(req, timeout=20) as response:
                   return json.load(response)
 
-          # Reject edits, deletions, and renames of either trusted workflow.
+          # Workflow changes require a separate owner-reviewed path.
           files = set()
           page = 1
           while True:
@@ -60,13 +60,12 @@ jobs:
               if len(data) < 100:
                   break
               page += 1
-          protected = {
-              ".github/workflows/fox-media-ci.yml",
-              ".github/workflows/fox-watchdog-gate.yml",
-          }
-          changed = sorted(protected.intersection(files))
-          if changed:
-              print("FAIL: trusted CI definitions changed in this PR: " + ", ".join(changed))
+          changed_workflows = sorted(
+              path for path in files
+              if path.startswith(".github/workflows/")
+          )
+          if changed_workflows:
+              print("FAIL: workflow changes require separate owner review: " + ", ".join(changed_workflows))
               sys.exit(1)
 
           query = urllib.parse.urlencode({
@@ -80,21 +79,26 @@ jobs:
               runs = get(path).get("workflow_runs", [])
               exact = [
                   run for run in runs
-                  if run.get("head_sha") == sha and run.get("event") == "pull_request"
+                  if run.get("head_sha") == sha
+                  and run.get("event") == "pull_request"
+                  and any(
+                      associated_pr.get("number") == pr_number
+                      for associated_pr in run.get("pull_requests", [])
+                  )
               ]
               if exact:
                   run = max(exact, key=lambda item: item.get("run_number", 0))
                   status = run.get("status")
                   conclusion = run.get("conclusion")
-                  print(f"CI run {run.get('id')} for {sha}: {status}/{conclusion}")
+                  print(f"CI run {run.get('id')} for PR #{pr_number} at {sha}: {status}/{conclusion}")
                   if status == "completed":
                       if conclusion == "success":
-                          print("PASS: exact PR head SHA passed FOX MEDIA CI.")
+                          print("PASS: this PR's exact head SHA passed FOX MEDIA CI.")
                           sys.exit(0)
-                      print("FAIL: FOX MEDIA CI did not succeed.")
+                      print("FAIL: FOX MEDIA CI did not succeed for this PR.")
                       sys.exit(1)
               time.sleep(20)
 
-          print("FAIL: no completed FOX MEDIA CI run for the exact PR head SHA.")
+          print("FAIL: no completed FOX MEDIA CI run for this PR's exact head SHA.")
           sys.exit(1)
           PY
