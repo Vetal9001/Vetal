@@ -64,7 +64,7 @@ class RobocopIntegrationTests(unittest.TestCase):
         # Resource score remains primary; benchmark tie-break is deterministic.
         choices = [snapshot("worker-a", 100), snapshot("worker-b", 100)]
         plan = self.control.dispatch("task-1", request, choices, now=100, benchmarks=samples)
-        self.assertIn(next(iter(plan)), {"worker-a", "worker-b"})
+        self.assertEqual(plan, {"worker-b": ["chunk-1"]})
 
     def test_watchdog_failures_feed_repair_proposals_without_applying_them(self):
         self.control.record_watchdog_failures(["x", "y", "z"], now=100)
