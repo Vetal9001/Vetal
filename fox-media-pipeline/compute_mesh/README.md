@@ -36,6 +36,7 @@ The scheduler does not treat provider discovery as authorization. All example ad
 - The default worker lease TTL is 30 seconds. A worker should send a heartbeat at least every 10 seconds (one third of the TTL is the operational target).
 - Heartbeats renew only a still-live lease with the exact task ID, lease token, and worker/provider ID. Expired or mismatched leases cannot be revived.
 - The coordinator must call `ComputeMesh.reconcile_expired_leases()` on a short watchdog interval (recommended every 5 seconds). The sweep restores persisted task snapshots, expires leases, records provider failure, and leaves completed chunks intact for the next eligible provider.
+- The current package does not start a background loop by itself; the future ROBOCOP service must own this polling loop and keep it alive under a supervisor.
 - These are local coordinator primitives and deterministic tests, not a hosted always-on watchdog. Actual failover latency also includes the watchdog polling interval, provider eligibility checks, and worker startup time.
 
 ## Current limitations — important
