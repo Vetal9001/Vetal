@@ -85,7 +85,7 @@ class CloudflareWorkersAIAdapter:
         text = _validate_text(text)
         if not re.fullmatch(r"[a-f0-9]{32}", self.account_id):
             raise AdapterBlocked("Cloudflare account ID is missing or malformed")
-        if not self.model_id or self.model_id not in self.free_model_allowlist:
+        if not re.fullmatch(r"@cf/[A-Za-z0-9_./-]+", self.model_id) or self.model_id not in self.free_model_allowlist:
             raise AdapterBlocked("model is not on the explicitly reviewed free-model allowlist")
         if not token or not token.strip():
             raise AdapterBlocked("Cloudflare credential is unavailable")
@@ -98,7 +98,10 @@ class CloudflareWorkersAIAdapter:
         headers = {"Authorization": f"Bearer {token}", "Content-Type": "application/json"}
         payload = {"messages": [{"role": "user", "content": text}]}
         self._requests += 1
-        result = self.transport(url, headers, payload, self.timeout_seconds)
+        try:
+            result = self.transport(url, headers, payload, self.timeout_seconds)
+        except Exception as exc:
+            raise AdapterBlocked("Cloudflare request failed; provider details and credentials were suppressed") from None
         return ProviderResponse("cloudflare_workers_ai", "RESPONSE_RECEIVED", result)
 
 
@@ -116,7 +119,7 @@ class HuggingFaceZeroGPUAdapter:
         self.timeout_seconds = timeout_seconds
         self._requests = 0
 
-    def infer(self, text: str, token: str | None = None) -> ProviderResponse:
+    def infer(self, text: str) -> ProviderResponse:
         _gate(self.approval, self._requests)
         text = _validate_text(text)
         if not re.fullmatch(r"[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+", self.space):
@@ -127,7 +130,10 @@ class HuggingFaceZeroGPUAdapter:
             raise AdapterBlocked("no approved Gradio client is configured")
         if not 1 <= self.timeout_seconds <= 20:
             raise AdapterBlocked("timeout must be between 1 and 20 seconds")
-        # A token is optional for public Spaces and is passed only by the host invoker.
+        # Public Space only: private authentication is deliberately not implemented.
         self._requests += 1
-        result = self.invoker(self.space, self.api_name, text, self.timeout_seconds)
+        try:
+            result = self.invoker(self.space, self.api_name, text, self.timeout_seconds)
+        except Exception:
+            raise AdapterBlocked("Hugging Face request failed; provider details were suppressed") from None
         return ProviderResponse("huggingface_zerogpu", "RESPONSE_RECEIVED", result)
