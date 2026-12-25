@@ -34,7 +34,7 @@ class ProviderSmokeContractTests(unittest.TestCase):
         payload = self.valid_attestation()
         payload["gpu_name"] = "NVIDIA\n[spoof](https://example.invalid)"
         gpu, _ = smoke.validate_hf_attestation(payload)
-        self.assertNotIn("\\n", gpu)
+        self.assertNotIn("\n", gpu)
         self.assertNotIn("[", gpu)
         self.assertNotIn("]", gpu)
 
