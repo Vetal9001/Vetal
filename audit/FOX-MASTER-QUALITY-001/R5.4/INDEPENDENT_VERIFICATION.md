@@ -87,3 +87,18 @@ The full FOX quality suite for R5.4 head `84072723d9012a84a36dec15e0bbe481a7b4a7
 ## Base synchronization (25.12.2026)
 
 PR #17 was based on R5.3 commit `af62dbd`, while its base branch has advanced to `3b65cf5` (three additional commits: isolated real-D1 evidence, real-Telegram test evidence and owner-enabled secret scanning / scorecard update). The R5.4 changes are carried forward onto that current base in a merge commit. The earlier PR #17 CI run `51281464282` tested the pre-synchronization head and is not evidence for the synchronized head. Fresh exact-head CI is required; results will be appended only after GitHub reports completion.
+
+
+## Evidence correction after R5.3 base synchronization (25.12.2026)
+
+The earlier list of owner-controlled / externally unverified items above is historical and is superseded for the following checks by the newer R5.3 base commit `3b65cf5`:
+
+- **Real Cloudflare D1:** a separate EU test database and Worker were exercised for 54/54 concurrency rounds; maximum observed D1 API calls per invocation was 23. The test database and Worker were deleted afterward. This is executor evidence, not an independent replication. Higher loads and recovery after killing a process remain untested.
+- **Real Telegram:** one successful publication was made by the owner through the test bot and test Worker to the owner-selected test channel; the six-row audit chain verified. Telegram refusal, timeout, retry, duplicate confirmation, media and future scheduling remain untested.
+- **Default-branch protection:** ruleset `protect-master` is active and requires PRs, blocks deletion and force-push, with no bypass actors. It currently requires zero approvals and no status checks; therefore it does not yet enforce the trusted gate.
+- **Secret scanning:** enabled by the owner; push protection remains off.
+- **Production:** still runs `d259a10`; no R5 deployment or migration is authorized or performed.
+- **QB-03:** the SSHSIG implementation has 33/33 tests with generated keys, but no real owner public key is enrolled and no possession challenge has been completed.
+- **QB-05:** the inventory still identifies 183 project code files, only 12 byte-identical in Git. Publishing the remaining code into the public repository remains owner-controlled.
+
+The current R5.3 scorecard is 57/100 self-assessed and 42/100 evidence-confirmed. Seven P1 findings remain open for release-gate purposes: FQ-01, QB-01, QB-02, QB-03, QB-04, QB-05 and FQ-07. The gate's failure while these remain unresolved is expected and must not be reported as a component-test failure.
