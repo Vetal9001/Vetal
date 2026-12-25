@@ -59,7 +59,7 @@ def _validate_text(text: str) -> str:
         raise AdapterBlocked("input must be non-empty text")
     if len(text) > 2000:
         raise AdapterBlocked("synthetic input exceeds 2000 characters")
-    if re.search(r"(?i)(api[_-]?key|token|password|secret)\\s*[:=]", text):
+    if re.search(r"(?i)(api[_-]?key|token|password|secret)\s*[:=]", text):
         raise AdapterBlocked("input resembles a credential")
     return text
 
