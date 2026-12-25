@@ -82,11 +82,12 @@ Budget: **0 EUR**. Providers requiring payment methods, trial credits, overage e
 Workflow: `.github/workflows/robocop-provider-smoke.yml`; runner: `.github/scripts/fox_provider_smoke.py`.
 
 - Manual `workflow_dispatch` only. No push, pull-request, schedule, or automatic trigger.
-- Exactly one provider per run, one synthetic public-text inference, no retry/resubmission, strict timeouts, 3-minute job ceiling.
-- Cloudflare uses the currently documented `@cf/zai-org/glm-4.7-flash` chat-message schema. The retired `@cf/meta/llama-3.1-8b-instruct` model is deliberately not used.
-- Hugging Face requires an exact owner-selected public Space slug, exact `.hf.space` host, and documented Gradio API name. The runner fails closed unless Space metadata includes a ZeroGPU tag.
-- Credentials are read only from GitHub Actions secrets and are never printed. Only sanitized status, HTTP result, latency, and limited usage metadata are emitted.
+- Exactly one provider per run, one synthetic public-text request, no retry/resubmission, strict timeouts, 3-minute job ceiling.
+- **Hugging Face now requires real CUDA attestation**, not merely an HTTP 200 or Gradio `complete` event. The selected Space must implement `/robocop_gpu_attestation` using the included `providers/hf_zerogpu_attestation_space.py` template. The runner validates `device=cuda`, CUDA availability, GPU name, synchronized GPU runtime <=20 seconds, challenge and checksum. This is a benchmark template only; it is not deployed to Hugging Face.
+- Cloudflare uses `@cf/zai-org/glm-4.7-flash` and validates the exact synthetic completion. Its API response confirms hosted model inference, **not the exact GPU device used**; the result is explicitly labeled `GPU_DEVICE_UNATTESTED`.
+- Hugging Face requires an exact owner-selected public Space slug, exact `.hf.space` host, and ZeroGPU metadata tag. The workflow pins the API name to `/robocop_gpu_attestation`.
+- Credentials are read only from GitHub Actions secrets and are never printed. The workflow emits a compact GitHub Actions summary with sanitized status, latency, and evidence.
 - The manual confirmation input must affirm Free-plan/no-billing/no-overage status. This is an owner assertion; the workflow cannot independently inspect account billing settings.
 - Required repository secrets: `CLOUDFLARE_ACCOUNT_ID`, `CLOUDFLARE_API_TOKEN`, and `HF_TOKEN`. Add only through GitHub repository Settings → Secrets and variables → Actions; never paste credentials into chat or commit them.
-- Hugging Face inputs must come from the selected Space's own “Use via API” documentation. The HF token is used to apply the account's Free quota; no paid credits or fallback are intended.
-- The workflow has been added to the feature branch but has **not** been dispatched. No live request, quota consumption, provider activation, merge, or deployment has occurred. GitHub connector access available to this session does not include adding repository secrets or dispatching a workflow.
+- No live provider request, quota consumption, provider activation, merge, or deployment has occurred. GitHub connector access available to this session does not include adding repository secrets or dispatching a workflow.
+
