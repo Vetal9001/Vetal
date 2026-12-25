@@ -40,16 +40,18 @@ class RobocopIntelligence:
             self.mesh._persist_task(task)
             return {}
         authorized = frozenset(choice.provider_id for choice in resource_choices)
+        task = self.mesh.tasks[task_id]
         bench_scores = rank_benchmarks(
-            benchmarks, task_id, now, authorized_provider_ids=authorized
+            benchmarks, task.workload.value, now, authorized_provider_ids=authorized
         )
         bench_order = {item.provider_id: index for index, item in enumerate(bench_scores)}
-        resource_order = {item.provider_id: index for index, item in enumerate(resource_choices)}
+        resource_score = {item.provider_id: item.score for item in resource_choices}
         preferred = tuple(sorted(
             authorized,
             key=lambda provider_id: (
-                resource_order[provider_id],
+                resource_score[provider_id],
                 bench_order.get(provider_id, len(bench_order)),
+                provider_id,
             ),
         ))
         return self.mesh.dispatch_plan(task_id, preferred_provider_ids=preferred)
