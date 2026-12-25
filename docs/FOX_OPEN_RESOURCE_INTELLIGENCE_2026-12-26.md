@@ -21,7 +21,7 @@ A successful HTTP/API test proves endpoint availability and schema compatibility
 | Candidate | Class | Free capability / constraint | ROBOCOP decision |
 |---|---|---|---|
 | Hugging Face Spaces ZeroGPU | Shared GPU for Gradio Space functions | Free account quota is 5 GPU minutes/day; quota resets 24h after first GPU use. Free personal accounts in good standing (verified email, account older than 30 days) may host up to 2 ZeroGPU Spaces. Gradio-only compatibility. Not a persistent generic worker. | **BEST GPU EXPERIMENT CANDIDATE**; one short synthetic CUDA attestation at a time. Never use paid credits. |
-| Cloudflare Workers AI | Hosted model inference | Workers Free includes 10,000 Neurons/day. On Workers Free, exceeding the free allocation fails; Paid plan charges above the included allocation. Some models require a paid billing method. No arbitrary CUDA/Blender worker. | **INFERENCE CANDIDATE**; use only verified Workers Free model routes and one-shot synthetic tests. |
+| Cloudflare Workers AI | Hosted model inference | Workers Free includes 10,000 Neurons/day. On Workers Free, exceeding the free allocation fails; Paid plan charges above the included allocation. Some models require a paid billing method. Cloudflare's model changelog explicitly lists `@cf/zai-org/glm-4.7-flash` among models available on Workers Free. No arbitrary CUDA/Blender worker. | **INFERENCE CANDIDATE**; selected model is documented Free-eligible, but account plan/quota still need owner verification. One-shot synthetic test only. |
 | NVIDIA NIM API Catalog | Hosted model inference | NVIDIA Developer Program provides free API access for prototyping; model limits vary. Downloadable NIM containers require user-supplied GPU infrastructure. Production use of downloadable NIM requires NVIDIA AI Enterprise licensing. | **INFERENCE / PROTOTYPE ONLY**; not remote general GPU capacity. |
 | Google Colab Free | Interactive notebook compute | GPU availability is dynamic and not guaranteed. Free managed runtimes prohibit distributed-computing workers and remote-control/web-service patterns. | **BLOCKED FOR MESH WORKERS**; may be used only for compliant interactive experiments, not autonomous ROBOCOP workers. |
 | Eurostat REST API | Public data API | Free programmatic access to official EU statistics and metadata; REST/JSON-stat and SDMX interfaces. | **APPROVED DATA SOURCE**; public GET smoke test, no credentials. |
@@ -34,6 +34,7 @@ A successful HTTP/API test proves endpoint availability and schema compatibility
 - Hugging Face ZeroGPU: https://huggingface.co/docs/hub/spaces-zerogpu
 - Hugging Face pricing / hardware: https://huggingface.co/pricing
 - Cloudflare Workers AI pricing: https://developers.cloudflare.com/workers-ai/platform/pricing/
+- Cloudflare Workers Free model eligibility: https://developers.cloudflare.com/changelog/post/2026-07-28-models-require-workers-paid/
 - Cloudflare REST API: https://developers.cloudflare.com/workers-ai/get-started/rest-api/
 - NVIDIA NIM FAQ: https://docs.api.nvidia.com/nim/docs/product
 - NVIDIA NIM run anywhere / licensing: https://docs.api.nvidia.com/nim/docs/run-anywhere
