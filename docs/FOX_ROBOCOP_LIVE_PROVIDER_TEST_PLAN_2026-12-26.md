@@ -1,0 +1,102 @@
+# ROBOCOP — Live Provider Test Plan (2026-12-26)
+
+Status: DESIGN ONLY — no credentials used, no account changes, no deployment, no provider calls, no assets uploaded.
+Budget: EUR 0. Provider activation: NOT AUTHORIZED. Production use: NOT AUTHORIZED.
+
+## 1. Confirmed account tiers
+
+- Hugging Face: owner reports Free.
+- Cloudflare: owner reports Workers Free.
+
+## 2. Provider capability boundaries
+
+### Hugging Face ZeroGPU
+- Free-account daily ZeroGPU quota is 5 GPU minutes; quota resets 24 hours after first GPU use.
+- Existing ZeroGPU Spaces can be used for free. Free personal accounts in good standing (verified email and account older than 30 days) may host up to two ZeroGPU Spaces.
+- ZeroGPU is a dynamic GPU allocation mechanism for Spaces, not a general-purpose remote worker API. It is Gradio-SDK based; GPU work must be inside `@spaces.GPU` functions.
+- Suitable test: one short, public/synthetic AI-inference request against an owner-controlled test Space, if/when explicitly approved and a supported endpoint is available.
+- Not suitable: arbitrary Blender rendering, unrestricted shell jobs, durable background workers, private NOCT assets, or claims of persistent GPU capacity.
+- Hard test cap: one invocation, target <= 20 seconds effective GPU time; stop after first quota/queue/auth error. Never attempt to consume the full daily quota.
+
+Official documentation: https://huggingface.co/docs/hub/spaces-zerogpu
+
+### Cloudflare Workers AI
+- Workers Free includes 10,000 Neurons per UTC day at no charge. When the Free allocation is exceeded, further operations fail; there is no Free-plan paid overage. Workers Paid charges for usage above the free allocation.
+- Some models require a paid billing method / Workers Paid. Those models are excluded, even if they appear in the model catalog.
+- Workers AI is serverless model inference, not a general-purpose Blender/GPU worker or persistent VM.
+- Suitable test: one small text-inference request using a model whose current model page explicitly permits Workers Free.
+- Not suitable: arbitrary Blender rendering, persistent worker heartbeat, long-running background execution, or private asset processing.
+- Hard test cap: one request, stop after first billing/plan/limit error. Never upgrade plan or add credits.
+
+Official documentation:
+- https://developers.cloudflare.com/workers-ai/platform/pricing/
+- https://developers.cloudflare.com/workers-ai/platform/limits/
+- https://developers.cloudflare.com/workers-ai/models/
+
+## 3. Correct ROBOCOP architecture
+
+Treat these as two separate AI-inference adapters, not two interchangeable compute workers:
+- `huggingface_zerogpu_inference`: short-lived Space invocation, quota-aware, best-effort.
+- `cloudflare_workers_ai_inference`: serverless inference, daily Neuron budget.
+
+Do not advertise either as a Blender render node. Do not combine their GPU memory or represent them as one GPU pool. Cross-provider failover is valid only for a task with a common request/response contract and only after both adapters independently pass owner, terms, billing, automation, data-classification, quota and artifact checks.
+
+## 4. Test sequence
+
+### Gate A — static validation (no network, no credentials)
+- Validate adapter schemas and provider registry.
+- Verify Free plan policy rejects any model marked paid-only.
+- Verify missing/unknown billing mode, quota, terms, automation permission, or commercial permission blocks dispatch.
+- Verify credentials are read only from process environment / platform secret store and never logged or serialized.
+- Verify request payloads contain synthetic public text only; reject file paths, binary assets, and private-data classifications.
+- Verify retry policy is bounded; no automatic retry after quota, billing, auth, or terms errors.
+
+### Gate B — connectivity preflight (read-only)
+- Hugging Face: confirm the chosen Space is public/owner-controlled, ZeroGPU hardware is configured, Gradio API contract is documented, and no secret is needed in logs.
+- Cloudflare: verify account plan is Free and the chosen model is Free-eligible. Do not deploy a Worker or change account settings during preflight.
+- If the required metadata cannot be verified through supported official interfaces, mark provider BLOCKED_UNKNOWN; do not infer availability.
+
+### Gate C — single-request smoke test (requires separate owner authorization)
+- Use only a disposable synthetic prompt such as: "Return exactly: ROBOCOP_PROVIDER_TEST_OK".
+- One request per provider; no concurrency, no file upload, no retry loop, no automatic fallback.
+- Record provider/model identifier, UTC timestamp, latency, HTTP/result status, quota before/after if officially exposed, and output hash. Never record tokens or full account identifiers.
+- Immediately stop on any indication of payment method requirement, paid plan, prepaid credits, overage, unexpected charge, policy restriction, or unavailable quota.
+- Do not use any generated result in production.
+
+### Gate D — bounded failover test (requires separate owner authorization)
+- Only after both Gate C tests pass and both providers have a matching inference contract.
+- Simulate provider A returning a transient availability error using a local test double first.
+- Then perform at most one live primary request and one live secondary request, each within its own quota and no-retry budget.
+- Verify idempotency, output validation, audit events, and no repeated paid/billable request.
+- Do not call a live provider to simulate a crash; local fault injection is sufficient.
+
+## 5. Required implementation before any live request
+
+- Separate provider adapters with strict allowlisted model IDs.
+- Provider-specific free-plan capability checks and a denylist for paid-only models.
+- Quota snapshot interface with UNKNOWN treated as BLOCKED.
+- Per-provider daily request ceiling and circuit breaker.
+- Secret redaction in logs, errors, traces and audit events.
+- Explicit task data classification; public synthetic payload only.
+- No generic URL fetcher, private API reverse engineering, account creation, plan upgrade, billing mutation, or upload workflow.
+- Default configuration remains disabled. No auto-enable after discovery.
+
+## 6. Current blockers
+
+1. No connected Cloudflare or Hugging Face account connector is available to this session; no tokens or account state can be read.
+2. No live adapter exists in the current ROBOCOP branch; current scheduler is local and provider-agnostic only.
+3. Hugging Face test requires a supported Space endpoint. A generic ZeroGPU quota does not itself provide a callable worker.
+4. Cloudflare test requires a Free-eligible model and an account-scoped API credential supplied through an approved secret mechanism.
+5. The public documentation does not by itself establish the account's live quota, current model eligibility, or owner-specific billing state.
+
+## 7. Owner action required for live execution
+
+No action is required for static design and local CI tests.
+
+Before any live request, owner must explicitly approve:
+- the exact Hugging Face Space / Cloudflare model to be called;
+- one synthetic public-text request per provider;
+- the official credential handoff mechanism (never paste secrets into chat);
+- the maximum request count and quota cap.
+
+Until then: adapters disabled, no provider calls, no account changes, no deployment, no production access.
