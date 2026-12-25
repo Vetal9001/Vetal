@@ -67,3 +67,12 @@ Provider review: see `docs/FOX_COMPUTE_PROVIDER_REVIEW_2026-12-21.md`. Kaggle is
 ## Current release gate
 
 Budget: **0 EUR**. Providers requiring payment methods, trial credits, overage exposure, unapproved third-party processing, or unverified terms remain blocked. Keep PR #11 in **DRAFT**. Do not merge, deploy, activate providers, upload private assets, or change billing/access settings without separate owner approval.
+
+## Opt-in inference adapter boundary (offline-tested only)
+
+`provider_adapters.py` contains narrowly scoped Cloudflare Workers AI and Hugging Face ZeroGPU adapters. Both default to disabled and require explicit owner approval, reviewed terms, verified free-tier status, verified absence of a payment method, verified no-overage behavior, public synthetic text, and a one-request ceiling. The adapters have no built-in HTTP client; a host must inject a transport/invoker. Exceptions are sanitized so credentials/provider response details are not echoed.
+
+- Cloudflare uses the documented account-scoped Workers AI route and requires an explicit reviewed free-model allowlist. No model is pre-approved or assumed free.
+- Hugging Face requires an exact owner-selected public Space slug and its documented Gradio `api_name`; private Space authentication and generic ZeroGPU endpoints are deliberately unsupported.
+- These are inference adapters only, not Blender workers, persistent compute nodes, or pooled GPU capacity.
+- Offline tests use fake transports and make no provider requests. Live execution remains blocked until provider-specific account state, Space/model selection, official secret handling, and separate owner approval are established.
