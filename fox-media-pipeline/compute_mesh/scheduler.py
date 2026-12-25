@@ -14,7 +14,7 @@ class ComputeMesh:
     tasks: dict[str, Task] = field(default_factory=dict)
     audit_log: list[dict[str, str]] = field(default_factory=list)
     state_store: StateStore | None = None
-    lease_ttl_seconds: int = 45
+    lease_ttl_seconds: int = 30
 
     def register_provider(self, provider: Provider) -> None:
         if not provider.provider_id or provider.provider_id in self.providers:
