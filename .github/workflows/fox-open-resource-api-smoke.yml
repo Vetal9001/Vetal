@@ -6,6 +6,8 @@ on:
       - "fox-media/compute-mesh-blueprint-2026-12-21"
     paths:
       - ".github/scripts/fox_open_resource_api_smoke.py"
+      - ".github/scripts/fox_provider_smoke.py"
+      - "fox-media-pipeline/compute_mesh/tests/test_provider_smoke_contract.py"
       - ".github/workflows/fox-open-resource-api-smoke.yml"
       - "docs/FOX_OPEN_RESOURCE_INTELLIGENCE_2026-12-26.md"
   workflow_dispatch:
@@ -28,5 +30,9 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.11"
+      - name: Validate provider smoke runner syntax and offline contracts
+        run: |
+          python -m py_compile .github/scripts/fox_provider_smoke.py .github/scripts/fox_open_resource_api_smoke.py
+          python -m unittest discover -s fox-media-pipeline/compute_mesh/tests -p "test_provider_smoke_contract.py" -v
       - name: Run bounded public API checks (no credentials)
         run: python .github/scripts/fox_open_resource_api_smoke.py
