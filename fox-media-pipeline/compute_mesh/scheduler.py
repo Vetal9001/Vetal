@@ -51,7 +51,9 @@ class ComputeMesh:
                 eligible.append(provider)
         return sorted(eligible, key=lambda item: (item.priority, item.provider_id))
 
-    def dispatch_plan(self, task_id: str) -> dict[str, list[str]]:
+    def dispatch_plan(
+        self, task_id: str, preferred_provider_ids: tuple[str, ...] | None = None
+    ) -> dict[str, list[str]]:
         task = self.tasks[task_id]
         if task.state in (TaskState.SUCCEEDED, TaskState.FAILED_FINAL, TaskState.CANCELLED):
             return {}
@@ -70,6 +72,12 @@ class ComputeMesh:
             self._persist_task(task)
             return {}
         candidates = self.eligible_providers(task)
+        if preferred_provider_ids is not None:
+            preference = {provider_id: index for index, provider_id in enumerate(preferred_provider_ids)}
+            candidates = sorted(
+                (provider for provider in candidates if provider.provider_id in preference),
+                key=lambda provider: preference[provider.provider_id],
+            )
         if not candidates:
             task.state = TaskState.BLOCKED_COST
             task.blocked_reason = "no provider passed the fail-closed cost and policy checks"
