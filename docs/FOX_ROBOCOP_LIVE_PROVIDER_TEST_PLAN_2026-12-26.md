@@ -132,3 +132,12 @@ These measurements are a single-run availability snapshot, not an SLA, throughpu
 - The owner still must create/deploy the Space once from the included template, because this session has no Hugging Face write connector and cannot deploy it.
 - Cloudflare still requires `CLOUDFLARE_ACCOUNT_ID` and `CLOUDFLARE_API_TOKEN` in GitHub Actions Secrets. The connected GitHub integration can read repository files and workflow results but cannot write repository secrets or dispatch the provider workflow.
 - Public data API smoke run is separate from the provider smoke workflow and does not authorize or consume HF GPU minutes / Cloudflare Neurons.
+
+
+## 11. Current verification after public-HF smoke hardening
+
+- Public ZeroGPU runner now accepts unauthenticated access only for a Space whose Hub metadata explicitly reports `private=false`; optional HF token support remains available but is not required for public Spaces.
+- Current public API workflow run: https://github.com/Vetal9001/Vetal/actions/runs/51866184728 — **SUCCESS**.
+- In the same run: Python syntax validation PASS; **8/8** offline provider contract tests PASS; public API checks **3/3 PASS** (Eurostat, NASA Images API, Hugging Face datasets).
+- Compute Mesh core workflow after provider-runner changes: **84 tests PASS**; Blender wrapper workflow: SUCCESS.
+- Cloudflare's official model changelog lists `@cf/zai-org/glm-4.7-flash` as available on Workers Free. This validates model eligibility in general, not this account's live plan/quota/billing state: https://developers.cloudflare.com/changelog/post/2026-07-28-models-require-workers-paid/
