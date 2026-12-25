@@ -100,3 +100,12 @@ Before any live request, owner must explicitly approve:
 - the maximum request count and quota cap.
 
 Until then: adapters disabled, no provider calls, no account changes, no deployment, no production access.
+
+## 8. Evidence corrections applied in PR #11
+
+- Hugging Face smoke no longer treats a successful queue submission or Gradio completion event as GPU proof. It requires the exact `/robocop_gpu_attestation` contract and validates CUDA device, GPU name, synchronized CUDA workload duration (maximum 20 seconds), challenge, and checksum.
+- Added an owner-deployable ZeroGPU Space template at `fox-media-pipeline/compute_mesh/providers/hf_zerogpu_attestation_space.py`. It is source only; it has not been uploaded or deployed.
+- Cloudflare smoke now validates the exact expected model completion instead of merely checking that a result object exists. Cloudflare's response does not expose per-request GPU device telemetry, so a pass is labeled hosted inference confirmed / GPU device unattested.
+- The smoke runner writes a compact sanitized GitHub Actions job summary. No raw provider response, credential, or full account identifier is included.
+- Offline contract tests cover CUDA attestation rejection cases and Gradio completion parsing.
+- These changes improve evidence quality but do not themselves establish live provider availability, account billing state, free quota, or successful remote execution. Gate C remains blocked until the owner selects the existing HF Space, provides the exact approved secret configuration through GitHub's official UI, and separately authorizes one request per provider.
