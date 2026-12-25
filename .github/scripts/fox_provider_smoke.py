@@ -121,6 +121,22 @@ def _complete_payload(stream: str):
     raise SmokeError("hf_completion_payload_missing_or_invalid")
 
 
+def validate_hf_attestation(payload: object) -> tuple[str, float]:
+    if not isinstance(payload, dict):
+        raise SmokeError("hf_gpu_attestation_not_json")
+    gpu_name = payload.get("gpu_name")
+    runtime_ms = payload.get("gpu_runtime_ms")
+    checksum = payload.get("checksum")
+    if (payload.get("status") != "PASS" or payload.get("device") != "cuda"
+            or payload.get("cuda_available") is not True
+            or not isinstance(gpu_name, str) or not gpu_name.strip()
+            or not isinstance(runtime_ms, (int, float)) or not 0 < runtime_ms <= 20_000
+            or not isinstance(checksum, (int, float))
+            or payload.get("challenge") != EXPECTED):
+        raise SmokeError("hf_real_cuda_attestation_failed")
+    return gpu_name[:120], float(runtime_ms)
+
+
 def huggingface():
     slug = os.environ.get("HF_SPACE_SLUG", "")
     host = os.environ.get("HF_SPACE_HOST", "")
@@ -170,18 +186,7 @@ def huggingface():
     payload = _complete_payload(stream)
     if isinstance(payload, list) and len(payload) == 1:
         payload = payload[0]
-    if not isinstance(payload, dict):
-        raise SmokeError("hf_gpu_attestation_not_json")
-    gpu_name = payload.get("gpu_name")
-    runtime_ms = payload.get("gpu_runtime_ms")
-    checksum = payload.get("checksum")
-    if (payload.get("status") != "PASS" or payload.get("device") != "cuda"
-            or payload.get("cuda_available") is not True
-            or not isinstance(gpu_name, str) or not gpu_name.strip()
-            or not isinstance(runtime_ms, (int, float)) or not 0 < runtime_ms <= 20_000
-            or not isinstance(checksum, (int, float))
-            or payload.get("challenge") != EXPECTED):
-        raise SmokeError("hf_real_cuda_attestation_failed")
+    gpu_name, runtime_ms = validate_hf_attestation(payload)
 
     emit({
         "provider": "huggingface_zerogpu", "status": "PASS",
