@@ -1,0 +1,32 @@
+name: FOX ROBOCOP — Open Resource public API smoke
+
+on:
+  push:
+    branches:
+      - "fox-media/compute-mesh-blueprint-2026-12-21"
+    paths:
+      - ".github/scripts/fox_open_resource_api_smoke.py"
+      - ".github/workflows/fox-open-resource-api-smoke.yml"
+      - "docs/FOX_OPEN_RESOURCE_INTELLIGENCE_2026-12-26.md"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: fox-open-resource-api-smoke
+  cancel-in-progress: false
+
+jobs:
+  public-api-smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: fox-media/compute-mesh-blueprint-2026-12-21
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Run bounded public API checks (no credentials)
+        run: python .github/scripts/fox_open_resource_api_smoke.py
