@@ -15,6 +15,7 @@ This package implements a local/test-only scheduler and resource-intelligence co
 - **FOX QUOTA PREDICTOR:** median positive quota-burn forecast from supplied snapshots; quota resets, stale samples and non-decreasing intervals do not inflate burn estimates.
 - **FOX SELF-HEALING:** recurring-failure aggregation and allowlisted remediation suggestions. It never edits files, restarts services, retries jobs, or applies changes.
 - **FOX RESOURCE HUNTER:** fail-closed intake screening for candidate metadata. Missing proof of no payment method, permanent free capacity, no overage, automation rights or commercial-use rights blocks a candidate. Passing screening still only produces NEEDS_REVIEW.
+- **Unified ROBOCOP control plane:** `RobocopIntelligence` exposes benchmark reports, quota forecasts, candidate screening, watchdog failure aggregation and intelligence-ranked dispatch. Dispatch ranking uses resource-fit score first and same-workload benchmark throughput as a tie-breaker; the scheduler's independent policy gate remains final. If no fresh verified resource fits, ROBOCOP does not dispatch.
 - Example provider registry with every provider disabled.
 
 ## Run tests
@@ -55,7 +56,7 @@ The read-only health endpoint binds to `127.0.0.1` only. SIGINT/SIGTERM request 
 
 - AUTO-BENCH consumes benchmark observations supplied by an already-authorized measurement process. It does not launch benchmarks or contact providers. The score is a relative comparison for the same workload, not a universal hardware rating.
 - QUOTA PREDICTOR consumes supplied quota snapshots. It does not poll provider APIs, and its forecast is an estimate, not a guaranteed reset/exhaustion time.
-- SELF-HEALING emits proposals only. Every proposal requires human/owner review; no automatic code mutation or production remediation occurs.
+- SELF-HEALING emits proposals only. Every proposal requires human/owner review; no automatic code mutation or production remediation occurs. The local watchdog records expired-lease events into this proposal pipeline and exposes proposals on its loopback health response.
 - RESOURCE HUNTER screens candidate metadata only. It does not crawl the web, verify live provider terms, create accounts, register providers, or enable them. Current primary-source review and explicit owner authorization remain mandatory.
 - No live quota adapter, provider adapter, remote worker, distributed database, production render, or end-to-end remote failover is implemented or verified.
 - A provider marked eligible in a test fixture is not evidence that any real provider currently qualifies.
