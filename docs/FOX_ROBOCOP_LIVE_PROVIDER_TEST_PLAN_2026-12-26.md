@@ -109,3 +109,18 @@ Until then: adapters disabled, no provider calls, no account changes, no deploym
 - The smoke runner writes a compact sanitized GitHub Actions job summary. No raw provider response, credential, or full account identifier is included.
 - Offline contract tests cover CUDA attestation rejection cases and Gradio completion parsing.
 - These changes improve evidence quality but do not themselves establish live provider availability, account billing state, free quota, or successful remote execution. Gate C remains blocked until the owner selects the existing HF Space, provides the exact approved secret configuration through GitHub's official UI, and separately authorizes one request per provider.
+
+
+## 9. Public data API smoke — executed
+
+**Run:** https://github.com/Vetal9001/Vetal/actions/runs/51866038842  
+**Commit:** `5dac7ee9eb4381cdd91209fa79bee40a696619c2`  
+**Result:** **3/3 PASS**, job completed successfully on GitHub-hosted runner. One bounded unauthenticated GET per endpoint; no retries, secrets, account changes, or private payloads.
+
+| Source | HTTP | Latency | Response | Validation |
+|---|---:|---:|---:|---|
+| Eurostat statistics API (CZ GDP dataset) | 200 | 854 ms | 2,931 bytes | JSON-stat structure |
+| NASA Images API (Apollo 11 image search) | 200 | 172 ms | 1,621 bytes | `collection.items` structure |
+| Hugging Face public datasets catalogue | 200 | 95 ms | 1,257 bytes | Dataset-list structure |
+
+These measurements are a single-run availability snapshot, not an SLA, throughput benchmark, data-license approval, or compute-capacity test. No dataset content was persisted; only response size, latency, HTTP status, and schema pass/fail were reported.
