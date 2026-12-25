@@ -3,6 +3,28 @@
 **Status: v0.2.0 is live since 2026-12-22. Checked on the real channel: avatar, title and description change, removal of service lines. Not yet checked there: panel buttons, pin, unpin, delete, auto mode.**
 Design: `FM-TG-SECURITY-001 v1.2` (project files, fox-media/telegram/).
 
+## Version 2.0 (branch claude/desk-v2, NOT deployed)
+Built on the live v0.2.0, plus the audit fixes (D1 call budget, late-proof recovery, bounded Telegram calls, indexes) and:
+- a photo with a caption sent to the bot becomes a photo post (Telegram `file_id`, no deploy); albums are refused;
+- bold, italic, links and quotes of the owner's message are kept (HTML);
+- after Approve: publish now, today 18:00 or tomorrow 18:00 (Prague); `/panel` → queue, cancel;
+- owner-facing replies are in Russian;
+- planned posts (status PLANNED, `publish_at`) get one preview and one-tap approval; pictures live in the `media` table (`migrations/0003_media.sql`);
+- a new YouTube video (var `YOUTUBE_CHANNEL_ID`) becomes a preview for approval.
+
+Deploy needs `migrations/0002_indexes.sql` applied to the database once.
+
+## Version 2.1 (stage 2, NOT deployed)
+- `/panel` → «📊 Сводка», and once a week (Sunday 19:00 Prague): subscribers, views of the latest posts (read from the public page `t.me/s/<channel>`; the Bot API has no views), votes of the latest poll, the queue;
+- polls: `/poll` + lines, or a Telegram poll sent to the bot; anonymous, same approval as any post;
+- an answer post: mark the right option with `*` (and explain with `=` lines); after the poll is published the bot offers the answer for the next day 18:00;
+- `/stats` and `/queue` without opening the panel;
+- «📋 Все на одобрение» (`/all`): one list of everything that waits, with «Принять все» and «Отклонить все» (asks first);
+- video posts: a video sent to the bot, or a short stored clip (`video:db-*.mp4` in the `media` table);
+- rubrics: `/case`, `/fact`, `/update` + lines become a formatted post (`/templates`).
+
+No database migration and no new settings (new draft status `HELD`).
+
 ## What it does
 Owner sends the exact post text to the bot in a private chat → bot shows a preview with Approve / Reject →
 Approve asks Confirm / Cancel → after Confirm the Cron publishes it to `CHANNEL_ID`. Nothing is ever published

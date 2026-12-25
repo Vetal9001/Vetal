@@ -3,40 +3,19 @@
 // WEBHOOK_URL (setup only: the cron registers the webhook itself while SETUP_MODE=true).
 import { handleWebhook, cron, safeEqual, ALLOWED_UPDATES } from './desk.js';
 import { MEDIA } from './media.js';
+import { tgClient, mediaBytes } from './tg.js';
+import { withD1Budget } from './d1_budget.js';
 
-function mediaBytes(name) {
-  const bin = atob(MEDIA[name]);
-  const out = new Uint8Array(bin.length);
-  for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
-  return out;
-}
+export { requestBody } from './tg.js';
 
-// setChatPhoto accepts only an uploaded file, so 'asset:<name>' is sent as multipart/form-data (Bot API, InputFile).
-export function requestBody(payload) {
-  if (typeof payload.photo !== 'string' || !payload.photo.startsWith('asset:')) {
-    return { headers: { 'content-type': 'application/json' }, body: JSON.stringify(payload) };
-  }
-  const name = payload.photo.slice(6);
-  if (!Object.hasOwn(MEDIA, name)) throw new Error(`no asset ${name}`);
-  const form = new FormData();
-  for (const [k, v] of Object.entries(payload)) if (k !== 'photo') form.set(k, String(v));
-  form.set('photo', new Blob([mediaBytes(name)], { type: 'image/jpeg' }), name);
-  return { body: form };
-}
-
-function tgClient(env) {
-  return async (method, payload) => {
-    const r = await fetch(`https://api.telegram.org/bot${env.BOT_TOKEN}/${method}`, {
-      method: 'POST',
-      ...requestBody(payload),
-      signal: AbortSignal.timeout(8000),
-    });
-    return r.json();
-  };
+async function fetchText(url) {
+  const r = await fetch(url, { signal: AbortSignal.timeout(8000) });
+  return r.ok ? r.text() : '';
 }
 
 function ctxFor(env, ctx) {
-  return { env, db: env.DB, tg: tgClient(env), now: () => Date.now(), waitUntil: (fn) => ctx.waitUntil(fn()) };
+  const budget = withD1Budget(env.DB);
+  return { env, db: budget.db, d1Budget: budget.count, tg: tgClient(env), now: () => Date.now(), waitUntil: (fn) => ctx.waitUntil(fn()), fetchText };
 }
 
 export default {
@@ -60,6 +39,15 @@ export default {
       const name = url.pathname.slice(7);
       if (Object.hasOwn(MEDIA, name)) {
         return new Response(mediaBytes(name), { headers: { 'content-type': 'image/jpeg' } });
+      }
+      const stored = /^db-[A-Za-z0-9_-]{8,}\.(jpg|mp4)$/.exec(name);
+      if (stored) {
+        const row = await env.DB.prepare('SELECT data FROM media WHERE name=?').bind(name).first();
+        // fetch() of a data: URL decodes natively: a clip of 1 MB must not spend the Worker's CPU time in a JS loop.
+        if (row) {
+          const type = stored[1] === 'mp4' ? 'video/mp4' : 'image/jpeg';
+          return new Response(await (await fetch(`data:${type};base64,${row.data}`)).arrayBuffer(), { headers: { 'content-type': type } });
+        }
       }
     }
     return new Response('not found', { status: 404 });

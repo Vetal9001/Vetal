@@ -1,7 +1,10 @@
 // Channel control and seasonal design for the owner's channel.
 // Every change visible in the channel needs the owner's tap on a preview, or the auto mode the owner switched on.
 // All changes go through the outbox (SAFE_REPEAT: setting the same title or photo twice gives the same result).
-import { SAFE, auditRow, auditStmt, outboxStmt, lastAudit, toOwner, nonceFor, doneStmt } from './desk.js';
+import { plainOf, pragueTime, pragueAt } from './compose.js';
+import { summaryText } from './stats.js';
+import { RUBRIC_HELP } from './rubrics.js';
+import { SAFE, auditRow, auditStmt, outboxStmt, lastAudit, toOwner, nonceFor, doneStmt, sha256, SLOT_HOUR } from './desk.js';
 
 const PENDING_TTL_MS = 72 * 3600_000;
 const TITLE_MAX = 128;
@@ -116,7 +119,10 @@ async function homeScreen(c, now) {
   return {
     text: lines.join('\n'),
     keyboard: [
+      [{ text: ALL_BUTTON, callback_data: 'm:all' }],
       [{ text: '🎨 Дизайн', callback_data: 'm:themes' }, { text: '📌 Посты', callback_data: 'm:posts' }],
+      [{ text: '🗓 Очередь', callback_data: 'm:queue' }, { text: '📊 Сводка', callback_data: 'm:stats' }],
+      [{ text: '🧩 Рубрики и опросы', callback_data: 'm:rubrics' }],
       [{ text: on ? '⏸ Пауза' : '▶️ Включить', callback_data: on ? 'm:pause' : 'm:resume' }, { text: '🔄 Обновить', callback_data: 'm:home' }],
     ],
   };
@@ -153,8 +159,19 @@ async function postScreen(c, msg) {
   const r = await c.db.prepare("SELECT body FROM drafts WHERE published_msg=? AND status='PUBLISHED'").bind(msg).first();
   if (!r) return { text: 'Этого поста уже нет в списке.', keyboard: [HOME] };
   return {
-    text: r.body.replace(/<[^>]+>/g, '').slice(0, 600),
+    text: plainOf(r.body).slice(0, 600) || 'фото без подписи',
     keyboard: [[{ text: '📌 Закрепить', callback_data: `m:pin-${msg}` }, { text: '🗑 Удалить', callback_data: `m:del-${msg}` }], [{ text: '← К постам', callback_data: 'm:posts' }]],
+  };
+}
+
+// Posts approved for later. Cancelling one only takes it off the queue; nothing has been sent yet.
+async function queueScreen(c) {
+  const rows = (await c.db.prepare("SELECT id, body, publish_at FROM drafts WHERE status='APPROVED' ORDER BY publish_at LIMIT 8").all()).results;
+  if (!rows.length) return { text: 'Очередь пуста.', keyboard: [HOME] };
+  const line = (r, i) => `${i + 1}. ${pragueTime(r.publish_at)}  ${plainOf(r.body).split('\n')[0].slice(0, 60) || 'фото без подписи'}`;
+  return {
+    text: `В очереди (время по Праге):\n\n${rows.map(line).join('\n')}`,
+    keyboard: [...rows.map((r, i) => [{ text: `✖ Отменить ${i + 1}`, callback_data: `m:drop-${r.id.toLowerCase()}` }]), HOME],
   };
 }
 
@@ -183,6 +200,37 @@ function applyStmts(db, env, id, key, look, now, cond, cp) {
   ];
 }
 
+// ---------- everything that waits, in one screen ----------
+export const ALL_BUTTON = '📋 Все на одобрение';
+const ALL_MAX = 10;
+const DRAFT_DAYS = 3; // same 72 h life as desk.js DRAFT_TTL_MS
+const slotFrom = (now) => pragueAt(now, pragueAt(now, 0, SLOT_HOUR) > now ? 0 : 1, SLOT_HOUR);
+const titleOf = (r) => (r.kind === 'poll' ? `Опрос: ${plainOf(r.body).split('\n')[0]}` : plainOf(r.body).split('\n')[0]).slice(0, 48) || 'фото без подписи';
+
+// The set on screen is pinned by a hash of its ids: a tap never decides a draft the owner has not been shown.
+async function waiting(c, now) {
+  const rows = (await c.db.prepare(`SELECT id, kind, body, publish_at FROM drafts WHERE status='PENDING' AND created_at >= ? ORDER BY publish_at IS NULL, publish_at, created_at LIMIT ${ALL_MAX}`)
+    .bind(new Date(now - DRAFT_DAYS * 86400_000).toISOString()).all()).results;
+  // A post without a future time goes to the next evening slot, the same rule as the single button.
+  const list = rows.map((r) => ({ ...r, at: new Date(r.publish_at && Date.parse(r.publish_at) > now ? Date.parse(r.publish_at) : slotFrom(now)).toISOString() }));
+  const key = (await sha256(list.map((r) => `${r.id}@${r.at}`).join(','))).slice(0, 10);
+  return { list, key };
+}
+
+async function allScreen(c, now) {
+  const { list, key } = await waiting(c, now);
+  if (!list.length) return { text: 'Сейчас одобрять нечего.', keyboard: [HOME] };
+  const lines = list.map((r, i) => `${i + 1}. ${pragueTime(r.at)}  ${titleOf(r)}`);
+  return {
+    text: `Ждут вашего решения: ${list.length} (время по Праге)\n\n${lines.join('\n')}`,
+    keyboard: [
+      [{ text: `✅ Принять все (${list.length})`, callback_data: `m:allok-${key}` }],
+      [{ text: `✖ Отклонить все (${list.length})`, callback_data: `m:allno-${key}` }],
+      HOME,
+    ],
+  };
+}
+
 // ---------- owner input ----------
 // Returns the statements for this update, or null when it is not about channel control.
 export async function channelPlan(kind, data, uid, c, now) {
@@ -199,8 +247,12 @@ export async function channelPlan(kind, data, uid, c, now) {
   }
 
   if (kind === 'owner_msg') {
-    if (!/^\/(start|panel|menu)$/.test((data.text || '').trim())) return null;
-    const s = await homeScreen(c, now);
+    const text = (data.text || '').trim();
+    const word = text === ALL_BUTTON ? [text, 'all'] : /^\/(start|panel|menu|stats|queue|all)$/.exec(text);
+    if (!word) return null;
+    const s = word[1] === 'all' ? await allScreen(c, now)
+      : word[1] === 'stats' ? { text: await summaryText(c, await subscribers(c, now)), keyboard: [HOME] }
+      : word[1] === 'queue' ? await queueScreen(c) : await homeScreen(c, now);
     return [
       outboxStmt(db, `${uid}:panel`, 'sendMessage', toOwner(env, s.text, { reply_markup: { inline_keyboard: s.keyboard } }), SAFE, now),
       doneStmt(db, uid, "'applied'"),
@@ -229,6 +281,49 @@ export async function channelPlan(kind, data, uid, c, now) {
     if (op === 'home') return screen(await homeScreen(c, now));
     if (op === 'themes') return screen(await themesScreen(c));
     if (op === 'posts') return screen(await postsScreen(c));
+    if (op === 'all') return screen(await allScreen(c, now));
+    if (op === 'allok' || op === 'allno' || op === 'allx') {
+      const { list, key } = await waiting(c, now);
+      if (!list.length || key !== arg) return screen(await allScreen(c, now), []);
+      if (op === 'allno') {
+        return screen({
+          text: `Отклонить все ${list.length}? Они не выйдут.`,
+          keyboard: [[{ text: `Да, отклонить ${list.length}`, callback_data: `m:allx-${key}` }], [{ text: '← Не отклонять', callback_data: 'm:all' }]],
+        });
+      }
+      const yes = op === 'allok';
+      const ts = new Date(now).toISOString();
+      const mark = `EXISTS (SELECT 1 FROM drafts WHERE last_update_id=? AND id IN (${list.map(() => '?').join(',')}))`;
+      const mp = [uid, ...list.map((r) => r.id)];
+      const change = (r) => (yes
+        ? db.prepare("UPDATE drafts SET status='APPROVED', nonce=NULL, publish_at=?, decided_at=?, last_update_id=? WHERE id=? AND status='PENDING'").bind(r.at, ts, uid, r.id)
+        : db.prepare("UPDATE drafts SET status='REJECTED', nonce=NULL, decided_at=?, last_update_id=? WHERE id=? AND status='PENDING'").bind(ts, uid, r.id));
+      const done = yes
+        ? `Принято: ${list.length}. Выйдут сами:\n\n${list.map((r) => `${pragueTime(r.at)}  ${titleOf(r)}`).join('\n')}\n\nОтменить: /panel, «Очередь».`
+        : `Отклонено: ${list.length}. Эти посты не выйдут.`;
+      return [
+        ...list.map(change),
+        ack(yes ? 'Принято' : 'Отклонено', mark, mp),
+        show({ text: done, keyboard: [HOME] }),
+        await audit(yes ? 'approve_all' : 'reject_all', { ids: list.map((r) => r.id) }, mark, mp),
+        doneStmt(db, uid, `CASE WHEN ${mark} THEN 'applied' ELSE 'noop' END`, mp),
+      ];
+    }
+    if (op === 'queue') return screen(await queueScreen(c));
+    if (op === 'stats') return screen({ text: await summaryText(c, await subscribers(c, now)), keyboard: [HOME] });
+    if (op === 'rubrics') return screen({ text: RUBRIC_HELP, keyboard: [HOME] });
+    if (op === 'drop' && /^[a-z0-9]+$/.test(arg || '')) {
+      const mark = 'EXISTS (SELECT 1 FROM drafts WHERE id=? AND last_update_id=?)';
+      const mp = [arg, uid];
+      return [
+        db.prepare("UPDATE drafts SET status='REJECTED', decided_at=?, last_update_id=? WHERE id=? AND status='APPROVED'").bind(new Date(now).toISOString(), uid, arg),
+        ack('Отменено, пост не выйдет', mark, mp),
+        outboxStmt(db, `${uid}:ack`, 'answerCallbackQuery', { callback_query_id: data.cq_id, text: 'Этого поста уже нет в очереди' }, SAFE, now, null, 'NOT ' + mark, mp),
+        dropButtons(mark, mp),
+        await audit('queue_cancel', { id: arg }, mark, mp),
+        doneStmt(db, uid, `CASE WHEN ${mark} THEN 'applied' ELSE 'noop' END`, mp),
+      ];
+    }
     if (op === 'post' && /^\d+$/.test(arg)) return screen(await postScreen(c, Number(arg)));
     if (op === 'pause' || op === 'resume') {
       return [
@@ -314,6 +409,18 @@ export async function seasonTick(c) {
     await audit('season_offer'),
   ]);
   return 'offered';
+}
+
+// The same summary once a week, Sunday from 19:00 Prague, after the evening post. The week is marked in the batch that queues the message.
+export async function weeklySummary(c) {
+  const { db, env } = c;
+  const now = c.now();
+  const day = pragueDate(now);
+  if (new Date(`${day}T12:00:00Z`).getUTCDay() !== 0 || now < pragueAt(now, 0, 19)) return 'wait';
+  if ((await getSetting(db, 'summary_week')) === day) return 'same';
+  const text = await summaryText(c, await subscribers(c, now));
+  await db.batch([setStmt(db, 'summary_week', day), outboxStmt(db, `summary:${day}`, 'sendMessage', toOwner(env, text), SAFE, now)]);
+  return 'sent';
 }
 
 // Compares the channel with the last check and tells the owner about changes that did not go through this bot.
