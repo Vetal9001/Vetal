@@ -59,12 +59,12 @@ class ProviderSmokeContractTests(unittest.TestCase):
             smoke.validate_hf_attestation(payload)
 
     def test_hf_sse_parser_reads_complete_event_payload(self):
-        stream = 'event: complete\\ndata: [{"status":"PASS","device":"cuda"}]\\n'
+        stream = 'event: complete\ndata: [{"status":"PASS","device":"cuda"}]\n'
         self.assertEqual(smoke._complete_payload(stream), [{"status": "PASS", "device": "cuda"}])
 
     def test_hf_sse_parser_rejects_missing_complete_event(self):
         with self.assertRaisesRegex(smoke.SmokeError, "payload_missing"):
-            smoke._complete_payload("event: generating\\ndata: []\\n")
+            smoke._complete_payload("event: generating\ndata: []\n")
 
 
 if __name__ == "__main__":
