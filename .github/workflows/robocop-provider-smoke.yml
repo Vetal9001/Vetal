@@ -1,0 +1,86 @@
+name: FOX ROBOCOP — one-shot provider smoke tests
+
+on:
+  workflow_dispatch:
+    inputs:
+      provider:
+        description: "Run exactly one provider smoke test"
+        required: true
+        type: choice
+        options:
+          - cloudflare
+          - huggingface
+      confirm_free_no_billing:
+        description: "Confirm the selected account is Free, no payment method/paid credits are enabled, and no billable overage can occur"
+        required: true
+        type: boolean
+        default: false
+      hf_space_slug:
+        description: "HF public ZeroGPU Space slug (owner/name); required only for Hugging Face"
+        required: false
+        type: string
+      hf_space_host:
+        description: "Exact public Space host, e.g. owner-space.hf.space; required only for Hugging Face"
+        required: false
+        type: string
+      hf_api_name:
+        description: "Exact Gradio API name from the Space's Use via API page, e.g. /predict"
+        required: false
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: fox-robocop-provider-smoke
+  cancel-in-progress: false
+
+jobs:
+  one-shot-smoke:
+    if: ${{ github.event_name == 'workflow_dispatch' && inputs.confirm_free_no_billing == true }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout selected PR branch
+        uses: actions/checkout@v4
+        with:
+          ref: fox-media/compute-mesh-blueprint-2026-12-21
+
+      - name: Validate provider selection and required credentials
+        shell: bash
+        env:
+          PROVIDER: ${{ inputs.provider }}
+          CF_ACCOUNT: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          CF_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          HF_TOKEN: ${{ secrets.HF_TOKEN }}
+          HF_SPACE_SLUG: ${{ inputs.hf_space_slug }}
+          HF_SPACE_HOST: ${{ inputs.hf_space_host }}
+          HF_API_NAME: ${{ inputs.hf_api_name }}
+        run: |
+          set -euo pipefail
+          if [[ "$PROVIDER" == "cloudflare" ]]; then
+            [[ -n "$CF_ACCOUNT" && -n "$CF_TOKEN" ]] || { echo "Required Cloudflare repository secrets are missing"; exit 1; }
+          elif [[ "$PROVIDER" == "huggingface" ]]; then
+            [[ -n "$HF_TOKEN" && -n "$HF_SPACE_SLUG" && -n "$HF_SPACE_HOST" && -n "$HF_API_NAME" ]] || { echo "Required Hugging Face secret or Space inputs are missing"; exit 1; }
+          else
+            echo "Unsupported provider"; exit 1
+          fi
+
+      - name: Run exactly one synthetic provider request
+        shell: bash
+        env:
+          SMOKE_PROVIDER: ${{ inputs.provider }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          HF_TOKEN: ${{ secrets.HF_TOKEN }}
+          HF_SPACE_SLUG: ${{ inputs.hf_space_slug }}
+          HF_SPACE_HOST: ${{ inputs.hf_space_host }}
+          HF_API_NAME: ${{ inputs.hf_api_name }}
+        run: python .github/scripts/fox_provider_smoke.py
+
+      - name: Confirm no secret values were written to the workspace
+        if: always()
+        run: |
+          git status --short
