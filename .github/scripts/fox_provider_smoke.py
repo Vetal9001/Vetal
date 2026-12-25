@@ -141,25 +141,25 @@ def huggingface():
     slug = os.environ.get("HF_SPACE_SLUG", "")
     host = os.environ.get("HF_SPACE_HOST", "")
     api_name = os.environ.get("HF_API_NAME", "")
-    token = os.environ.get("HF_TOKEN", "")
+    token = os.environ.get("HF_TOKEN", "").strip()
     if not re.fullmatch(r"[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+", slug):
         raise SmokeError("hf_space_slug_missing_or_invalid")
     if not re.fullmatch(r"[A-Za-z0-9.-]+\.hf\.space", host):
         raise SmokeError("hf_space_host_missing_or_invalid")
     if api_name != "/robocop_gpu_attestation":
         raise SmokeError("hf_api_contract_must_be_robocop_gpu_attestation")
-    if not token:
-        raise SmokeError("hf_token_missing")
-
-    metadata_headers = {"Authorization": f"Bearer {token}"}
-    space_headers = {"X-HF-Authorization": f"Bearer {token}"}
+    # Public owner-controlled Spaces need no token; an optional token supports gated setups.
+    metadata_headers = {"Authorization": f"Bearer {token}"} if token else {}
+    space_headers = {"X-HF-Authorization": f"Bearer {token}"} if token else {}
     meta_status, meta_raw = request(f"https://huggingface.co/api/spaces/{slug}", headers=metadata_headers, timeout=15)
     try:
         metadata = json.loads(meta_raw)
     except Exception:
         raise SmokeError("hf_metadata_invalid") from None
     tags = metadata.get("tags", [])
-    if meta_status != 200 or not isinstance(tags, list) or not any("zerogpu" in str(tag).lower() for tag in tags):
+    if meta_status != 200 or metadata.get("private") is not False:
+        raise SmokeError("hf_space_must_be_public_and_metadata_readable")
+    if not isinstance(tags, list) or not any("zerogpu" in str(tag).lower() for tag in tags):
         raise SmokeError("hf_space_not_verified_as_zerogpu")
 
     base = f"https://{host}"
