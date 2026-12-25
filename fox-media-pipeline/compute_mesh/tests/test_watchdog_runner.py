@@ -61,7 +61,9 @@ class WatchdogRunnerTests(unittest.TestCase):
 
         self.assertGreaterEqual(mesh.calls, 2)
         self.assertEqual(len(errors), 1)
-        self.assertIn("transient store issue", runner.health().last_error or "")
+        self.assertIn("transient store issue", str(errors[0]))
+        # A later successful sweep clears the transient degraded state.
+        self.assertIsNone(runner.health().last_error)
         self.assertFalse(runner.health().running)
 
     def test_rejects_non_positive_interval_and_missing_store(self):
