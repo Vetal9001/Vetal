@@ -166,6 +166,28 @@ class StateStore:
             ).fetchone()
         return dict(row) if row else None
 
+    def renew_lease(self, task_id: str, lease_id: str, worker_id: str,
+                    ttl_seconds: int, now: float | None = None) -> bool:
+        """Extend a live lease only for its current token and worker; expired leases cannot revive."""
+        if not worker_id.strip() or ttl_seconds < 1:
+            raise ValueError("worker_id and positive ttl_seconds are required")
+        current = time.time() if now is None else now
+        with self._connect() as db:
+            db.execute("BEGIN IMMEDIATE")
+            cursor = db.execute(
+                "UPDATE leases SET expires_at=? "
+                "WHERE task_id=? AND lease_id=? AND worker_id=? AND expires_at>?",
+                (current + ttl_seconds, task_id, lease_id, worker_id, current),
+            )
+            db.commit()
+        return cursor.rowcount == 1
+
+    def list_tasks(self) -> list[Task]:
+        """Return durable task snapshots in stable order for watchdog reconciliation."""
+        with closing(self._connect()) as db:
+            rows = db.execute("SELECT payload FROM tasks ORDER BY task_id").fetchall()
+        return [self._from_payload(row["payload"]) for row in rows]
+
     def release_lease(self, task_id: str, lease_id: str) -> bool:
         with self._connect() as db:
             cursor = db.execute(
