@@ -64,7 +64,7 @@ jobs:
           if [[ "$PROVIDER" == "cloudflare" ]]; then
             [[ -n "$CF_ACCOUNT" && -n "$CF_TOKEN" ]] || { echo "Required Cloudflare repository secrets are missing"; exit 1; }
           elif [[ "$PROVIDER" == "huggingface" ]]; then
-            [[ -n "$HF_TOKEN" && -n "$HF_SPACE_SLUG" && -n "$HF_SPACE_HOST" && -n "$HF_API_NAME" ]] || { echo "Required Hugging Face secret or Space inputs are missing"; exit 1; }
+            [[ -n "$HF_SPACE_SLUG" && -n "$HF_SPACE_HOST" && -n "$HF_API_NAME" ]] || { echo "Required public Hugging Face Space inputs are missing"; exit 1; }
           else
             echo "Unsupported provider"; exit 1
           fi
