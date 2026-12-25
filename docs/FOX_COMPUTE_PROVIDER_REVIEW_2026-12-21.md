@@ -104,3 +104,15 @@ A provider cannot become active until all are confirmed:
 - a disposable benchmark passes and results are reproducible.
 
 If any item is unknown, the provider remains blocked. No paid fallback exists.
+
+### NVIDIA NIM — remote inference candidate, not general GPU compute
+
+NVIDIA Developer Program members can use NVIDIA-hosted NIM API endpoints accelerated by DGX Cloud for development, testing, research, and prototyping. Model-specific request limits vary and must be checked in the API Catalog. NVIDIA's NIM FAQ explicitly distinguishes this from production use, which requires an NVIDIA AI Enterprise license. Downloadable NIM containers may be used for development/testing on up to 16 GPUs, but the GPU infrastructure must be supplied by the user or a cloud provider; the software entitlement does not provide free cloud GPU machines.
+
+**ROBOCOP classification:** potential third hosted-inference adapter for synthetic prompts and model evaluation only. It is not a Blender worker, persistent GPU node, arbitrary CUDA job runner, or guaranteed unlimited compute pool. Do not treat free API access as a permanent quota or production entitlement. No NVIDIA account was connected, no API key was created, and no request was sent.
+
+Sources:
+- https://docs.api.nvidia.com/nim/docs/product
+- https://docs.api.nvidia.com/nim/docs/run-anywhere
+- https://developer.nvidia.com/nim
+- https://docs.nvidia.com/dgx-cloud/lepton/get-started/index.html
