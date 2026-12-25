@@ -9,6 +9,7 @@ from .auto_bench import BenchmarkObservation, BenchmarkScore, rank_benchmarks
 from .quota_predictor import QuotaForecast, QuotaSample, forecast_from_samples
 from .resource_hunter import CandidateAssessment, CandidateStatus, ResourceCandidate, assess_candidate
 from .self_healing import FailureEvent, RepairProposal, propose_repairs
+from .intelligence import RobocopIntelligence
 
 __all__ = [
     "Provider", "Task", "TaskState", "Workload", "ComputeMesh", "StateStore",
@@ -17,5 +18,5 @@ __all__ = [
     "BenchmarkObservation", "BenchmarkScore", "rank_benchmarks",
     "QuotaForecast", "QuotaSample", "forecast_from_samples",
     "CandidateAssessment", "CandidateStatus", "ResourceCandidate", "assess_candidate",
-    "FailureEvent", "RepairProposal", "propose_repairs",
+    "FailureEvent", "RepairProposal", "propose_repairs", "RobocopIntelligence",
 ]
