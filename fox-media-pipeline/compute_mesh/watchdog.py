@@ -29,6 +29,7 @@ class WatchdogRunner:
         mesh: ComputeMesh,
         interval_seconds: float = 5.0,
         on_error: Callable[[Exception], None] | None = None,
+        on_sweep: Callable[[list[str]], None] | None = None,
     ) -> None:
         if interval_seconds <= 0:
             raise ValueError("interval_seconds must be positive")
@@ -37,6 +38,7 @@ class WatchdogRunner:
         self.mesh = mesh
         self.interval_seconds = interval_seconds
         self.on_error = on_error
+        self.on_sweep = on_sweep
         self._running = False
         self._sweeps = 0
         self._last_sweep_at: float | None = None
@@ -49,6 +51,8 @@ class WatchdogRunner:
         self._last_sweep_at = time.time() if now is None else now
         self._last_failed_tasks = tuple(failed)
         self._last_error = None
+        if self.on_sweep is not None:
+            self.on_sweep(failed)
         return failed
 
     def run_forever(self, stop_event: threading.Event) -> None:
