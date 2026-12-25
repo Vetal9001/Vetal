@@ -62,6 +62,7 @@ python -m compute_mesh.service --db ./fox-compute-state.sqlite3 --interval 5 --p
 - forecasts quota exhaustion from a measured average burn rate.
 
 These functions consume supplied telemetry only. No live quota API is queried and no provider is contacted.
+- `render_planner.py` creates gap-free, non-overlapping frame chunks sized from measured worker FPS and max chunk limits, then balances chunks by estimated worker finish time. Only fresh/approved/verified zero-cost workers are considered. It produces a plan; it does not launch Blender or transfer assets.
 
 ## Current limitations — important
 
