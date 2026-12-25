@@ -62,7 +62,13 @@ class WatchdogRunner:
                 except Exception as exc:  # keep watchdog alive; expose degraded health
                     self._last_error = f"{type(exc).__name__}: {exc}"
                     if self.on_error is not None:
-                        self.on_error(exc)
+                        try:
+                            self.on_error(exc)
+                        except Exception as callback_error:
+                            self._last_error = (
+                                f"{self._last_error}; error callback failed: "
+                                f"{type(callback_error).__name__}: {callback_error}"
+                            )
                 remaining = max(0.0, self.interval_seconds - (time.monotonic() - started))
                 if stop_event.wait(remaining):
                     break
