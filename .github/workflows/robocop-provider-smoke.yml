@@ -24,8 +24,9 @@ on:
         required: false
         type: string
       hf_api_name:
-        description: "Exact Gradio API name from the Space's Use via API page, e.g. /predict"
+        description: "Must match the included ROBOCOP ZeroGPU attestation template"
         required: false
+        default: "/robocop_gpu_attestation"
         type: string
 
 permissions:
