@@ -127,7 +127,7 @@ def validate_hf_attestation(payload: object) -> tuple[str, float]:
     gpu_name = payload.get("gpu_name")
     runtime_ms = payload.get("gpu_runtime_ms")
     checksum = payload.get("checksum")
-    if (payload.get("status") != "PASS" or payload.get("device") != "cuda"
+    if (payload.get("status") != "PASS" or not isinstance(payload.get("device"), str) or not payload.get("device").startswith("cuda")
             or payload.get("cuda_available") is not True
             or not isinstance(gpu_name, str) or not gpu_name.strip()
             or not isinstance(runtime_ms, (int, float)) or not 0 < runtime_ms <= 20_000
