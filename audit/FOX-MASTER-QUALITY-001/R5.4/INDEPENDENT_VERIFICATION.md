@@ -82,3 +82,8 @@ The corrected owner-signature branch passed its own PR workflow run `51281069269
 This verifies the implementation against generated test keys, including rejection of untrusted signatures. It does **not** prove the real owner's identity yet: no real public key is enrolled, no possession challenge has been completed, and QB-04's trust configuration is not complete.
 
 The full FOX quality suite for R5.4 head `84072723d9012a84a36dec15e0bbe481a7b4a75b` remains in progress at the time of this note (`51281115544`); its result will be recorded separately.
+
+
+## Base synchronization (25.12.2026)
+
+PR #17 was based on R5.3 commit `af62dbd`, while its base branch has advanced to `3b65cf5` (three additional commits: isolated real-D1 evidence, real-Telegram test evidence and owner-enabled secret scanning / scorecard update). The R5.4 changes are carried forward onto that current base in a merge commit. The earlier PR #17 CI run `51281464282` tested the pre-synchronization head and is not evidence for the synchronized head. Fresh exact-head CI is required; results will be appended only after GitHub reports completion.

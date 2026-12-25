@@ -87,16 +87,16 @@
    "severity": "P2",
    "title": "Real D1 test",
    "initial_state": "OPEN",
-   "final_state": "BLOCKED_OWNER_APPROVAL",
+   "final_state": "FIXED_NOT_VERIFIED",
    "commit_sha": [
     "553d8fc"
    ],
    "test_ids": [],
    "ci_run_id": "51160092114",
    "evidence_paths": [
-    "audit/FOX-MASTER-QUALITY-001/CLOSURE/D1_TEST_PROTOCOL.md"
+    "audit/FOX-MASTER-QUALITY-001/R5.3/real-d1/"
    ],
-   "remaining_risks": "Real D1 behaviour (transactions, rows_read, limits) is still untested."
+   "remaining_risks": "Real D1 test run once by the executor; load above the tested values and recovery after a killed process are untested. Independent check pending."
   },
   {
    "id": "FQ-06",
@@ -174,14 +174,14 @@
    "severity": "P1",
    "title": "Default branch not protected",
    "initial_state": "OPEN",
-   "final_state": "BLOCKED_OWNER_APPROVAL",
+   "final_state": "FIXED_NOT_VERIFIED",
    "commit_sha": [],
    "test_ids": [],
    "ci_run_id": "51160092114",
    "evidence_paths": [
     "audit/FOX-MASTER-QUALITY-001/CLOSURE/PRIMARY_EVIDENCE_INDEX.md"
    ],
-   "remaining_risks": "Repository setting; only the owner changes it."
+   "remaining_risks": "Ruleset protect-master (owner, 23.12): PR required, no deletion or force push; checked via GitHub API. No required status checks yet, so a failing gate does not block a merge."
   },
   {
    "id": "QB-05",
