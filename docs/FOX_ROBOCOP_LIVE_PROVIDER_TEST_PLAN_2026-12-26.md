@@ -1,6 +1,6 @@
 # ROBOCOP — Live Provider Test Plan (2026-12-26)
 
-Status: DESIGN ONLY — no credentials used, no account changes, no deployment, no provider calls, no assets uploaded.
+Status: PUBLIC DATA API SMOKE VERIFIED; live provider inference/GPU tests remain blocked pending account-side setup. No credentials used, no account changes, no provider inference calls, no assets uploaded.
 Budget: EUR 0. Provider activation: NOT AUTHORIZED. Production use: NOT AUTHORIZED.
 
 ## 1. Confirmed account tiers
@@ -83,10 +83,10 @@ Do not advertise either as a Blender render node. Do not combine their GPU memor
 
 ## 6. Current blockers
 
-1. No connected Cloudflare or Hugging Face account connector is available to this session; no tokens or account state can be read.
+1. No Cloudflare account connector is available to this session; account billing state and tokens cannot be read. Public Hugging Face ZeroGPU Space metadata can be checked without a token.
 2. No live adapter exists in the current ROBOCOP branch; current scheduler is local and provider-agnostic only.
 3. Hugging Face test requires a supported Space endpoint. A generic ZeroGPU quota does not itself provide a callable worker.
-4. Cloudflare test requires a Free-eligible model and an account-scoped API credential supplied through an approved secret mechanism.
+4. Cloudflare test requires a Free-eligible model and an account-scoped API credential supplied through an approved secret mechanism. GitHub Actions secret write access is unavailable to this session.
 5. The public documentation does not by itself establish the account's live quota, current model eligibility, or owner-specific billing state.
 
 ## 7. Owner action required for live execution
@@ -124,3 +124,11 @@ Until then: adapters disabled, no provider calls, no account changes, no deploym
 | Hugging Face public datasets catalogue | 200 | 95 ms | 1,257 bytes | Dataset-list structure |
 
 These measurements are a single-run availability snapshot, not an SLA, throughput benchmark, data-license approval, or compute-capacity test. No dataset content was persisted; only response size, latency, HTTP status, and schema pass/fail were reported.
+
+
+## 10. Reduced owner setup friction
+
+- Hugging Face smoke now requires a **public** owner-controlled ZeroGPU Space and exact Space slug/host. A Hugging Face token is optional for public Space metadata and invocation; private Spaces are deliberately rejected by the runner. This avoids collecting an unnecessary token.
+- The owner still must create/deploy the Space once from the included template, because this session has no Hugging Face write connector and cannot deploy it.
+- Cloudflare still requires `CLOUDFLARE_ACCOUNT_ID` and `CLOUDFLARE_API_TOKEN` in GitHub Actions Secrets. The connected GitHub integration can read repository files and workflow results but cannot write repository secrets or dispatch the provider workflow.
+- Public data API smoke run is separate from the provider smoke workflow and does not authorize or consume HF GPU minutes / Cloudflare Neurons.
