@@ -5,9 +5,17 @@ from .render_planner import FrameChunk, FrameWorker, plan_frame_chunks
 from .scheduler import ComputeMesh
 from .state_store import StateStore
 from .watchdog import WatchdogRunner
+from .auto_bench import BenchmarkObservation, BenchmarkScore, rank_benchmarks
+from .quota_predictor import QuotaForecast, QuotaSample, forecast_from_samples
+from .resource_hunter import CandidateAssessment, CandidateStatus, ResourceCandidate, assess_candidate
+from .self_healing import FailureEvent, RepairProposal, propose_repairs
 
 __all__ = [
     "Provider", "Task", "TaskState", "Workload", "ComputeMesh", "StateStore",
     "WatchdogRunner", "ResourceRequest", "ResourceSnapshot", "rank_resources",
     "FrameChunk", "FrameWorker", "plan_frame_chunks",
+    "BenchmarkObservation", "BenchmarkScore", "rank_benchmarks",
+    "QuotaForecast", "QuotaSample", "forecast_from_samples",
+    "CandidateAssessment", "CandidateStatus", "ResourceCandidate", "assess_candidate",
+    "FailureEvent", "RepairProposal", "propose_repairs",
 ]
