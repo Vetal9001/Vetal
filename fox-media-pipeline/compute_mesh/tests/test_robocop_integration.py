@@ -56,10 +56,10 @@ class RobocopIntegrationTests(unittest.TestCase):
     def test_auto_bench_is_used_as_secondary_ranking_signal(self):
         request = ResourceRequest(frozenset({"cpu"}), 30)
         samples = [
-            BenchmarkObservation("worker-a", "task-1", 100, 10, 100, "a1"),
-            BenchmarkObservation("worker-a", "task-1", 110, 10, 100, "a2"),
-            BenchmarkObservation("worker-b", "task-1", 200, 10, 100, "b1"),
-            BenchmarkObservation("worker-b", "task-1", 210, 10, 100, "b2"),
+            BenchmarkObservation("worker-a", "cpu_python", 100, 10, 100, "a1"),
+            BenchmarkObservation("worker-a", "cpu_python", 110, 10, 100, "a2"),
+            BenchmarkObservation("worker-b", "cpu_python", 200, 10, 100, "b1"),
+            BenchmarkObservation("worker-b", "cpu_python", 210, 10, 100, "b2"),
         ]
         # Resource score remains primary; benchmark tie-break is deterministic.
         choices = [snapshot("worker-a", 100), snapshot("worker-b", 100)]
