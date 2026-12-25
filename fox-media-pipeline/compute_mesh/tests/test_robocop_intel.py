@@ -15,7 +15,7 @@ class AutoBenchTests(unittest.TestCase):
         rows = [self.sample("a", "a1", 10), self.sample("a", "a2", 12),
                 self.sample("b", "b1", 20), self.sample("b", "b2", 18),
                 self.sample("c", "c1", 100), self.sample("c", "c2", 100, at=1)]
-        ranked = rank_benchmarks(rows, "ffmpeg", 1001, authorized_provider_ids=frozenset({"a", "b", "c"}))
+        ranked = rank_benchmarks(rows, "ffmpeg", 1001, authorized_provider_ids=frozenset({"a", "b", "c"}), max_age_seconds=500)
         self.assertEqual([x.provider_id for x in ranked], ["b", "a"])
         self.assertEqual(ranked[0].normalized_score, 100)
 
@@ -41,7 +41,7 @@ class QuotaPredictorTests(unittest.TestCase):
             QuotaSample(100, 50), QuotaSample(200, 80),
             QuotaSample(300, 70), QuotaSample(400, 60),
             QuotaSample(1, 0)
-        ], now=400, max_sample_age_seconds=500)
+        ], now=400, max_sample_age_seconds=300)
         self.assertEqual(result.samples_used, 4)
         self.assertGreater(result.average_units_per_day, 0)
 
