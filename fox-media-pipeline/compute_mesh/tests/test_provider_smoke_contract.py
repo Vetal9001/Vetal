@@ -30,6 +30,14 @@ class ProviderSmokeContractTests(unittest.TestCase):
         self.assertEqual(gpu, "NVIDIA Test GPU")
         self.assertEqual(elapsed, 12.5)
 
+    def test_hf_sanitizes_provider_supplied_gpu_name(self):
+        payload = self.valid_attestation()
+        payload["gpu_name"] = "NVIDIA\n[spoof](https://example.invalid)"
+        gpu, _ = smoke.validate_hf_attestation(payload)
+        self.assertNotIn("\\n", gpu)
+        self.assertNotIn("[", gpu)
+        self.assertNotIn("]", gpu)
+
     def test_hf_rejects_cpu_execution(self):
         payload = self.valid_attestation()
         payload["device"] = "cpu"
