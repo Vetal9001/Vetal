@@ -39,6 +39,30 @@ The scheduler does not treat provider discovery as authorization. All example ad
 - The current package does not start a background loop by itself; the future ROBOCOP service must own this polling loop and keep it alive under a supervisor.
 - These are local coordinator primitives and deterministic tests, not a hosted always-on watchdog. Actual failover latency also includes the watchdog polling interval, provider eligibility checks, and worker startup time.
 
+## ROBOCOP watchdog service (local prototype)
+
+Run the process-level watchdog on a machine that has Python 3.11+:
+
+```bash
+cd fox-media-pipeline
+python -m compute_mesh.service --db ./fox-compute-state.sqlite3 --interval 5 --port 8765
+```
+
+- The service polls the durable lease store every 5 seconds and reconciles expired leases.
+- A read-only health endpoint is bound to **127.0.0.1 only**: `http://127.0.0.1:8765/health`. It is not exposed to the public internet.
+- SIGINT/SIGTERM request a graceful stop; the SQLite database remains intact.
+- This is a local watchdog/coordinator process. It does not create compute capacity, install itself as an OS service, or connect any provider/worker. A supervisor (systemd, Windows Service wrapper, or equivalent) is still needed for automatic restart after host/process failure.
+- On restart, task snapshots are recovered and stale leases are reconciled. A replacement provider is selectable only if a separately configured, live, approved worker is registered with the scheduler.
+
+## Resource intelligence (new)
+
+`resource_intel.py` adds deterministic resource ranking and quota exhaustion forecasting:
+- rejects stale telemetry, missing approvals, unverified billing, possible overage, incompatible capabilities, insufficient CPU/RAM/GPU memory, and insufficient quota headroom;
+- ranks eligible candidates by estimated completion time plus quota-risk penalty;
+- forecasts quota exhaustion from a measured average burn rate.
+
+These functions consume supplied telemetry only. No live quota API is queried and no provider is contacted.
+
 ## Current limitations — important
 
 - This is a deterministic scheduler core with optional local SQLite persistence, not yet a hosted service or complete distributed worker protocol.
