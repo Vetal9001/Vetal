@@ -19,6 +19,7 @@ Deploy needs `migrations/0002_indexes.sql` applied to the database once.
 - polls: `/poll` + lines, or a Telegram poll sent to the bot; anonymous, same approval as any post;
 - an answer post: mark the right option with `*` (and explain with `=` lines); after the poll is published the bot offers the answer for the next day 18:00;
 - `/stats` and `/queue` without opening the panel;
+- «📋 Все на одобрение» (`/all`): one list of everything that waits, with «Принять все» and «Отклонить все» (asks first);
 - video posts: a video sent to the bot, or a short stored clip (`video:db-*.mp4` in the `media` table);
 - rubrics: `/case`, `/fact`, `/update` + lines become a formatted post (`/templates`).
 

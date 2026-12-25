@@ -15,7 +15,7 @@ const DRAFT_TTL_MS = 72 * 3600_000;
 const UNKNOWN_AFTER_MS = 10 * 60_000;
 const INBOX_KEEP_MS = 3 * 24 * 3600_000;
 const DAILY_PUBLISH_LIMIT = 10;
-const SLOT_HOUR = 18; // Prague time of the "today" and "tomorrow" buttons
+export const SLOT_HOUR = 18; // Prague time of the "today" and "tomorrow" buttons
 export const ALLOWED_UPDATES = ['message', 'callback_query', 'channel_post'];
 
 // Keep each Worker invocation below the D1 Free limit (50); the hard wrapper enforces a 45-call ceiling.
