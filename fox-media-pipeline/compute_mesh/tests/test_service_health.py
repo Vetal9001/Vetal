@@ -1,7 +1,11 @@
 """Read-only local health payload tests."""
+import json
 import unittest
+from http.server import HTTPServer
+from threading import Thread
+from urllib.request import urlopen
 
-from compute_mesh.service import health_payload
+from compute_mesh.service import health_payload, make_handler
 from compute_mesh.watchdog import WatchdogRunner
 
 
@@ -39,6 +43,23 @@ class ServiceHealthTests(unittest.TestCase):
         payload = health_payload(runner)
         self.assertEqual(payload["status"], "degraded")
         self.assertEqual(payload["last_error"], "sqlite temporarily unavailable")
+
+
+    def test_loopback_health_endpoint_returns_json(self):
+        runner = WatchdogRunner(FakeMesh())
+        server = HTTPServer(("127.0.0.1", 0), make_handler(runner))
+        thread = Thread(target=server.serve_forever, daemon=True)
+        thread.start()
+        try:
+            with urlopen(f"http://127.0.0.1:{server.server_port}/health", timeout=2) as response:
+                self.assertEqual(response.status, 200)
+                payload = json.loads(response.read().decode("utf-8"))
+            self.assertEqual(payload["service"], "FOX_ROBOCOP_WATCHDOG")
+            self.assertEqual(payload["status"], "ok")
+        finally:
+            server.shutdown()
+            server.server_close()
+            thread.join(timeout=2)
 
 
 if __name__ == "__main__":
