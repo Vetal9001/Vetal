@@ -10,7 +10,7 @@ This package implements the first local/test-only scheduler core. It does **not*
 - Bounded per-task retries and provider failover.
 - Chunk-level SHA-256 checkpoint records and immutable completion digests.
 - Idempotent task submission and a durable SQLite-backed audit log (when configured).
-- SQLite task persistence, restart restoration, durable audit events, and expiring exclusive worker leases integrated into stateful scheduler dispatch.
+- SQLite task persistence, restart restoration, durable audit events, expiring exclusive worker leases, worker heartbeats, and watchdog reconciliation of expired leases with bounded failover.
 - Local artifact verification from actual file bytes, with path traversal and symlink rejection.
 - SheepIt preflight manifest validator and Blender-side asset inventory probe; neither uploads files or contacts SheepIt.
 - Example provider registry with every provider disabled.
@@ -30,6 +30,13 @@ Python 3.11+; standard library only.
 A provider is rejected unless it is enabled, already owner-authorized, has reviewed terms, permits the workload automation and commercial use, has confirmed free capacity and billing behavior, requires no payment method, uses no trial/promotional credits, cannot create billable overage, supports the requested workload, checkpoints, and artifact export.
 
 The scheduler does not treat provider discovery as authorization. All example adapters remain disabled. If no provider passes the checks, the task is blocked. There is no paid fallback.
+
+## Worker heartbeat and failover timing
+
+- The default worker lease TTL is 45 seconds. A worker should send a heartbeat at least every 15 seconds (one third of the TTL is the operational target).
+- Heartbeats renew only a still-live lease with the exact task ID, lease token, and worker/provider ID. Expired or mismatched leases cannot be revived.
+- The coordinator must call `ComputeMesh.reconcile_expired_leases()` on a short watchdog interval (recommended every 5–10 seconds). The sweep restores persisted task snapshots, expires leases, records provider failure, and leaves completed chunks intact for the next eligible provider.
+- These are local coordinator primitives and deterministic tests, not a hosted always-on watchdog. Actual failover latency also includes the watchdog polling interval, provider eligibility checks, and worker startup time.
 
 ## Current limitations — important
 
