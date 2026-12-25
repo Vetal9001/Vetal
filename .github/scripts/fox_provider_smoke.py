@@ -134,7 +134,7 @@ def validate_hf_attestation(payload: object) -> tuple[str, float]:
             or not isinstance(checksum, (int, float))
             or payload.get("challenge") != EXPECTED):
         raise SmokeError("hf_real_cuda_attestation_failed")
-    return gpu_name[:120], float(runtime_ms)
+    return re.sub(r"[^A-Za-z0-9 ._()+-]", "?", gpu_name)[:120], float(runtime_ms)
 
 
 def huggingface():
@@ -151,8 +151,9 @@ def huggingface():
     if not token:
         raise SmokeError("hf_token_missing")
 
-    headers = {"Authorization": f"Bearer {token}"}
-    meta_status, meta_raw = request(f"https://huggingface.co/api/spaces/{slug}", headers=headers, timeout=15)
+    metadata_headers = {"Authorization": f"Bearer {token}"}
+    space_headers = {"X-HF-Authorization": f"Bearer {token}"}
+    meta_status, meta_raw = request(f"https://huggingface.co/api/spaces/{slug}", headers=metadata_headers, timeout=15)
     try:
         metadata = json.loads(meta_raw)
     except Exception:
@@ -165,7 +166,7 @@ def huggingface():
     started = time.monotonic()
     status, raw = request(
         f"{base}/gradio_api/call/robocop_gpu_attestation", method="POST",
-        headers={**headers, "Content-Type": "application/json"},
+        headers={**space_headers, "Content-Type": "application/json"},
         body={"data": [EXPECTED]}, timeout=20,
     )
     try:
@@ -177,7 +178,7 @@ def huggingface():
 
     stream_status, stream = request(
         f"{base}/gradio_api/call/robocop_gpu_attestation/{urllib.parse.quote(event_id, safe='')}",
-        headers=headers, timeout=60,
+        headers=space_headers, timeout=60,
     )
     elapsed = round((time.monotonic() - started) * 1000)
     if stream_status != 200 or "event: complete" not in stream:
