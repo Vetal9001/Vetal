@@ -14,7 +14,7 @@ class ComputeMesh:
     tasks: dict[str, Task] = field(default_factory=dict)
     audit_log: list[dict[str, str]] = field(default_factory=list)
     state_store: StateStore | None = None
-    lease_ttl_seconds: int = 900
+    lease_ttl_seconds: int = 45
 
     def register_provider(self, provider: Provider) -> None:
         if not provider.provider_id or provider.provider_id in self.providers:
@@ -94,6 +94,43 @@ class ComputeMesh:
         self._audit("dispatch_planned", task_id, f"{provider.provider_id}: {','.join(pending)}")
         self._persist_task(task)
         return {provider.provider_id: pending}
+
+    def heartbeat(self, task_id: str, provider_id: str, lease_id: str) -> bool:
+        """Renew a live worker lease; stale tokens and mismatched workers are rejected."""
+        if self.state_store is None:
+            raise RuntimeError("heartbeats require the durable lease store")
+        task = self.tasks[task_id]
+        if (task.active_provider != provider_id or not task.active_lease_id
+                or task.active_lease_id != lease_id):
+            self._audit("heartbeat_rejected", task_id, "provider or lease token mismatch")
+            return False
+        renewed = self.state_store.renew_lease(
+            task_id, lease_id, provider_id, self.lease_ttl_seconds
+        )
+        self._audit(
+            "heartbeat_accepted" if renewed else "heartbeat_rejected",
+            task_id,
+            provider_id if renewed else "lease expired or no longer owned by worker",
+        )
+        return renewed
+
+    def reconcile_expired_leases(self, now: float | None = None) -> list[str]:
+        """Watchdog sweep: restore durable tasks and fail over every expired/lost lease."""
+        if self.state_store is None:
+            return []
+        for persisted in self.state_store.list_tasks():
+            self.tasks.setdefault(persisted.task_id, persisted)
+        expired = set(self.state_store.expire_leases(now))
+        failed: list[str] = []
+        for task_id, task in list(self.tasks.items()):
+            if not task.active_provider or not task.active_lease_id:
+                continue
+            lease = self.state_store.get_lease(task_id, now)
+            if task_id in expired or not lease or lease["lease_id"] != task.active_lease_id:
+                provider_id = task.active_provider
+                self.provider_failed(task_id, provider_id, "worker heartbeat expired or lease disappeared")
+                failed.append(task_id)
+        return failed
 
     def mark_chunk_complete(self, task_id: str, chunk_id: str, sha256: str, lease_id: str | None = None) -> None:
         task = self.tasks[task_id]
