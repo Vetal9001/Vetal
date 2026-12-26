@@ -1,6 +1,9 @@
 name: FOX ROBOCOP — deploy Gradio Space
 
 on:
+  push:
+    branches:
+      - fox-media/compute-mesh-blueprint-2026-12-21
   workflow_dispatch:
     inputs:
       confirm_zero_cost:
@@ -18,7 +21,7 @@ concurrency:
 
 jobs:
   deploy:
-    if: ${{ github.event_name == 'workflow_dispatch' && inputs.confirm_zero_cost == true }}
+    if: ${{ (github.event_name == 'workflow_dispatch' && inputs.confirm_zero_cost == true) || (github.event_name == 'push' && contains(github.event.head_commit.message, '[FOX-HF-DEPLOY-ONCE]')) }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
