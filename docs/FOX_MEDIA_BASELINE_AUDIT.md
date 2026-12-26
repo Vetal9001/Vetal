@@ -526,3 +526,53 @@ Integrate each Blender capability that passes both quality and zero-cost/runtime
 ### Operating principle
 
 Maximize Blender's contribution; do not maximize complexity for its own sake. Use it for reusable environments, animation, camera, lighting, procedural assets and compositing wherever it improves the finished Reel. Keep the pipeline hybrid where FFmpeg/Python remains faster, lighter or more reliable. No paid compute and no quality-gate bypass.
+
+
+## 14. FOX BLENDER MODULE bootstrap (2026-12-20)
+
+A dedicated Blender module has been added on branch fox-media/blender-module-bootstrap-2026-12-20. It is a proposed proof-of-capability, not a production-ready or executed renderer.
+
+Files added:
+- fox-media-pipeline/blender/render_shot.py: headless wrapper, strict config validation, explicit preview/final modes, manifest output; does not install Blender or provision compute.
+- fox-media-pipeline/blender/blender_scene.py: procedural archive room, evidence desk/file, crimson evidence thread, camera push-in, restrained cold/warm/red lighting; renders numbered PNG frames and saves a .blend scene.
+- fox-media-pipeline/blender/configs/archive_evidence_shot.json: 4-second portrait 1080x1920, 60 FPS EEVEE starter configuration.
+- fox-media-pipeline/blender/tests/test_render_shot.py: unit tests for config validation and command construction.
+- fox-media-pipeline/blender/README.md: usage, cost limits and required visual/QC gates.
+- .github/workflows/blender-module-tests.yml: Python syntax and wrapper unit tests; intentionally does not install Blender or claim to test actual Blender rendering.
+
+Important limitations:
+- Blender binary is not installed or verified in the user's iPhone-first environment. No free remote render runtime has yet been confirmed.
+- No Blender render, PNG sequence, .blend output or final MP4 has been produced or visually inspected in this work.
+- NOCT has not been modelled; this first scene intentionally avoids inventing his approved design or object-handling choreography.
+- This branch does not alter setup.sh, either existing renderer, publication controls or deployment configuration.
+- Preview is 25% resolution and is never final QC evidence. The final image sequence must be assembled with FFmpeg and pass FOX QC plus human review.
+
+Next validation sequence: allow the wrapper-only CI to run; resolve any failures; then locate a genuinely free, policy-compliant headless Blender runtime with sufficient storage/time/hardware. Render the preview, inspect frames, then render final only after preview approval. Benchmark against the existing renderer for time per finished second, image quality, smoothness and total QC-passing delivery time.
+
+
+## 15. FOX COMPUTE MESH core implementation and provider review (2026-12-21)
+
+A local/test-only compute scheduler core has been added in the FOX COMPUTE MESH draft PR. It is not a connected cloud render network.
+
+Implemented:
+- Fail-closed provider policy, including provider approval state, workload capability, data classification, commercial-use and automation gates, no payment method/trial/overage, third-party worker processing approval, and non-monetary contribution availability.
+- Deterministic provider selection, bounded retries, provider failover, idempotent task submission, and completed-chunk preservation.
+- Optional SQLite task persistence, restart restoration, durable audit events, and expiring exclusive worker leases integrated into stateful scheduler dispatch; stale worker checkpoint submissions are rejected.
+- Local artifact verification against actual file bytes, with path traversal and symlink rejection.
+- SheepIt Blender scene preflight and Blender-side asset inventory probe. These do not connect to or upload to the service.
+- CI on commit 98d5496134311518f68145a8a465d4559ce07df4 passed syntax/registry validation and 28 unit tests. The CI does not run Blender or connect to a provider.
+
+Provider decisions:
+- Kaggle is disqualified for DARK TRACE commercial production rendering. Current Kaggle Terms describe use as personal non-commercial; recent Kaggle staff guidance says image-generation services and compute farming are not appropriate for its free compute. Do not build or activate a Kaggle render worker for this workload.
+- SheepIt is the best Blender-specific candidate found, but remains disabled. It uses points earned by contributing compute; projects can pause when point balance goes sufficiently negative; scene files/frames are distributed to community worker machines; and arbitrary owner render scripts are not executed. The current procedural scene must be baked into a self-contained .blend. Owner has no authorized worker computer at this stage, and no private NOCT/project assets are approved for third-party processing.
+- Google Colab Free remains restricted/unapproved for unattended commercial production. Oracle Always Free remains a CPU-only candidate requiring billing and terms verification. GitHub Actions remains CI-only. NVIDIA Brev is not a guaranteed free compute provider.
+
+Current limitations:
+- No provider is connected or active.
+- SQLite is a local single-coordinator store, not a distributed database.
+- Live provider worker adapters and remote execution are not implemented; integrated lease handling currently applies to the local scheduler core only.
+- Remote artifact download/provenance and real distributed execution are not implemented.
+- No Blender runtime/render or MP4 has been produced.
+- PR #11 remains draft and unmerged.
+
+Next gate: resolve a policy-compliant Blender scene creation and execution route; test SheepIt only with a disposable non-confidential project after contribution feasibility and owner approval for third-party processing; implement a provider adapter only if current terms, data exposure, cost, and integration are acceptable. No paid fallback.
