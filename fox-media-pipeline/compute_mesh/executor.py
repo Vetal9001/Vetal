@@ -24,8 +24,13 @@ def execute_local_dispatch(
     """
     if mesh.state_store is None:
         raise ProtocolError("durable lease store is required for worker execution")
-    if len(worker_secret) < 32:
-        raise ProtocolError("worker secret must contain at least 32 bytes")
+    if not isinstance(worker_secret, bytes) or len(worker_secret) < 32:
+        raise ProtocolError("worker secret must be bytes with at least 32 bytes")
+    if not worker_id:
+        raise ProtocolError("worker_id is required")
+    if any(not isinstance(value, (bytes, bytearray, memoryview))
+           for value in chunk_inputs.values()):
+        raise ProtocolError("all chunk inputs must be bytes-like")
     task = mesh.tasks[task_id]
     pending = [chunk for chunk in task.chunks if chunk not in task.completed_chunks]
     if set(chunk_inputs) != set(pending):
