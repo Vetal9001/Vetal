@@ -3,17 +3,18 @@
 from __future__ import annotations
 
 import json
+import math
 import os
 import re
 import sys
 import urllib.error
-import urllib.parse
 import urllib.request
 
 API = "https://api.cloudflare.com/client/v4"
 MAX_PAGES = 10
 PER_PAGE = 50
 TIMEOUT = 12
+SAFE_ZERO_PRICE_STATES = {"Provisioned", "Cancelled", "Expired", "Failed"}
 
 
 class PreflightBlocked(RuntimeError):
@@ -57,13 +58,17 @@ def evaluate_subscriptions(subscriptions: list[dict]) -> dict:
             raise PreflightBlocked("subscription_schema_invalid")
         price = item.get("price")
         state = item.get("state")
-        if not isinstance(price, (int, float)) or isinstance(price, bool) or price < 0:
+        if (
+            not isinstance(price, (int, float))
+            or isinstance(price, bool)
+            or not math.isfinite(price)
+            or price < 0
+        ):
             unknown.append("price")
             continue
         if price > 0:
-            paid.append({"price": float(price), "currency": str(item.get("currency", "unknown"))[:8]})
-        elif state in {"Paid", "Trial", "AwaitingPayment"}:
-            # A zero-price paid/trial subscription is not enough to prove a no-billing state.
+            paid.append(float(price))
+        elif state not in SAFE_ZERO_PRICE_STATES:
             unknown.append("subscription_state")
     if unknown:
         raise PreflightBlocked("billing_state_not_provably_free")
@@ -84,11 +89,11 @@ def run(account_id: str, token: str) -> dict:
         payload = _get_json(url, token)
         result = payload.get("result")
         info = payload.get("result_info") or {}
-        if not isinstance(result, list):
+        if not isinstance(result, list) or not isinstance(info, dict):
             raise PreflightBlocked("subscription_list_schema_invalid")
         subscriptions.extend(result)
         total = info.get("total_count")
-        if isinstance(total, int):
+        if isinstance(total, int) and not isinstance(total, bool):
             if total > MAX_PAGES * PER_PAGE:
                 raise PreflightBlocked("subscription_list_exceeds_safe_page_bound")
             if len(subscriptions) >= total:
