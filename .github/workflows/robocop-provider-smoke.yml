@@ -1,6 +1,11 @@
 name: FOX ROBOCOP — one-shot provider smoke tests
 
 on:
+  push:
+    branches:
+      - fox-media/compute-mesh-blueprint-2026-12-21
+    paths:
+      - .github/workflows/robocop-provider-smoke.yml
   workflow_dispatch:
     inputs:
       provider:
@@ -38,7 +43,7 @@ concurrency:
 
 jobs:
   one-shot-smoke:
-    if: ${{ github.event_name == 'workflow_dispatch' && inputs.confirm_free_no_billing == true }}
+    if: ${{ (github.event_name == 'workflow_dispatch' && inputs.confirm_free_no_billing == true) || (github.event_name == 'push' && github.event.head_commit.message == 'test(robocop): one-shot public HF ZeroGPU smoke [FOX-HF-ONCE-20261226]') }}
     runs-on: ubuntu-latest
     timeout-minutes: 3
     permissions:
@@ -52,13 +57,12 @@ jobs:
       - name: Validate provider selection and required credentials
         shell: bash
         env:
-          PROVIDER: ${{ inputs.provider }}
+          PROVIDER: ${{ github.event_name == 'push' && 'huggingface' || inputs.provider }}
           CF_ACCOUNT: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           CF_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-          HF_TOKEN: ${{ secrets.HF_TOKEN }}
-          HF_SPACE_SLUG: ${{ inputs.hf_space_slug }}
-          HF_SPACE_HOST: ${{ inputs.hf_space_host }}
-          HF_API_NAME: ${{ inputs.hf_api_name }}
+          HF_SPACE_SLUG: ${{ github.event_name == 'push' && 'Valpine91/fox-media-robocop-gpu-check' || inputs.hf_space_slug }}
+          HF_SPACE_HOST: ${{ github.event_name == 'push' && 'valpine91-fox-media-robocop-gpu-check.hf.space' || inputs.hf_space_host }}
+          HF_API_NAME: ${{ github.event_name == 'push' && '/robocop_gpu_attestation' || inputs.hf_api_name }}
         run: |
           set -euo pipefail
           if [[ "$PROVIDER" == "cloudflare" ]]; then
@@ -75,7 +79,6 @@ jobs:
           SMOKE_PROVIDER: ${{ inputs.provider }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-          HF_TOKEN: ${{ secrets.HF_TOKEN }}
           HF_SPACE_SLUG: ${{ inputs.hf_space_slug }}
           HF_SPACE_HOST: ${{ inputs.hf_space_host }}
           HF_API_NAME: ${{ inputs.hf_api_name }}

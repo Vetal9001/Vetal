@@ -141,17 +141,14 @@ def huggingface():
     slug = os.environ.get("HF_SPACE_SLUG", "")
     host = os.environ.get("HF_SPACE_HOST", "")
     api_name = os.environ.get("HF_API_NAME", "")
-    token = os.environ.get("HF_TOKEN", "").strip()
     if not re.fullmatch(r"[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+", slug):
         raise SmokeError("hf_space_slug_missing_or_invalid")
     if not re.fullmatch(r"[A-Za-z0-9.-]+\.hf\.space", host):
         raise SmokeError("hf_space_host_missing_or_invalid")
     if api_name != "/robocop_gpu_attestation":
         raise SmokeError("hf_api_contract_must_be_robocop_gpu_attestation")
-    # Public owner-controlled Spaces need no token; an optional token supports gated setups.
-    metadata_headers = {"Authorization": f"Bearer {token}"} if token else {}
-    space_headers = {"X-HF-Authorization": f"Bearer {token}"} if token else {}
-    meta_status, meta_raw = request(f"https://huggingface.co/api/spaces/{slug}", headers=metadata_headers, timeout=15)
+    # Public owner-controlled Space: deliberately send no token or authorization headers.
+    meta_status, meta_raw = request(f"https://huggingface.co/api/spaces/{slug}", timeout=15)
     try:
         metadata = json.loads(meta_raw)
     except Exception:
@@ -166,7 +163,7 @@ def huggingface():
     started = time.monotonic()
     status, raw = request(
         f"{base}/gradio_api/call/robocop_gpu_attestation", method="POST",
-        headers={**space_headers, "Content-Type": "application/json"},
+        headers={"Content-Type": "application/json"},
         body={"data": [EXPECTED]}, timeout=20,
     )
     try:
@@ -178,7 +175,7 @@ def huggingface():
 
     stream_status, stream = request(
         f"{base}/gradio_api/call/robocop_gpu_attestation/{urllib.parse.quote(event_id, safe='')}",
-        headers=space_headers, timeout=60,
+        timeout=60,
     )
     elapsed = round((time.monotonic() - started) * 1000)
     if stream_status != 200 or "event: complete" not in stream:
