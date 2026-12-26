@@ -1,6 +1,15 @@
+import importlib.util
+from pathlib import Path
 import unittest
 
-from fox_cloudflare_billing_preflight import PreflightBlocked, evaluate_subscriptions
+SCRIPT = Path(__file__).resolve().parents[3] / ".github" / "scripts" / "fox_cloudflare_billing_preflight.py"
+SPEC = importlib.util.spec_from_file_location("fox_cloudflare_billing_preflight", SCRIPT)
+MODULE = importlib.util.module_from_spec(SPEC)
+assert SPEC and SPEC.loader
+SPEC.loader.exec_module(MODULE)
+
+PreflightBlocked = MODULE.PreflightBlocked
+evaluate_subscriptions = MODULE.evaluate_subscriptions
 
 
 class BillingGateTests(unittest.TestCase):
