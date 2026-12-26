@@ -66,6 +66,35 @@ class LocalExecutorTests(unittest.TestCase):
                 chunk_inputs={"chunk-1": b"x", "chunk-2": b"y"})
         self.assertIsNone(task.active_lease_id)
 
+    def test_partial_progress_resumes_under_same_live_lease(self):
+        task = self.add_task()
+        inputs = {"chunk-1": b"frame-one", "chunk-2": b"frame-two"}
+
+        class FailOnSecondCall:
+            def __init__(self, delegate):
+                self.delegate = delegate
+                self.calls = 0
+            def handle(self, request):
+                self.calls += 1
+                if self.calls == 2:
+                    raise RuntimeError("simulated worker interruption")
+                return self.delegate.handle(request)
+
+        failing = FailOnSecondCall(self.worker)
+        with self.assertRaisesRegex(RuntimeError, "interruption"):
+            execute_local_dispatch(self.mesh, failing, worker_id="worker-a",
+                worker_secret=self.secret, task_id=task.task_id, chunk_inputs=inputs)
+        self.assertIn("chunk-1", task.completed_chunks)
+        self.assertNotIn("chunk-2", task.completed_chunks)
+        self.assertEqual(task.active_provider, "worker-a")
+        self.assertIsNotNone(self.store.get_lease(task.task_id))
+
+        resumed = execute_local_dispatch(self.mesh, self.worker, worker_id="worker-a",
+            worker_secret=self.secret, task_id=task.task_id, chunk_inputs={"chunk-2": b"frame-two"})
+        self.assertEqual(len(resumed), 1)
+        self.assertEqual(task.state, TaskState.SUCCEEDED)
+        self.assertIsNone(self.store.get_lease(task.task_id))
+
     def test_execution_requires_durable_lease_store(self):
         mesh = ComputeMesh()
         task = Task("no-store", "no-store-key", Workload.CPU_PYTHON, ("chunk",))
