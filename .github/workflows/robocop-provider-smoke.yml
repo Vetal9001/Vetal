@@ -1,9 +1,6 @@
 name: FOX ROBOCOP — one-shot provider smoke tests
 
 on:
-  push:
-    branches:
-      - fox-media/compute-mesh-blueprint-2026-12-21
   workflow_dispatch:
     inputs:
       provider:
@@ -40,53 +37,6 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  deploy-hf-space-once:
-    if: ${{ github.event_name == 'push' && contains(github.event.head_commit.message, '[FOX-HF-DEPLOY-ONCE]') }}
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
-    permissions:
-      contents: read
-    steps:
-      - name: Checkout approved branch
-        uses: actions/checkout@v4
-        with:
-          ref: fox-media/compute-mesh-blueprint-2026-12-21
-      - name: Verify token and upload reviewed Gradio Space app
-        env:
-          HF_TOKEN: ${{ secrets.HF_TOKEN }}
-          HF_SPACE_ID: Valpine91/fox-media-robocop-gpu-check
-        run: |
-          set -euo pipefail
-          test -n "$HF_TOKEN" || { echo "HF_TOKEN secret is missing"; exit 1; }
-          python -m pip install --quiet --disable-pip-version-check "huggingface_hub>=1.2,<2"
-          python - <<'PY'
-          import os
-          from huggingface_hub import HfApi
-          api = HfApi(token=os.environ["HF_TOKEN"])
-          who = api.whoami()
-          info = api.repo_info(repo_id=os.environ["HF_SPACE_ID"], repo_type="space")
-          if info.private:
-              raise SystemExit("Target Space must remain public.")
-          print("HF authentication PASS; account:", who.get("name", "verified"))
-          api.upload_folder(repo_id=os.environ["HF_SPACE_ID"], repo_type="space",
-                            folder_path="fox-media-pipeline/compute_mesh/providers/hf_space_app",
-                            commit_message="Deploy FOX ROBOCOP Gradio ZeroGPU hard-test app")
-          print("Reviewed Gradio app upload complete.")
-          PY
-      - name: Verify Space metadata; do not invoke GPU
-        env:
-          HF_TOKEN: ${{ secrets.HF_TOKEN }}
-          HF_SPACE_ID: Valpine91/fox-media-robocop-gpu-check
-        run: |
-          set -euo pipefail
-          python - <<'PY'
-          import os
-          from huggingface_hub import HfApi
-          info = HfApi(token=os.environ["HF_TOKEN"]).repo_info(repo_id=os.environ["HF_SPACE_ID"], repo_type="space")
-          print("Space metadata readback PASS:", bool(info))
-          print("GPU invocation deferred to a separate bounded test.")
-          PY
-
   one-shot-smoke:
     if: ${{ github.event_name == 'workflow_dispatch' && inputs.confirm_free_no_billing == true }}
     runs-on: ubuntu-latest
