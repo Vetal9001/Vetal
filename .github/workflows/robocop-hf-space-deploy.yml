@@ -7,6 +7,14 @@ on:
     paths:
       - .github/workflows/robocop-hf-space-deploy.yml
       - fox-media-pipeline/compute_mesh/providers/hf_space_app/**
+  pull_request:
+    branches:
+      - fox-media/consolidated-update-spec-2026-12-20
+    types:
+      - synchronize
+    paths:
+      - .github/workflows/robocop-hf-space-deploy.yml
+      - fox-media-pipeline/compute_mesh/providers/hf_space_app/**
   workflow_dispatch:
     inputs:
       confirm_zero_cost:
@@ -24,7 +32,7 @@ concurrency:
 
 jobs:
   zero_gpu_hard_test:
-    if: ${{ github.event_name == 'push' || inputs.confirm_zero_cost == true }}
+    if: ${{ github.event_name == 'push' || github.event_name == 'pull_request' || inputs.confirm_zero_cost == true }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
