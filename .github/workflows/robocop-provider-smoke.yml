@@ -43,7 +43,7 @@ concurrency:
 
 jobs:
   one-shot-smoke:
-    if: ${{ (github.event_name == 'workflow_dispatch' && inputs.confirm_free_no_billing == true) || (github.event_name == 'push' && github.event.head_commit.message == 'test(robocop): one-shot public HF ZeroGPU smoke [FOX-HF-ONCE-20261226]') }}
+    if: ${{ (github.event_name == 'workflow_dispatch' && inputs.confirm_free_no_billing == true) || (github.event_name == 'push' && contains(github.event.head_commit.message, 'FOX-HF-ONCE-20261226')) }}
     runs-on: ubuntu-latest
     timeout-minutes: 3
     permissions:
@@ -76,12 +76,12 @@ jobs:
       - name: Run exactly one synthetic provider request
         shell: bash
         env:
-          SMOKE_PROVIDER: ${{ inputs.provider }}
+          SMOKE_PROVIDER: ${{ github.event_name == 'push' && 'huggingface' || inputs.provider }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-          HF_SPACE_SLUG: ${{ inputs.hf_space_slug }}
-          HF_SPACE_HOST: ${{ inputs.hf_space_host }}
-          HF_API_NAME: ${{ inputs.hf_api_name }}
+          HF_SPACE_SLUG: ${{ github.event_name == 'push' && 'Valpine91/fox-media-robocop-gpu-check' || inputs.hf_space_slug }}
+          HF_SPACE_HOST: ${{ github.event_name == 'push' && 'valpine91-fox-media-robocop-gpu-check.hf.space' || inputs.hf_space_host }}
+          HF_API_NAME: ${{ github.event_name == 'push' && '/robocop_gpu_attestation' || inputs.hf_api_name }}
         run: python .github/scripts/fox_provider_smoke.py
 
       - name: Confirm no secret values were written to the workspace
