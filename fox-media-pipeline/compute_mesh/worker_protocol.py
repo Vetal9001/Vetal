@@ -99,16 +99,20 @@ class LocalWorkerSimulator:
     """Deterministic local-only worker; accepts a tiny allow-listed operation set."""
     def __init__(self, verifier: HMACRequestVerifier):
         self._verifier = verifier
-        self._completed: dict[tuple[str, str], WorkerResult] = {}
+        self._completed: dict[tuple[str, str], tuple[str, WorkerResult]] = {}
         self._lock = threading.Lock()
 
     def handle(self, request: SignedRequest) -> WorkerResult:
         self._verifier.verify(request)
         key = (request.worker_id, request.request_id)
+        body_digest = hashlib.sha256(request.body).hexdigest()
         with self._lock:
             previous = self._completed.get(key)
             if previous is not None:
-                return previous
+                previous_digest, previous_result = previous
+                if previous_digest != body_digest:
+                    raise ProtocolError("request id reused with a different payload")
+                return previous_result
         try:
             payload = json.loads(request.body.decode("utf-8"))
         except (UnicodeDecodeError, json.JSONDecodeError) as exc:
@@ -129,5 +133,8 @@ class LocalWorkerSimulator:
             "sha256": hashlib.sha256(raw).hexdigest(), "size_bytes": len(raw),
         })
         with self._lock:
-            result = self._completed.setdefault(key, result)
+            previous = self._completed.setdefault(key, (body_digest, result))
+            if previous[0] != body_digest:
+                raise ProtocolError("request id reused with a different payload")
+            result = previous[1]
         return result
