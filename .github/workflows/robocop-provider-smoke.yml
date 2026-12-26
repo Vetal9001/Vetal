@@ -1,11 +1,6 @@
 name: FOX ROBOCOP — one-shot provider smoke tests
 
 on:
-  push:
-    branches:
-      - fox-media/compute-mesh-blueprint-2026-12-21
-    paths:
-      - .github/workflows/robocop-provider-smoke.yml
   workflow_dispatch:
     inputs:
       provider:
@@ -43,7 +38,7 @@ concurrency:
 
 jobs:
   one-shot-smoke:
-    if: ${{ (github.event_name == 'workflow_dispatch' && inputs.confirm_free_no_billing == true) || (github.event_name == 'push' && contains(github.event.head_commit.message, 'FOX-HF-ONCE-20261226')) }}
+    if: ${{ github.event_name == 'workflow_dispatch' && inputs.confirm_free_no_billing == true }}
     runs-on: ubuntu-latest
     timeout-minutes: 3
     permissions:
@@ -57,12 +52,12 @@ jobs:
       - name: Validate provider selection and required credentials
         shell: bash
         env:
-          PROVIDER: ${{ github.event_name == 'push' && 'huggingface' || inputs.provider }}
+          PROVIDER: ${{ inputs.provider }}
           CF_ACCOUNT: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           CF_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-          HF_SPACE_SLUG: ${{ github.event_name == 'push' && 'Valpine91/fox-media-robocop-gpu-check' || inputs.hf_space_slug }}
-          HF_SPACE_HOST: ${{ github.event_name == 'push' && 'valpine91-fox-media-robocop-gpu-check.hf.space' || inputs.hf_space_host }}
-          HF_API_NAME: ${{ github.event_name == 'push' && '/robocop_gpu_attestation' || inputs.hf_api_name }}
+          HF_SPACE_SLUG: ${{ inputs.hf_space_slug }}
+          HF_SPACE_HOST: ${{ inputs.hf_space_host }}
+          HF_API_NAME: ${{ inputs.hf_api_name }}
         run: |
           set -euo pipefail
           if [[ "$PROVIDER" == "cloudflare" ]]; then
@@ -76,12 +71,12 @@ jobs:
       - name: Run exactly one synthetic provider request
         shell: bash
         env:
-          SMOKE_PROVIDER: ${{ github.event_name == 'push' && 'huggingface' || inputs.provider }}
+          SMOKE_PROVIDER: ${{ inputs.provider }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-          HF_SPACE_SLUG: ${{ github.event_name == 'push' && 'Valpine91/fox-media-robocop-gpu-check' || inputs.hf_space_slug }}
-          HF_SPACE_HOST: ${{ github.event_name == 'push' && 'valpine91-fox-media-robocop-gpu-check.hf.space' || inputs.hf_space_host }}
-          HF_API_NAME: ${{ github.event_name == 'push' && '/robocop_gpu_attestation' || inputs.hf_api_name }}
+          HF_SPACE_SLUG: ${{ inputs.hf_space_slug }}
+          HF_SPACE_HOST: ${{ inputs.hf_space_host }}
+          HF_API_NAME: ${{ inputs.hf_api_name }}
         run: python .github/scripts/fox_provider_smoke.py
 
       - name: Confirm no secret values were written to the workspace
