@@ -9,12 +9,12 @@ class WorkerProtocolTests(unittest.TestCase):
             max_clock_skew_seconds=30, max_body_bytes=1024, clock=lambda: self.now)
         self.worker = LocalWorkerSimulator(self.verifier)
 
-    def request(self, *, request_id="job-1", nonce="a" * 32, body=None, **kwargs):
+    def request(self, *, request_id="job-1", nonce="a" * 32, body=None, timestamp=None, **kwargs):
         if body is None:
             body = json.dumps({"operation":"sha256",
                 "input_b64":base64.b64encode(b"hello").decode("ascii")}).encode()
         return sign_request(worker_id="worker-a", request_id=request_id, secret=self.secret,
-            body=body, timestamp=self.now, nonce=nonce, **kwargs)
+            body=body, timestamp=self.now if timestamp is None else timestamp, nonce=nonce, **kwargs)
 
     def test_signed_request_executes_allowlisted_operation(self):
         result = self.worker.handle(self.request())
