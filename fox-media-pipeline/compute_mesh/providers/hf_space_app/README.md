@@ -7,6 +7,7 @@ sdk: gradio
 sdk_version: 5.49.1
 python_version: 3.10
 app_file: app.py
+hardware: zero-a10g
 pinned: false
 ---
 
