@@ -71,6 +71,13 @@ class WorkerProtocolTests(unittest.TestCase):
         second = self.worker.handle(self.request(nonce="0" * 32))
         self.assertEqual(first, second)
 
+    def test_request_id_cannot_be_reused_with_different_payload(self):
+        self.worker.handle(self.request(nonce="1" * 32))
+        different = json.dumps({"operation":"sha256",
+            "input_b64":base64.b64encode(b"changed").decode("ascii")}).encode()
+        with self.assertRaisesRegex(ProtocolError, "different payload"):
+            self.worker.handle(self.request(body=different, nonce="2" * 32))
+
     def test_nonce_expires_after_ttl(self):
         request = self.request()
         self.worker.handle(request)
