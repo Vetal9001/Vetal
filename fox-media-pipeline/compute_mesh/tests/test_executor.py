@@ -95,6 +95,14 @@ class LocalExecutorTests(unittest.TestCase):
         self.assertEqual(task.state, TaskState.SUCCEEDED)
         self.assertIsNone(self.store.get_lease(task.task_id))
 
+    def test_invalid_chunk_type_is_rejected_before_lease_acquisition(self):
+        task = self.add_task()
+        with self.assertRaisesRegex(ProtocolError, "bytes-like"):
+            execute_local_dispatch(self.mesh, self.worker, worker_id="worker-a",
+                worker_secret=self.secret, task_id=task.task_id,
+                chunk_inputs={"chunk-1": "not-bytes", "chunk-2": b"valid"})
+        self.assertIsNone(task.active_lease_id)
+
     def test_execution_requires_durable_lease_store(self):
         mesh = ComputeMesh()
         task = Task("no-store", "no-store-key", Workload.CPU_PYTHON, ("chunk",))
