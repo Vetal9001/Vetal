@@ -1,30 +1,34 @@
 # ROBOCOP Worker Protocol — implementation boundary
 
-Status: implemented in PR #28; GitHub Actions CI passed on the PR merge ref.
+Status: implemented and CI-tested in draft PR #28.
 
-## Included
+## Implemented
 - Canonical length-prefixed request signing with HMAC-SHA256.
 - Worker identity allow-list, fixed method/endpoint, request ID and nonce validation.
 - Timestamp skew limit, bounded request body, constant-time signature comparison.
 - One-time nonce replay rejection with TTL cleanup.
 - Strict JSON schema and a single deterministic allow-listed operation: SHA-256.
-- Local scheduler-to-worker bridge: scheduler policy selects the provider, issues a
-  durable lease, the simulator computes each supplied chunk digest, and the scheduler
-  checkpoints results and finalizes only after all chunks complete.
+- Scheduler-to-worker local bridge: policy selects an eligible worker, the scheduler
+  issues a durable lease, the simulator processes each supplied chunk, the bridge
+  checkpoints each digest and finalizes only after all chunks complete.
+- Heartbeat renewal while processing and resume of pending chunks under the same
+  still-valid lease after an interrupted execution.
 - Idempotency keys are bound to payload digests; conflicting payload reuse is rejected.
 - Adversarial protocol and scheduler integration tests.
 
 ## Verified CI evidence
-GitHub Actions run 51939659991, job 160587074205, conclusion SUCCESS.
-The test job ran 100 tests in 0.455 seconds, including the 12 worker-protocol tests
-and the scheduler/policy, persistence, provider-adapter, watchdog and integration tests.
-The run compiled all compute_mesh Python modules before executing the suite.
+GitHub Actions run 51939883601, job 160587782510, head commit
+18a2cb63aa80c4bd712ce5b110aa6ea2bef8141e, conclusion SUCCESS.
+The workflow compiled the compute_mesh Python modules and ran **106 tests in 0.560s**.
+The passing suite includes protocol tamper/replay/clock/schema checks, scheduler
+dispatch, durable lease, chunk checkpointing, interrupted-task resume, provider
+policy, persistence, watchdog and integration coverage.
 
 ## Explicit non-claims
-This is not a remote worker service and does not connect to Hugging Face,
-Cloudflare, SheepIt, or any other provider. It does not open a network port,
-transfer user assets, execute arbitrary code, create GPU capacity, or prove remote
-checkpoint/resume. The simulator is local and deterministic.
+This is a local deterministic simulator, not a remote worker service. It does not
+connect to Hugging Face, Cloudflare, SheepIt, or any other provider. It does not
+open a network port, transfer user assets, execute arbitrary code, create GPU
+capacity, or prove remote checkpoint/resume on a real provider.
 
 The nonce and idempotency caches are process-memory only. Before real network use,
 the protocol requires durable shared replay/idempotency storage, secret rotation and
