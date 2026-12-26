@@ -75,6 +75,7 @@ class WorkerProtocolTests(unittest.TestCase):
         request = self.request()
         self.worker.handle(request)
         self.now += 121
-        self.worker.handle(request)
+        refreshed = self.request(nonce=request.nonce, timestamp=self.now)
+        self.worker.handle(refreshed)
 
 if __name__ == "__main__": unittest.main()
