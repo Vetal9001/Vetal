@@ -1,24 +1,10 @@
-name: FOX ROBOCOP — ZeroGPU configure and hard test
+name: FOX ROBOCOP — explicitly approved ZeroGPU hard test
 
 on:
-  push:
-    branches:
-      - fox-media/compute-mesh-blueprint-2026-12-21
-    paths:
-      - .github/workflows/robocop-hf-space-deploy.yml
-      - fox-media-pipeline/compute_mesh/providers/hf_space_app/**
-  pull_request:
-    branches:
-      - fox-media/consolidated-update-spec-2026-12-20
-    types:
-      - synchronize
-    paths:
-      - .github/workflows/robocop-hf-space-deploy.yml
-      - fox-media-pipeline/compute_mesh/providers/hf_space_app/**
   workflow_dispatch:
     inputs:
       confirm_zero_cost:
-        description: Confirm ZeroGPU only; stop if quota or hardware cannot be verified
+        description: Confirm this exact run is authorized, free-only, and capped at 20 seconds; no paid fallback
         required: true
         type: boolean
         default: false
@@ -27,16 +13,16 @@ permissions:
   contents: read
 
 concurrency:
-  group: fox-robocop-hf-space-deploy
+  group: fox-robocop-zero-gpu-hard-test
   cancel-in-progress: false
 
 jobs:
   zero_gpu_hard_test:
-    if: ${{ github.event_name == 'push' || github.event_name == 'pull_request' || inputs.confirm_zero_cost == true }}
+    if: ${{ github.event_name == 'workflow_dispatch' && inputs.confirm_zero_cost == true }}
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 5
     steps:
-      - name: Checkout approved project branch
+      - name: Checkout reviewed ROBOCOP source
         uses: actions/checkout@v6
         with:
           ref: fox-media/compute-mesh-blueprint-2026-12-21
@@ -50,7 +36,7 @@ jobs:
         run: |
           python -m pip install --disable-pip-version-check "huggingface_hub>=1.2,<2" "gradio_client>=1.5,<2"
 
-      - name: Authenticate and update only the reviewed Space app
+      - name: Verify owner identity and inspect existing Space (read-only)
         env:
           HF_TOKEN: ${{ secrets.HF_TOKEN }}
           HF_SPACE_ID: Valpine91/fox-media-robocop-gpu-check
@@ -62,65 +48,30 @@ jobs:
           from huggingface_hub import HfApi
           api = HfApi(token=os.environ["HF_TOKEN"])
           who = api.whoami()
-          info = api.repo_info(repo_id=os.environ["HF_SPACE_ID"], repo_type="space")
-          if info.private:
-              raise SystemExit("FAIL-CLOSED: target Space is not public.")
+          space = os.environ["HF_SPACE_ID"]
+          info = api.repo_info(repo_id=space, repo_type="space")
           if who.get("name") != "Valpine91":
               raise SystemExit("FAIL-CLOSED: token identity is not the Space owner.")
-          api.upload_folder(
-              repo_id=os.environ["HF_SPACE_ID"],
-              repo_type="space",
-              folder_path="fox-media-pipeline/compute_mesh/providers/hf_space_app",
-              commit_message="Correct FOX ROBOCOP ZeroGPU Space configuration",
-          )
-          print("HF identity verified; reviewed Gradio app uploaded.")
-          PY
-
-      - name: Select ZeroGPU and verify live runtime and free quota
-        id: verify
-        env:
-          HF_TOKEN: ${{ secrets.HF_TOKEN }}
-          HF_SPACE_ID: Valpine91/fox-media-robocop-gpu-check
-        run: |
-          set -euo pipefail
-          python - <<'PY'
-          import os
-          from huggingface_hub import HfApi
-          api = HfApi(token=os.environ["HF_TOKEN"])
-          space = os.environ["HF_SPACE_ID"]
-
-          # This is the legacy Hugging Face ZeroGPU flavor, not a paid GPU SKU.
-          runtime = api.request_space_hardware(repo_id=space, hardware="zero-a10g")
-          print("Requested hardware:", runtime.requested_hardware)
-          print("Initial stage:", runtime.stage)
-          print("Initial hardware:", runtime.hardware)
-
-          if str(runtime.stage).upper() == "PAUSED":
-              runtime = api.restart_space(repo_id=space)
-              print("Restart requested for previously paused Space.")
-
-          runtime = api.wait_for_space(repo_id=space, timeout=600, poll_interval=5)
+          if info.private:
+              raise SystemExit("FAIL-CLOSED: target Space must be public.")
           runtime = api.get_space_runtime(repo_id=space)
-          print("Final stage:", runtime.stage)
-          print("Final hardware:", runtime.hardware)
-          print("Requested hardware:", runtime.requested_hardware)
-
+          print("Space identity: verified")
+          print("Space visibility: public")
+          print("Runtime stage:", runtime.stage)
+          print("Runtime hardware:", runtime.hardware)
           if str(runtime.stage).upper() != "RUNNING":
-              raise SystemExit("FAIL-CLOSED: Space did not reach RUNNING.")
+              raise SystemExit("BLOCKED: existing Space is not RUNNING; no restart or hardware change attempted.")
           if runtime.hardware not in {"zero-a10g", "zero"}:
-              raise SystemExit("FAIL-CLOSED: live hardware is not verified ZeroGPU.")
-
-          # Quota is checked before invoking the app. No credits or over-quota usage.
+              raise SystemExit("BLOCKED: existing runtime is not verified ZeroGPU; no hardware change attempted.")
           quota = api.get_zero_gpu_quota()
           print("ZeroGPU quota remaining (seconds):", quota.remaining)
-          print("ZeroGPU quota base (seconds):", quota.base)
           print("ZeroGPU over-quota usage:", quota.overquota_used)
           if quota.remaining < 20 or quota.overquota_used != 0:
-              raise SystemExit("FAIL-CLOSED: insufficient free quota or over-quota usage detected.")
-          print("ZERO_GPU_RUNTIME_AND_QUOTA_VERIFIED")
+              raise SystemExit("BLOCKED: insufficient free quota or over-quota usage detected.")
+          print("READ_ONLY_ZERO_GPU_PREFLIGHT_PASS")
           PY
 
-      - name: Run exactly one bounded CUDA hard test (20-second allocation cap)
+      - name: Run exactly one bounded CUDA hard test (maximum 20-second allocation)
         env:
           HF_SPACE_ID: Valpine91/fox-media-robocop-gpu-check
         run: |
@@ -131,7 +82,7 @@ jobs:
 
           challenge = "FOX_ROBOCOP_HARD_TEST_2026_12_26"
           client = Client("Valpine91/fox-media-robocop-gpu-check")
-          # One invocation only. No retry, no model download, no external inference.
+          # One invocation only. No retry, upload, restart, hardware mutation, or model download.
           result = client.predict(
               challenge,
               1024,
