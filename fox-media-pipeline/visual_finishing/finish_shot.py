@@ -65,7 +65,7 @@ def validate_manifest(m: dict) -> None:
     if not isinstance(shot_id, str) or not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_.-]{0,79}", shot_id) or ".." in shot_id:
         raise FinishingError("unsafe shot_id")
     pattern = m["input_pattern"]
-    if not isinstance(pattern, str) or not re.fullmatch(r"[A-Za-z0-9_.-]+%0[1-9][0-9]?d\.[A-Za-z0-9]{2,5}", pattern):
+    if not isinstance(pattern, str) or not re.fullmatch(r"[A-Za-z0-9_.-]+%0[0-9]{1,2}d\.[A-Za-z0-9]{2,5}", pattern):
         raise FinishingError("input_pattern must be a simple numbered image filename pattern")
     start = m.get("start_number", 1)
     if not isinstance(start, int) or isinstance(start, bool) or start < 0:
