@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
-"""FOX BLENDER MODULE: deterministic headless shot renderer.
+"""FOX BLENDER MODULE: deterministic headless shot builder/renderer.
 
 Blender is external free software. This wrapper does not download it or
-provision paid compute. It writes image sequences; FFmpeg remains responsible
-for final video/audio assembly in the existing pipeline.
+provision paid compute. Package-only mode creates a portable .blend without
+rendering; preview/final modes write image sequences.
 """
 from __future__ import annotations
 import argparse, json, shutil, subprocess
@@ -44,25 +44,28 @@ def resolve_blender(explicit: str|None) -> str:
         raise FileNotFoundError("Blender executable not found. Install the official free Blender build on a machine/runtime you control, then pass --blender /path/to/blender. This script does not install software or provision compute.")
     return str(Path(candidate).expanduser()) if "/" in candidate else candidate
 
-def build_command(blender: str, scene_script: Path, config_path: Path, output_dir: Path, preview: bool) -> list[str]:
+def build_command(blender: str, scene_script: Path, config_path: Path, output_dir: Path,
+                  preview: bool, package_only: bool=False) -> list[str]:
+    mode="--package-only" if package_only else ("--preview" if preview else "--final")
     return [blender,"--background","--factory-startup","--python",str(scene_script),
-            "--","--config",str(config_path),"--output-dir",str(output_dir),
-            "--preview" if preview else "--final"]
+            "--","--config",str(config_path),"--output-dir",str(output_dir),mode]
 
 def main() -> int:
     p=argparse.ArgumentParser(description=__doc__)
     p.add_argument("config",type=Path); p.add_argument("--blender")
-    p.add_argument("--preview",action="store_true")
+    mode=p.add_mutually_exclusive_group()
+    mode.add_argument("--preview",action="store_true")
+    mode.add_argument("--package-only",action="store_true")
     p.add_argument("--output-dir",type=Path)
     a=p.parse_args()
     config_path=a.config.resolve(); cfg=load_config(config_path)
     blender=resolve_blender(a.blender)
     out=(a.output_dir or Path(cfg["output_dir"])).resolve(); out.mkdir(parents=True,exist_ok=True)
     scene_script=Path(__file__).with_name("blender_scene.py").resolve()
-    cmd=build_command(blender,scene_script,config_path,out,a.preview)
+    cmd=build_command(blender,scene_script,config_path,out,a.preview,a.package_only)
     manifest={"shot_id":cfg["shot_id"],"config":cfg,"preview":a.preview,
-              "output_dir":str(out),"command":cmd,"status":"RUNNING",
-              "note":"Image sequence only; final MP4 assembly and FOX QC are separate required stages."}
+              "package_only":a.package_only,"output_dir":str(out),"command":cmd,
+              "status":"RUNNING","note":"Package-only creates a portable .blend but does not render. Preview/final modes render image sequences; final MP4 assembly and FOX QC remain separate required stages."}
     mp=out/"render_manifest.json"; mp.write_text(json.dumps(manifest,indent=2),encoding="utf-8")
     result=subprocess.run(cmd,check=False)
     manifest["status"]="PASS" if result.returncode==0 else "FAIL"

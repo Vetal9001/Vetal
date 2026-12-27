@@ -26,5 +26,9 @@ class RenderConfigTests(unittest.TestCase):
     def test_final_command_is_explicit(self):
         cmd=render_shot.build_command("blender",Path("scene.py"),Path("shot.json"),Path("out"),False)
         self.assertIn("--final",cmd); self.assertNotIn("--preview",cmd)
+    def test_package_only_command_does_not_render(self):
+        cmd=render_shot.build_command("blender",Path("scene.py"),Path("shot.json"),Path("out"),False,True)
+        self.assertIn("--package-only",cmd)
+        self.assertNotIn("--final",cmd); self.assertNotIn("--preview",cmd)
 
 if __name__=="__main__": unittest.main()
