@@ -1,0 +1,33 @@
+name: FOX Resource Control Contract
+
+on:
+  pull_request:
+    paths:
+      - "FOX_RESOURCE_CONTROL.md"
+      - "FOX_MEDIA_CONTEXT_PACK.md"
+      - "CLAUDE.md"
+      - "tools/test_fox_resource_control.py"
+      - ".github/workflows/fox-resource-control-tests.yml"
+  push:
+    branches:
+      - "fox-media/cost-control-v1-2026-12-27"
+    paths:
+      - "FOX_RESOURCE_CONTROL.md"
+      - "FOX_MEDIA_CONTEXT_PACK.md"
+      - "CLAUDE.md"
+      - "tools/test_fox_resource_control.py"
+      - ".github/workflows/fox-resource-control-tests.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  resource-control-contract:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Validate resource-control contract
+        run: python -m unittest tools.test_fox_resource_control -v
