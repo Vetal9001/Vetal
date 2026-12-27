@@ -43,14 +43,15 @@ def sky(rng, val=16, n=260):
     return L, d
 
 
-def star(d, x, y, r, fill=236, rays=True):
+def star(d, x, y, r, fill=236, rays=True, la=False):
+    c = (lambda v: (v, 255)) if la else (lambda v: v)
     for k in range(5, 0, -1):
         rr = r * (1 + k * 0.55)
-        d.ellipse((x - rr, y - rr, x + rr, y + rr), fill=int(40 + (6 - k) * 18))
+        d.ellipse((x - rr, y - rr, x + rr, y + rr), fill=c(int(40 + (6 - k) * 18)))
     d.ellipse((x - r, y - r, x + r, y + r), fill=fill)
     if rays:
-        d.line((x - r * 4, y, x + r * 4, y), fill=200, width=3)
-        d.line((x, y - r * 4, x, y + r * 4), fill=200, width=3)
+        d.line((x - r * 4, y, x + r * 4, y), fill=c(200), width=3)
+        d.line((x, y - r * 4, x, y + r * 4), fill=c(200), width=3)
 
 
 def grid(d, x0, y0, x1, y1, step, fill=70):
@@ -80,12 +81,12 @@ def s01_signal(rng):
         jitter = rng.normal(0, 4)
         spike = 520 * np.exp(-((x - 700) / 22.0) ** 2)
         pts.append((x, y - spike + jitter))
-    d.line(pts, fill=228, width=7)
     d.line((110, y + 60, CW - 110, y + 60), fill=80, width=2)
     title(d, "ONE SIGNAL", 431, maxw=0.62, size=160, fill=232)
     d.text((CW / 2, 1600), "RECORDED DECEMBER 2020", font=F_LABEL, fill=200, anchor="mm")
     sc = finish(L, ((650, MID - 120, 1.10), (650, MID - 150, 1.22)))
     sc["stamp"] = stamp("THEN SILENCE", F_STAMP, rng); sc["stamp_xy"] = (CW / 2, 1262)
+    sc["trace"] = pts
     return sc
 
 
@@ -96,7 +97,7 @@ def s02_file(rng):
     d.rectangle((150, 610, CW - 150, 1820), outline=40, width=8)
     d.text((CW / 2, 820), "CASE FILE", font=F_LABEL, fill=40, anchor="mm")
     d.text((CW / 2, 1000), "07", font=F_HUGE, fill=28, anchor="mm")
-    d.text((CW / 2, 1180), "THE STAR THAT WENT SILENT", font=F_SMALL, fill=45, anchor="mm")
+    d.text((CW / 2, 1180), "RECORDED 2020. TRACED 2026.", font=F_SMALL, fill=45, anchor="mm")
     sc = finish(L, ((650, 1150, 1.0), (650, 1130, 1.14)))
     sc["stamp"] = stamp("OPEN", F_STAMP, rng, angle=-10); sc["stamp_xy"] = (CW / 2, 1340)
     return sc
@@ -130,14 +131,24 @@ def s04_moved(rng):
     L, d = sky(rng, 18, 140)
     grid(d, 150, 700, CW - 150, 1720, 150, fill=58)
     pts = path_pts()
-    for k, (x, y) in enumerate(pts[:-1]):
-        r = 6 + k
-        d.ellipse((x - r, y - r, x + r, y + r), fill=int(90 + k * 10))
-    x, y = pts[-1]; star(d, x, y, 22)
+    x, y = pts[-1]
     d.text((pts[0][0] + 30, pts[0][1] - 70), "THEN", font=F_SMALL, fill=170, anchor="mm")
     d.text((x + 120, y - 70), "NOW", font=F_SMALL, fill=210, anchor="mm")
     title(d, "HAD THE STAR MOVED?", 606)
     return finish(L, ((560, 1250, 1.05), (640, 1180, 1.22)))
+
+
+def d04_moved(sc, p, t, _):
+    """The star walks: dots appear one by one, the star sits on the newest one."""
+    pts = path_pts(); n = max(1, min(len(pts), int(1 + p * 1.25 * len(pts))))
+    x0, y0 = 150, 1050
+    im = Image.new("LA", (700, 600), (0, 0)); d = ImageDraw.Draw(im)
+    for k, (x, y) in enumerate(pts[:n - 1]):
+        r = 6 + k
+        d.ellipse((x - x0 - r, y - y0 - r, x - x0 + r, y - y0 + r), fill=(int(90 + k * 10), 255))
+    x, y = pts[n - 1]
+    star(d, x - x0, y - y0, 22, fill=(236, 255), la=True)
+    return [(0, im, (x0, y0))]
 
 
 # 5 — follow the path: the signal lands on the star
@@ -185,7 +196,7 @@ def s08_my_read(rng):
     L, d = sky(rng, 12, 60)
     d.text((CW / 2, 860), "MY READ:", font=F_TITLE, fill=200, anchor="mm")
     d.text((CW / 2, 1060), "A PLANET", font=F_HUGE, fill=236, anchor="mm", stroke_width=3, stroke_fill=10)
-    d.text((CW / 2, 1240), "I could be wrong.", font=F_LABEL, fill=160, anchor="mm")
+    d.text((CW / 2, 1240), "Prove me wrong.", font=F_LABEL, fill=160, anchor="mm")
     return finish(L, ((650, 1060, 1.0), (650, 1060, 1.1)))
 
 
@@ -198,8 +209,6 @@ def s09_test(rng):
         cx, cy = x0 + (n % 7) * s, y0 + (n // 7) * s
         d.rectangle((cx, cy, cx + s - 12, cy + s - 12), outline=60, width=3)
         d.text((cx + 16, cy + 12), str(n + 1), font=F_SMALL, fill=55)
-        if n in (0, 11, 22, 33):
-            d.ellipse((cx - 6, cy - 6, cx + s - 6, cy + s - 6), outline=20, width=8)
     d.text((CW / 2, 1290), "EVERY 11 DAYS?", font=F_TITLE, fill=26, anchor="mm")
     return finish(L, ((650, 1000, 1.0), (650, 1000, 1.12)))
 
@@ -209,9 +218,34 @@ def s10_end(rng):
     L, d = sky(rng, 12, 80)
     d.text((CW / 2, 820), "FILE 07", font=F_TITLE, fill=210, anchor="mm")
     d.text((CW / 2, 1010), "STAYS OPEN", font=F_HUGE, fill=232, anchor="mm", stroke_width=3, stroke_fill=10)
-    d.text((CW / 2, 1220), "YOUR VERDICT?", font=F_LABEL, fill=190, anchor="mm")
+    d.text((CW / 2, 1220), "A, B OR C?", font=F_LABEL, fill=190, anchor="mm")
     return finish(L, ((650, 1010, 1.0), (650, 1010, 1.06)))
 
 
-SCENES = [(s01_signal, when(0.55)), (s02_file, when(0.2)), (s03_map, when(0.6)), (s04_moved, None), (s05_match, when(0.55)),
-          (s06_calm, None), (s07_three, None), (s08_my_read, None), (s09_test, None), (s10_end, None)]
+def d01_signal(sc, p, t, _):
+    """The trace draws itself left to right; the spike lands, then the stamp."""
+    pts = sc["trace"]; q = min(1.0, p * 1.8)
+    n = max(2, int(q * len(pts)))
+    y0 = 560
+    im = Image.new("LA", (CW, 700), (0, 0)); d = ImageDraw.Draw(im)
+    d.line([(x, y - y0) for x, y in pts[:n]], fill=(228, 255), width=7)
+    out = [(0, im, (0, y0))]
+    if p >= 0.55:
+        out.append(crimson_at(sc["stamp"], *sc["stamp_xy"]))
+    return out
+
+
+def d09_test(sc, p, t, _):
+    """Every eleventh day gets circled, one after another."""
+    x0, y0, s = 230, 620, 120
+    im = Image.new("LA", (CW, 700), (0, 0)); d = ImageDraw.Draw(im); any_ = False
+    for i, n in enumerate((0, 11, 22, 33)):
+        if p >= 0.12 + i * 0.18:
+            cx, cy = x0 + (n % 7) * s, y0 + (n // 7) * s
+            Y = 600
+            d.ellipse((cx - 6, cy - 6 - Y, cx + s - 6, cy + s - 6 - Y), outline=(20, 255), width=8); any_ = True
+    return [(0, im, (0, 600))] if any_ else []
+
+
+SCENES = [(s01_signal, d01_signal), (s02_file, when(0.2)), (s03_map, when(0.6)), (s04_moved, d04_moved), (s05_match, when(0.55)),
+          (s06_calm, None), (s07_three, None), (s08_my_read, None), (s09_test, d09_test), (s10_end, None)]

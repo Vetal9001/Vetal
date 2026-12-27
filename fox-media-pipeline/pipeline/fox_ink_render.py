@@ -153,12 +153,17 @@ def render_frame(fi):
         rgb.paste(im, xy, im)
     d = ImageDraw.Draw(rgb)
     # header
-    d.rectangle((60, 128, 68, 170), fill=CRIMSON + (255,))
-    d.text((86, 149), G["header"], font=G["f_head"], fill=(216, 203, 176, 230), anchor="lm")
+    if G.get("style") == "oneclue":  # match the 3D ONE CLUE look: small typewriter label, no bar
+        d.text((44, 92), G["header"], font=G["f_head"], fill=(226, 220, 206, 235), anchor="lm")
+    else:
+        d.rectangle((60, 128, 68, 170), fill=CRIMSON + (255,))
+        d.text((86, 149), G["header"], font=G["f_head"], fill=(216, 203, 176, 230), anchor="lm")
     # captions from real speech timestamps
     cur = next((c for c in G["chunks"] if c[0] <= t < c[1]), None)
     if cur:
         ws = cur[2]; f = G["f_cap"]
+        if G.get("style") == "oneclue":
+            ws = [(w.upper(), s0, e0) for w, s0, e0 in ws]
         wid = lambda x: d.textlength(" ".join(w for w, _, _ in x), font=f)
         lines = [ws]
         if wid(ws) > W - 160 and len(ws) > 1:
@@ -169,9 +174,14 @@ def render_frame(fi):
             x = (W - wid(ln)) / 2
             for w, s0, e0 in ln:
                 lw = d.textlength(w, font=f)
-                if s0 <= t < e0 + 0.03:
-                    d.rectangle((x - 6, y + 104, x + lw + 6, y + 116), fill=(168, 36, 36, 255))
-                d.text((x, y), w, font=f, fill=(236, 228, 210), stroke_width=6, stroke_fill=(10, 10, 10))
+                live = s0 <= t < e0 + 0.03
+                if G.get("style") == "oneclue":  # spoken word turns red, as in the 3D videos
+                    col = (214, 40, 40) if live else (236, 232, 222)
+                else:
+                    col = (236, 228, 210)
+                    if live:
+                        d.rectangle((x - 6, y + 104, x + lw + 6, y + 116), fill=(168, 36, 36, 255))
+                d.text((x, y), w, font=f, fill=col, stroke_width=6, stroke_fill=(10, 10, 10))
                 x += d.textlength(w + " ", font=f)
             y += 118
     return rgb.convert("RGB").tobytes()
@@ -275,6 +285,9 @@ def main():
     G["snow"] = [(rng.uniform(0, W), rng.uniform(0, H), rng.uniform(40, 110), rng.uniform(1.5, 3.8)) for _ in range(140)]
     G["f_cap"] = font("Oswald.ttf", 92, "Bold"); G["f_head"] = font("SpecialElite-Regular.ttf", 34)
     G["header"] = S.get("header", "DARK TRACE · CASE 001")
+    G["style"] = S.get("style")
+    if G["style"] == "oneclue":
+        G["f_head"] = font("SpecialElite-Regular.ttf", 30)
 
     if a.stills:
         for s in a.stills.split(","):

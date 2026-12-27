@@ -6,7 +6,7 @@
   "language": "en",
   "voice": "am_michael:0.6+am_fenrir:0.4",
   "speed": 1.06,
-  "header": "DARK TRACE · FILE 07",
+  "header": "DARK TRACE / FILE 07",
   "gap": 0.42,
   "lead": 0.35,
   "tail": 1.6,
@@ -17,7 +17,7 @@
     },
     {
       "key": "FILE 07",
-      "text": "File 07."
+      "text": "File 07. Recorded in 2020. Traced only now."
     },
     {
       "key": "THE MAP",
@@ -41,7 +41,7 @@
     },
     {
       "key": "MY READ",
-      "text": "My read: a planet. I could be wrong."
+      "text": "My read: a planet. Prove me wrong."
     },
     {
       "key": "THE TEST",
@@ -49,7 +49,7 @@
     },
     {
       "key": "OPEN FILE",
-      "text": "File stays open. Your verdict?"
+      "text": "A, B or C? Best argument gets pinned."
     }
   ],
   "post": {
@@ -77,5 +77,6 @@
     "Scientists consider the signal natural; no alien wording or imagery.",
     "Scene 8 (MY READ) and scene 10 (OPEN FILE) are slots for the reusable NOCT 3D shots from FOX CONTROL; the ink frames here are stand-ins.",
     "Publication needs the owner's separate yes for the exact final file."
-  ]
+  ],
+  "style": "oneclue"
 }
