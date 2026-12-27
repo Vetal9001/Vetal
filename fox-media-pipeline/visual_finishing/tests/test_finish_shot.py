@@ -6,7 +6,7 @@ BASE={"shot_id":"S001","fps":60,"frame_count":240,"width":1080,"height":1920,
       "input_pattern":"frame_%06d.png","output_dir":"out"}
 class FinishingTests(unittest.TestCase):
     def test_valid_manifest(self): validate_manifest(BASE)
-    def test_rejects_non_60fps(self):
+    def test_requires_input_dir(self):\n        manifest={k:v for k,v in BASE.items() if k != "input_dir"}\n        with self.assertRaises(FinishingError): validate_manifest(manifest)\n    def test_rejects_non_60fps(self):
         with self.assertRaises(FinishingError): validate_manifest({**BASE,"fps":30})
     def test_rejects_landscape(self):
         with self.assertRaises(FinishingError): validate_manifest({**BASE,"width":1920,"height":1080})
