@@ -89,16 +89,24 @@ class Store:
                 WHERE d.task_id=t.task_id AND p.status!='SUCCEEDED') ORDER BY t.created""",(job_id,)).fetchall()
             return [dict(r) for r in rows]
     def claim(self, task_id: str, lease_seconds: int=900):
+        if not isinstance(lease_seconds, int) or isinstance(lease_seconds, bool) or lease_seconds < 1:
+            raise OrchestratorError("lease_seconds must be a positive integer")
         now=time.time()
         with self._db() as db:
+            # Serialize claimers before reading state; a read-then-write without
+            # this lock could let two workers claim the same PENDING task.
+            db.execute("BEGIN IMMEDIATE")
             row=db.execute("SELECT * FROM tasks WHERE task_id=?",(task_id,)).fetchone()
             if not row: raise OrchestratorError("unknown task")
-            if row["status"] not in ("PENDING","FAILED","READY"): raise OrchestratorError("task is not claimable")
+            if row["status"] not in ("PENDING","FAILED","READY") or row["attempts"] >= row["max_attempts"]:
+                raise OrchestratorError("task is not claimable")
             blocked=db.execute("""SELECT COUNT(*) n FROM dependencies d JOIN tasks p ON p.task_id=d.depends_on
                                   WHERE d.task_id=? AND p.status!='SUCCEEDED'""",(task_id,)).fetchone()["n"]
             if blocked: raise OrchestratorError("dependencies are not complete")
-            db.execute("UPDATE tasks SET status='RUNNING',attempts=attempts+1,lease_until=?,updated=? WHERE task_id=?",
-                       (now+lease_seconds,now,task_id))
+            changed=db.execute("""UPDATE tasks SET status='RUNNING',attempts=attempts+1,
+                                  lease_until=?,updated=? WHERE task_id=? AND status IN ('PENDING','FAILED','READY')
+                                  AND attempts < max_attempts""",(now+lease_seconds,now,task_id)).rowcount
+            if changed != 1: raise OrchestratorError("task was claimed by another worker")
             self._event(db,row["job_id"],task_id,"TASK_CLAIMED",{"attempt":row["attempts"]+1})
     def checkpoint(self, task_id: str, checkpoint: dict):
         self._set_running(task_id,"checkpoint",checkpoint,"CHECKPOINT_SAVED")
@@ -112,6 +120,7 @@ class Store:
             db.execute("UPDATE tasks SET status=?,error=?,lease_until=NULL,updated=? WHERE task_id=?",
                        (status,error[:4000],time.time(),task_id))
             self._event(db,row["job_id"],task_id,"TASK_"+status,{"error":error[:4000]})
+            self._refresh_job_status(db,row["job_id"])
     def _set_running(self,task_id,column,value,event,status="RUNNING"):
         if column not in ("checkpoint","output"): raise OrchestratorError("invalid field")
         with self._db() as db:
@@ -120,6 +129,19 @@ class Store:
             db.execute(f"UPDATE tasks SET {column}=?,status=?,lease_until=NULL,updated=? WHERE task_id=?",
                        (json.dumps(value,sort_keys=True),status,time.time(),task_id))
             self._event(db,row["job_id"],task_id,event,value)
+            if status == "SUCCEEDED":
+                self._refresh_job_status(db,row["job_id"])
+    @staticmethod
+    def _refresh_job_status(db, job_id: str):
+        rows=db.execute("SELECT status FROM tasks WHERE job_id=?",(job_id,)).fetchall()
+        states={r["status"] for r in rows}
+        if states and states == {"SUCCEEDED"}:
+            status="SUCCEEDED"
+        elif "BLOCKED" in states:
+            status="BLOCKED"
+        else:
+            status="RUNNING"
+        db.execute("UPDATE jobs SET status=?,updated=? WHERE job_id=?",(status,time.time(),job_id))
     def recover_expired(self, job_id: str):
         now=time.time()
         with self._db() as db:
@@ -130,6 +152,8 @@ class Store:
                 db.execute("UPDATE tasks SET status=?,lease_until=NULL,error='worker lease expired',updated=? WHERE task_id=?",
                            (status,now,r["task_id"]))
                 self._event(db,job_id,r["task_id"],"LEASE_EXPIRED",{"next_status":status,"checkpoint":r["checkpoint"]})
+            if rows:
+                self._refresh_job_status(db,job_id)
             return len(rows)
     def snapshot(self,job_id: str):
         with self._db() as db:
