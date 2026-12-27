@@ -134,9 +134,11 @@ def main() -> int:
     parser.add_argument("input", type=Path, help="JSON file containing candidate records")
     parser.add_argument("-o", "--output", type=Path, help="Output JSON report path")
     args = parser.parse_args()
-    candidates = json.loads(args.input.read_text(encoding="utf-8"))
+    payload = json.loads(args.input.read_text(encoding="utf-8"))
+    # Accept both a raw candidate array and the collector envelope.
+    candidates = payload.get("candidates") if isinstance(payload, dict) else payload
     if not isinstance(candidates, list):
-        raise SystemExit("Input must be a JSON array")
+        raise SystemExit("Input must be a candidate JSON array or collector envelope with a candidates array")
     report = {
         "schema_version": "1.0",
         "method": "VIRAL_DNA_GLOBAL_OPPORTUNITY_SCORE",
