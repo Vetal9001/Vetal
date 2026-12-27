@@ -3,7 +3,7 @@ from pathlib import Path
 from finish_shot import FinishingError, validate_manifest, build_ffmpeg_command
 
 BASE={"shot_id":"S001","fps":60,"frame_count":240,"width":1080,"height":1920,
-      "input_pattern":"frame_%06d.png","output_dir":"out"}
+      "input_dir":"frames","input_pattern":"frame_%06d.png","output_dir":"out"}
 class FinishingTests(unittest.TestCase):
     def test_valid_manifest(self): validate_manifest(BASE)
     def test_requires_input_dir(self):\n        manifest={k:v for k,v in BASE.items() if k != "input_dir"}\n        with self.assertRaises(FinishingError): validate_manifest(manifest)\n    def test_rejects_non_60fps(self):
