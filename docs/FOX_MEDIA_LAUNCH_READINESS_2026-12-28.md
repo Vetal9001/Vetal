@@ -98,7 +98,7 @@ If the renderer environment or required assets are unavailable, the correct laun
 
 ## 6. Automated preflight result (2026-12-27)
 
-**GitHub Actions:** historical run `52131502866` passed 7/7 tests on the earlier preflight implementation. Updated launch-branch run `52139097149` also completed **SUCCESS** for the preflight contract tests. Latest run `52139244699` is validating the newest commit and was in progress at the last check.
+**GitHub Actions:** historical run `52131502866` passed 7/7 tests on the earlier preflight implementation. Updated launch-branch run `52139097149` also completed **SUCCESS** for the preflight contract tests. Latest registry-alignment run `52139620460` completed **SUCCESS**, with 8/8 tests passing.
 
 The repository preflight correctly returned **BLOCKED** (this is the expected operational result, not a CI failure):
 
