@@ -1,11 +1,60 @@
 #!/usr/bin/env bash
-# FOX MEDIA: one-time setup of a fresh cloud container (all free / open licences)
-set -e
-pip install -q kokoro-onnx soundfile pillow numpy pycairo onnx
-mkdir -p /tmp/kokoro && cd /tmp/kokoro
-for f in kokoro-v1.0.onnx voices-v1.0.bin; do
-  [ -s $f ] || curl -sL -o $f "https://github.com/thewh1teagle/kokoro-onnx/releases/download/model-files-v1.0/$f"
-done
-echo "ready"
-# Render:  python3 fox_render.py ../scripts/FM-00X.json ../videos/FM-00X --model /tmp/kokoro/kokoro-v1.0.onnx --voices /tmp/kokoro/voices-v1.0.bin
-# QC:      python3 fox_qc.py ../videos/FM-00X/FM-00X.mp4 > ../videos/FM-00X/FM-00X_qc.json
+# FOX MEDIA / DARK TRACE reproducible free render environment.
+# Downloads only public open-licence model/font assets; no accounts, secrets or paid APIs.
+set -euo pipefail
+
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+FONTS_DIR="${FOX_MEDIA_FONTS:-$SCRIPT_DIR/fonts}"
+KOKORO_DIR="${KOKORO_DIR:-/tmp/kokoro}"
+GEO_DIR="${GEO_DIR:-/tmp/geo}"
+
+if command -v apt-get >/dev/null 2>&1; then
+  if [ "$(id -u)" -eq 0 ]; then
+    APT="apt-get"
+  elif command -v sudo >/dev/null 2>&1; then
+    APT="sudo apt-get"
+  else
+    echo "ERROR: apt-get needs root/sudo to install ffmpeg." >&2
+    exit 1
+  fi
+  $APT update
+  $APT install -y --no-install-recommends ffmpeg curl ca-certificates
+fi
+
+python3 -m pip install --upgrade pip
+python3 -m pip install numpy pillow soundfile onnx onnxruntime kokoro-onnx pocketsphinx
+
+mkdir -p "$KOKORO_DIR" "$FONTS_DIR" "$GEO_DIR"
+curl --fail --location --silent --show-error \
+  -o "$KOKORO_DIR/kokoro-v1.0.onnx" \
+  "https://github.com/thewh1teagle/kokoro-onnx/releases/download/model-files-v1.0/kokoro-v1.0.onnx"
+curl --fail --location --silent --show-error \
+  -o "$KOKORO_DIR/voices-v1.0.bin" \
+  "https://github.com/thewh1teagle/kokoro-onnx/releases/download/model-files-v1.0/voices-v1.0.bin"
+
+# Google Fonts: Special Elite (Apache 2.0) and Oswald (OFL-1.1).
+curl --fail --location --silent --show-error \
+  -o "$FONTS_DIR/SpecialElite-Regular.ttf" \
+  "https://raw.githubusercontent.com/google/fonts/main/ofl/specialelite/SpecialElite-Regular.ttf"
+curl --fail --location --silent --show-error \
+  -o "$FONTS_DIR/Oswald[wght].ttf" \
+  "https://raw.githubusercontent.com/google/fonts/main/ofl/oswald/Oswald%5Bwght%5D.ttf"
+cp "$FONTS_DIR/Oswald[wght].ttf" "$FONTS_DIR/Oswald.ttf"
+
+# FM-001 scene 2 uses this public Natural Earth 1:50m land GeoJSON.
+curl --fail --location --silent --show-error \
+  -o "$GEO_DIR/land50.geojson" \
+  "https://raw.githubusercontent.com/nvkelso/natural-earth-vector/master/geojson/ne_50m_land.geojson"
+
+test -s "$KOKORO_DIR/kokoro-v1.0.onnx"
+test -s "$KOKORO_DIR/voices-v1.0.bin"
+test -s "$FONTS_DIR/SpecialElite-Regular.ttf"
+test -s "$FONTS_DIR/Oswald.ttf"
+command -v ffmpeg >/dev/null
+command -v ffprobe >/dev/null
+
+export FOX_MEDIA_FONTS="$FONTS_DIR"
+echo "FOX MEDIA render environment provisioned."
+echo "FOX_MEDIA_FONTS=$FOX_MEDIA_FONTS"
+echo "KOKORO_DIR=$KOKORO_DIR"
+echo "GEO_DIR=$GEO_DIR"
