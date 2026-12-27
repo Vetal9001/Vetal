@@ -1,0 +1,27 @@
+name: FOX MEDIA launch preflight tests
+
+on:
+  push:
+    paths:
+      - "fox-media-pipeline/preflight.py"
+      - "fox-media-pipeline/tests/**"
+      - ".github/workflows/fox-media-launch-preflight.yml"
+  pull_request:
+    paths:
+      - "fox-media-pipeline/preflight.py"
+      - "fox-media-pipeline/tests/**"
+      - ".github/workflows/fox-media-launch-preflight.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  preflight-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Run read-only launch preflight unit tests
+        run: python -m unittest discover -s fox-media-pipeline/tests -v
