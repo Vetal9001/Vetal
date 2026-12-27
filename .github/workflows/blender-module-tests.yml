@@ -1,0 +1,32 @@
+name: FOX Blender Module Tests
+
+on:
+  pull_request:
+    paths:
+      - "fox-media-pipeline/blender/**"
+      - ".github/workflows/blender-module-tests.yml"
+  push:
+    branches:
+      - "fox-media/blender-module-bootstrap-2026-12-20"
+    paths:
+      - "fox-media-pipeline/blender/**"
+      - ".github/workflows/blender-module-tests.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  wrapper-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Validate Python syntax
+        run: |
+          python -m py_compile fox-media-pipeline/blender/render_shot.py
+          python -m py_compile fox-media-pipeline/blender/blender_scene.py
+      - name: Run wrapper unit tests
+        working-directory: fox-media-pipeline/blender
+        run: python -m unittest discover -s tests -v
