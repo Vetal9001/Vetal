@@ -5,7 +5,7 @@ Prepare two candidate Shorts for owner review on 28 December:
 - FM-001 v4 candidate — Dyatlov Pass: existing editorial candidate; render with its matching 10-scene storyboard module.
 - FM-003 v1 — D.B. Cooper ransom discovery: new evidence-led candidate with original procedural visuals.
 
-This is a test-and-review target, not a promise of publication. Owner approval is required for each exact final MP4 before upload.
+This is a test-and-review target, not a promise of publication. The owner has clarified that approvals for videos already published were granted but omitted from GitHub records; that historical attestation is captured in the separate publication ledger. It does not approve these new candidate MP4s. Each exact new final MP4 still requires its own owner approval before upload.
 
 ## Why these two
 FM-001 is the most developed existing DARK TRACE story. FM-003 applies the current VIRAL DNA evidence-object mechanism: an eight-year-old's 1980 discovery of deteriorated ransom bills, with serial numbers matching the 1971 D.B. Cooper ransom. The FBI confirms the match; the money does not establish whether Cooper survived.
@@ -38,4 +38,4 @@ The workflow is manual only and should be run for both candidates. It has a boun
 6. Only then may the user publish. No automatic posting or scheduling is enabled.
 
 ## Known caveat
-The master registry currently contains stale or missing export evidence for FM-001 and FM-002. Do not mark the registry PASS or overwrite the master script merely because a workflow completed. Update the registry only after the actual artifact is inspected and owner approval is recorded.
+The master registry contained stale export evidence and omitted FM-003. The launch branch now records FM-001 v4, FM-002 and FM-003 as separate production candidates; historical uploads are tracked in publication_ledger.csv. Do not mark any candidate PASS or overwrite FM-001 v3 merely because a workflow completed. Update candidate rows only after the actual artifact is inspected and the exact-file approval is recorded.
