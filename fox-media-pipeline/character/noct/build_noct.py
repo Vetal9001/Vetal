@@ -204,8 +204,10 @@ cam.data.type="ORTHO"
 cam.data.ortho_scale=3.25
 scene=bpy.context.scene
 scene.camera=cam
-scene.render.engine="BLENDER_EEVEE_NEXT" if hasattr(bpy.types, "EEVEE_NEXT") else "BLENDER_EEVEE"
-scene.eevee.taa_render_samples=64 if hasattr(scene, "eevee") else 64
+engine_ids = [item.identifier for item in scene.render.bl_rna.properties["engine"].enum_items]
+scene.render.engine = "BLENDER_EEVEE_NEXT" if "BLENDER_EEVEE_NEXT" in engine_ids else "BLENDER_EEVEE"
+if hasattr(scene, "eevee"):
+    scene.eevee.taa_render_samples = 64
 scene.render.resolution_x=1080
 scene.render.resolution_y=1920
 scene.render.resolution_percentage=55
