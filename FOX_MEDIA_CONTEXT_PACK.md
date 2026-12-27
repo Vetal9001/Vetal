@@ -135,6 +135,11 @@ This list is a dated snapshot, not a substitute for re-querying GitHub.
 - PR #32 reports FM-001 v4 at 85/100 and FM-003 v1 at 86/100 as provisional script-only scores; neither is publication-ready.
 - Successful Blender render run `52139482786` produced both candidate MP4 files and uploaded review artifact `17989134424` (`dark-trace-launch-candidates-15`, 289657846 bytes).
 - Verified render outputs: `FM-001.mp4`, 74.76 seconds / 4485 frames; `FM-003.mp4`, 71.49 seconds / 4289 frames.
+- Both files passed the pipeline technical QC: 1080x1920, 60 fps, H264, 12-20 Mbps, AAC 48 kHz, no freezes and A/V sync within the gate.
+- FM-001 review uses the Dyatlov Pass / tent scene and an illustrated INK NOIR night-mountain visual language.
+- FM-003 review uses evidence-document, flight ticket and parachute/ransom graphic sequences, without inventing an identity or ending.
+- The downloaded package includes MP4, QC JSON, contact sheet, SRT, voice-only WAV and SHA256 for each candidate.
+- These are render/post-production candidates, not yet a final published master. The next media test must include phone playback with sound, exact subtitle/audio review and post-processing decisions.
 - The workflow also generated QC JSON and contact sheets, but owner phone review with sound, exact caption/audio verification and independent technical/editorial release review are still required.
 - No real publication or scheduling is verified.
 - PR #33 is superseded and must not be merged or used as the canonical preflight implementation.
