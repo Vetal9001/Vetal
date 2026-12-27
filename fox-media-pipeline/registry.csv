@@ -1,4 +1,4 @@
 id,title,niche,lang,status,duration_s,res,fps,video_mbps,audio,lufs,tech_qc,content_score,chatgpt_audit,owner_approval,published_tiktok,published_yt,file
-FM-001,"The Dyatlov Pass Incident (v4 candidate)",DARK,EN,CANDIDATE_NOT_RENDERED,,,,,,NOT_RENDERED,85,SCRIPT_ONLY_REVIEW 85/100; final video audit pending,PENDING_EXACT_CANDIDATE_FILE,no,no,
-FM-002,"The Somerton Man (script v2; visuals pending)",DARK,EN,HOLD_DEVELOPMENT,,,,,,NOT_RENDERED,77,PREVIOUS_V1_SCORE 77; v2 re-review required,PENDING_NOT_A_RELEASE_CANDIDATE,no,no,
-FM-003,"The Ransom Money Found on a Riverbank (D.B. Cooper)",DARK,EN,CANDIDATE_NOT_RENDERED,,,,,,NOT_RENDERED,86,SCRIPT_ONLY_REVIEW 86/100; final video audit pending,PENDING_EXACT_CANDIDATE_FILE,no,no,
+FM-001,"The Dyatlov Pass Incident (v4 candidate)",DARK,EN,CANDIDATE_NOT_RENDERED,,,,,,,NOT_RENDERED,85,SCRIPT_ONLY_REVIEW 85/100; final video audit pending,PENDING_EXACT_CANDIDATE_FILE,no,no,
+FM-002,"The Somerton Man (script v2; visuals pending)",DARK,EN,HOLD_DEVELOPMENT,,,,,,,NOT_RENDERED,77,PREVIOUS_V1_SCORE 77; v2 re-review required,PENDING_NOT_A_RELEASE_CANDIDATE,no,no,
+FM-003,"The Ransom Money Found on a Riverbank (D.B. Cooper)",DARK,EN,CANDIDATE_NOT_RENDERED,,,,,,,NOT_RENDERED,86,SCRIPT_ONLY_REVIEW 86/100; final video audit pending,PENDING_EXACT_CANDIDATE_FILE,no,no,
