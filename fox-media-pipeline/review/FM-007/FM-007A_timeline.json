@@ -1,0 +1,90 @@
+{
+ "timeline": [
+  {
+   "start": 0.9,
+   "end": 4.548,
+   "vis_start": 0.0,
+   "vis_end": 4.737000000000001
+  },
+  {
+   "start": 4.968000000000001,
+   "end": 9.628666666666668,
+   "vis_start": 4.737000000000001,
+   "vis_end": 9.817666666666668
+  },
+  {
+   "start": 10.048666666666668,
+   "end": 13.504666666666667,
+   "vis_start": 9.817666666666668,
+   "vis_end": 13.693666666666667
+  },
+  {
+   "start": 13.924666666666667,
+   "end": 17.495333333333335,
+   "vis_start": 13.693666666666667,
+   "vis_end": 17.68433333333333
+  },
+  {
+   "start": 17.915333333333333,
+   "end": 20.774,
+   "vis_start": 17.68433333333333,
+   "vis_end": 20.962999999999997
+  },
+  {
+   "start": 21.194,
+   "end": 24.008625,
+   "vis_start": 20.962999999999997,
+   "vis_end": 24.197625
+  },
+  {
+   "start": 24.428625,
+   "end": 29.723958333333336,
+   "vis_start": 24.197625,
+   "vis_end": 29.912958333333332
+  },
+  {
+   "start": 30.143958333333334,
+   "end": 32.232625,
+   "vis_start": 29.912958333333332,
+   "vis_end": 32.421625
+  },
+  {
+   "start": 32.652625,
+   "end": 36.684625,
+   "vis_start": 32.421625,
+   "vis_end": 36.873625
+  },
+  {
+   "start": 37.104625,
+   "end": 39.920625,
+   "vis_start": 36.873625,
+   "vis_end": 41.520624999999995
+  }
+ ],
+ "total": 41.520624999999995,
+ "word_alignment_exact": [
+  0.9,
+  1.0,
+  1.0,
+  1.0,
+  1.0,
+  1.0,
+  0.875,
+  0.8571428571428571,
+  1.0,
+  1.0
+ ],
+ "alignment_source": [
+  "forced-alignment",
+  "model-durations",
+  "forced-alignment",
+  "forced-alignment",
+  "forced-alignment",
+  "forced-alignment",
+  "forced-alignment",
+  "forced-alignment",
+  "forced-alignment",
+  "forced-alignment"
+ ],
+ "storyboard": []
+}
