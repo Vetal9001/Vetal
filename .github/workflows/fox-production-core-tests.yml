@@ -1,0 +1,35 @@
+name: FOX Production Core Tests
+on:
+  pull_request:
+    paths:
+      - 'fox-media-pipeline/orchestrator/**'
+      - 'fox-media-pipeline/visual_finishing/**'
+      - 'fox-media-pipeline/character/noct/**'
+      - '.github/workflows/fox-production-core-tests.yml'
+  push:
+    branches:
+      - 'fox-media/orchestrator-visual-finishing-noct-2026-12-27'
+    paths:
+      - 'fox-media-pipeline/orchestrator/**'
+      - 'fox-media-pipeline/visual_finishing/**'
+      - 'fox-media-pipeline/character/noct/**'
+      - '.github/workflows/fox-production-core-tests.yml'
+permissions:
+  contents: read
+jobs:
+  unit-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Orchestrator tests
+        working-directory: fox-media-pipeline
+        run: PYTHONPATH=. python -m unittest discover -s orchestrator/tests -v
+      - name: Visual finishing tests
+        working-directory: fox-media-pipeline/visual_finishing
+        run: python -m unittest discover -s tests -v
+      - name: NOCT asset contract tests
+        working-directory: fox-media-pipeline/character/noct
+        run: python -m unittest discover -s tests -v
