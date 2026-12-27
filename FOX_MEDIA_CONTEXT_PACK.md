@@ -1,6 +1,6 @@
 # FOX MEDIA — Canonical Context Pack
-**Snapshot:** 2026-12-26  
-**Repository:** https://github.com/Vetal9001/Vetal  
+**Snapshot:** 2026-12-27
+**Repository:** https://github.com/Vetal9001/Vetal
 **Purpose:** Single handoff context for ChatGPT, Claude and project contributors. This file is a governance and status index, not proof that every described feature is deployed.
 
 ## 1. Source-of-truth hierarchy
@@ -70,6 +70,17 @@ Goal: free, compliant, provider-agnostic orchestration for short jobs and media 
 - **Not proven:** live provider inference, remote GPU execution, quota polling, remote worker protocol, distributed DB, live failover, production rendering. No production render or remote execution is claimed.
 - PR #11 remains DRAFT; no merge or provider activation.
 
+## 6A. Blender / media rendering
+- Blender rendering is implemented as CI-rendered pipeline code, not an owner-approved production publisher.
+- Standalone PR #10, `FOX BLENDER MODULE — zero-cost scene rendering bootstrap`, remains an open DRAFT.
+- Canonical launch PR #32 is the current source for FM-001 v4 and FM-003 D.B. Cooper.
+- Setup installs dependencies in a free Ubuntu/GitHub Actions environment and uses bundled/pinned fonts plus Kokoro voice assets.
+- Render run `52139482786` succeeded and uploaded two candidate MP4s plus review files:
+  - FM-001: 74.76 s, 4485 frames.
+  - FM-003: 71.49 s, 4289 frames.
+- A successful workflow and local/CI QC do not prove final owner-acceptable visual quality, exact audio/caption correctness or publication readiness.
+- Final gate: phone review with sound, exact-file approval, independent visual/pacing audit, technical QC PASS and editorial score >=85/100.
+
 ## 7. NOCT Desk / Telegram bot
 - PR #13 reports NOCT Desk v0.2.0 live since 2026-12-22 with limited real-channel checks (avatar/title/description/service-line cleanup). Other panel actions were not all checked live.
 - PR #18 is a later Stage 1 draft: photo posts, formatting preservation, owner scheduling choices, queue/cancel and Russian replies. It reports 171 tests and local workerd 13/13, but real D1 and real Telegram for this version were not checked; not deployed. A migration is required for deployment.
@@ -109,19 +120,41 @@ Relevant open PRs seen in the connected GitHub search:
 - #10 Blender module packaging — DRAFT; packaging success is not a rendered MP4.
 This list is a dated snapshot, not a substitute for re-querying GitHub.
 
+## 10A. Verified repository update (2026-12-27)
+- Default branch: `master`.
+- PR #30 was merged as commit `362b096` (`ci(robocop): add manual Cloudflare billing preflight to master (#30)`).
+- The workflow `FOX ROBOCOP — Cloudflare read-only billing preflight` is registered as active on `master`.
+- Dispatch run `51948665948` passed 6 unit tests, then failed in credential validation.
+- The failure happened before any Cloudflare GET or inference request: `CLOUDFLARE_ACCOUNT_ID` was absent or invalid.
+- Repository secret names still required for real-service execution:
+  - `CLOUDFLARE_ACCOUNT_ID`
+  - `CLOUDFLARE_BILLING_READ_TOKEN`
+- No secret value was or will be stored in the repository or chat.
+- PR #32 is the canonical launch-readiness proposal for two DARK TRACE candidates.
+- Launch-preflight contract run `52139097149` and registry-alignment run `52139620460` (8/8 tests) are CI evidence only.
+- PR #32 reports FM-001 v4 at 85/100 and FM-003 v1 at 86/100 as provisional script-only scores; neither is publication-ready.
+- Successful Blender render run `52139482786` produced both candidate MP4 files and uploaded review artifact `17989134424` (`dark-trace-launch-candidates-15`, 289657846 bytes).
+- Verified render outputs: `FM-001.mp4`, 74.76 seconds / 4485 frames; `FM-003.mp4`, 71.49 seconds / 4289 frames.
+- The workflow also generated QC JSON and contact sheets, but owner phone review with sound, exact caption/audio verification and independent technical/editorial release review are still required.
+- No real publication or scheduling is verified.
+- PR #33 is superseded and must not be merged or used as the canonical preflight implementation.
+- PR #26 is the context-pack proposal; this snapshot is an update for the current evidence window, not proof that the context-pack PR is merged.
+- Open PR #21 has merge conflicts and is not a release candidate.
+
 ## 11. Current next actions
-1. Reconcile this pack with the live default branch and all relevant PR heads.
-2. Resolve legacy NOCT conflicts in the design docs without deleting historical rationale.
-3. Build a verified evidence ledger for ROBOCOP: CI vs public API vs provider contract vs real GPU execution.
-4. Reconcile actual NOCT Desk production commit and migration state.
-5. Re-query YouTube/Telegram metrics and preserve timestamped snapshots.
-6. Produce a Claude iPhone handoff bundle; installation/import into Claude is an owner-side action unless an authorized connector becomes available.
+1. Merge or update PR #26 so this context snapshot is present on the default branch.
+2. Add the two required Cloudflare repository secrets through GitHub Settings; never send secret values in chat or commits.
+3. Rerun the Cloudflare billing preflight only after credential validation passes.
+4. Use PR #32 as the canonical DARK TRACE launch candidate; keep FM-002 development-only.
+5. Reconcile the next render result against exact files, real MP4 inspection and independent technical/editorial review.
+6. Reconcile actual NOCT Desk production commit and migration state.
+7. Re-query YouTube/Telegram metrics and preserve timestamped snapshots.
 
 ## 12. Required reporting format
-**VERDICT** — concise state.  
-**VERIFIED** — exact commit, test run, real account or artifact evidence.  
-**NOT VERIFIED / CONFLICT** — claims lacking evidence or inconsistent values.  
-**BLOCKERS** — only actual blockers.  
+**VERDICT** — concise state.
+**VERIFIED** — exact commit, test run, real account or artifact evidence.
+**NOT VERIFIED / CONFLICT** — claims lacking evidence or inconsistent values.
+**BLOCKERS** — only actual blockers.
 **NEXT ACTION** — one concrete, safe step.
 
 Never say "done" for an operation that was only proposed, documented or tested in a mock environment.

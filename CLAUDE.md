@@ -2,6 +2,10 @@
 
 Read `FOX_MEDIA_CONTEXT_PACK.md` before project work. It is the canonical cross-agent handoff and governance snapshot.
 
+Current repository snapshot: 2026-12-27.
+Treat PR #32 as the canonical launch-readiness proposal. Do not merge, deploy or publish.
+The Cloudflare workflow is active on `master`, but real-service billing evidence remains unavailable until repository secrets are added and a new run passes.
+
 ## Operating rules
 - Owner authority and approval gates in the context pack are mandatory.
 - Budget is 0 EUR; no paid fallback, credits, trials, overage or automatic renewals.
