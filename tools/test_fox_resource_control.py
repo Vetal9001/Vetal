@@ -41,7 +41,7 @@ class ResourceControlContractTests(unittest.TestCase):
 
     def test_claude_entrypoint_requires_the_resource_policy(self):
         self.assertIn("FOX_RESOURCE_CONTROL.md", CLAUDE)
-        self.assertIn("Do not reread the whole repository", CLAUDE)
+        self.assertIn("do not reread the whole repository", CLAUDE)
         self.assertIn("one focused repair attempt", CLAUDE)
 
     def test_canonical_context_pack_carries_owner_autonomy_and_cost_boundary(self):
@@ -50,7 +50,7 @@ class ResourceControlContractTests(unittest.TestCase):
         self.assertIn("Claude/Cowork quota meter", CONTEXT)
 
     def test_no_permission_to_reduce_media_quality_is_implied(self):
-        self.assertIn("preserve established output quality", POLICY)
+        self.assertIn("Preserve DARK TRACE / NOCT quality", POLICY)
         self.assertIn("No script, storyboard, code test", POLICY)
 
 
