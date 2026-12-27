@@ -84,6 +84,7 @@ def validate_manifest(m: dict) -> None:
 
 
 def build_ffmpeg_command(ffmpeg: str, manifest: dict, input_dir: Path, output_dir: Path) -> list[str]:
+    validate_manifest(manifest)
     pattern = manifest["input_pattern"]
     src = str(input_dir / pattern)
     dst = str(output_dir / "frame_%06d.png")
