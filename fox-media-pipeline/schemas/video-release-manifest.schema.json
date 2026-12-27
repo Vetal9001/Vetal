@@ -1,0 +1,287 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/Vetal9001/Vetal/blob/master/fox-media-pipeline/schemas/video-release-manifest.schema.json",
+  "title": "FOX MEDIA Video Release Manifest",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "content_id",
+    "editorial_version",
+    "release_id",
+    "status",
+    "target_platforms",
+    "source",
+    "media",
+    "pipeline",
+    "qc",
+    "owner_approval"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": "1.0.0"
+    },
+    "content_id": {
+      "type": "string",
+      "pattern": "^FM-[0-9]{3,}$"
+    },
+    "editorial_version": {
+      "type": "string",
+      "minLength": 1
+    },
+    "release_id": {
+      "type": "string",
+      "minLength": 8
+    },
+    "status": {
+      "enum": [
+        "DRAFT",
+        "RENDERED",
+        "TECH_QC_PASS",
+        "EDITORIAL_QC_PASS",
+        "FACT_QC_PASS",
+        "RELEASE_CANDIDATE",
+        "OWNER_APPROVED",
+        "PUBLISHED",
+        "BLOCKED"
+      ]
+    },
+    "target_platforms": {
+      "type": "array",
+      "items": {
+        "enum": [
+          "youtube_shorts",
+          "tiktok",
+          "telegram"
+        ]
+      },
+      "minItems": 1,
+      "uniqueItems": true
+    },
+    "source": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "repository",
+        "commit_sha",
+        "script_path",
+        "script_sha256"
+      ],
+      "properties": {
+        "repository": {
+          "const": "Vetal9001/Vetal"
+        },
+        "commit_sha": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{40}$"
+        },
+        "script_path": {
+          "type": "string"
+        },
+        "script_sha256": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "research_manifest_sha256": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        }
+      }
+    },
+    "media": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "file_name",
+        "sha256",
+        "container",
+        "video_codec",
+        "width",
+        "height",
+        "fps_num",
+        "fps_den",
+        "duration_seconds"
+      ],
+      "properties": {
+        "file_name": {
+          "type": "string"
+        },
+        "sha256": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "container": {
+          "const": "mp4"
+        },
+        "video_codec": {
+          "const": "h264"
+        },
+        "audio_codec": {
+          "type": "string"
+        },
+        "width": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "height": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "fps_num": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "fps_den": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "video_bitrate_bps": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "audio_sample_rate_hz": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "duration_seconds": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        }
+      }
+    },
+    "pipeline": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "orchestrator_version",
+        "shots",
+        "compositor_version"
+      ],
+      "properties": {
+        "orchestrator_version": {
+          "type": "string"
+        },
+        "compositor_version": {
+          "type": "string"
+        },
+        "shots": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "shot_id",
+              "engine",
+              "render_id",
+              "output_sha256"
+            ],
+            "properties": {
+              "shot_id": {
+                "type": "string"
+              },
+              "engine": {
+                "enum": [
+                  "ink",
+                  "blender"
+                ]
+              },
+              "render_id": {
+                "type": "string"
+              },
+              "output_sha256": {
+                "type": "string",
+                "pattern": "^[0-9a-f]{64}$"
+              },
+              "engine_version": {
+                "type": "string"
+              }
+            }
+          }
+        }
+      }
+    },
+    "qc": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "technical",
+        "editorial",
+        "factual",
+        "character"
+      ],
+      "properties": {
+        "technical": {
+          "enum": [
+            "PASS",
+            "FAIL",
+            "NOT_RUN"
+          ]
+        },
+        "editorial": {
+          "enum": [
+            "PASS",
+            "FAIL",
+            "NOT_RUN"
+          ]
+        },
+        "factual": {
+          "enum": [
+            "PASS",
+            "FAIL",
+            "NOT_RUN"
+          ]
+        },
+        "character": {
+          "enum": [
+            "PASS",
+            "FAIL",
+            "NOT_APPLICABLE",
+            "NOT_RUN"
+          ]
+        },
+        "report_refs": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "owner_approval": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "required",
+        "approved"
+      ],
+      "properties": {
+        "required": {
+          "const": true
+        },
+        "approved": {
+          "type": "boolean"
+        },
+        "approved_media_sha256": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "approved_at": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "format": "date-time"
+        },
+        "approval_reference": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      }
+    }
+  }
+}
