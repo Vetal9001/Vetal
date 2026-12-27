@@ -10,8 +10,9 @@
   "lifetime_view_count_reported": 2864,
   "source": "vidIQ connected-channel metadata (read-only, zero-credit call)",
   "publication_inventory_status": "PARTIAL",
-  "identified_public_uploads": 1,
-  "unidentified_public_uploads": 5,
+  "owner_supplied_video_urls": 1,
+  "cross_verified_uploads": 0,
+  "public_upload_ids_not_yet_enumerated": 6,
   "owner_attestation": {
     "status": "HISTORICAL_APPROVALS_GRANTED_BUT_NOT_RECORDED",
     "attested_at": "2026-12-27",
