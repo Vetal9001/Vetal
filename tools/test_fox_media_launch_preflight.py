@@ -62,7 +62,10 @@ class LaunchPreflightTests(unittest.TestCase):
         self.assertEqual(result["status"], "PASS")
         self.assertEqual(result["items"][0]["status"], "ELIGIBLE_FOR_OWNER_REVIEW")
 
-    def test_revision_score_parser_does_not_confuse_script_version_with_score(self):\n        self.assertEqual(_score({\"content_score\": \"not self-scored\", \"chatgpt_audit\": \"pending (v3 REVISION 82)\"}), 82.0)\n\n    def test_missing_environment_never_reports_launch_ready(self):
+    def test_revision_score_parser_does_not_confuse_script_version_with_score(self):
+        self.assertEqual(_score({"content_score": "not self-scored", "chatgpt_audit": "pending (v3 REVISION 82)"}), 82.0)
+
+    def test_missing_environment_never_reports_launch_ready(self):
         temp, root = self.make_repo(export=False)
         self.addCleanup(temp.cleanup)
         result = build_report(root)
