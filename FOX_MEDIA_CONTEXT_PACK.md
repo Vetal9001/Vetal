@@ -23,6 +23,18 @@ When sources conflict, do not silently choose a convenient value. Mark CONFLICT 
 - Routine reversible work and documentation can proceed in isolated branches. No merge/deploy/publish/production migration without separate explicit owner approval.
 - Keep reports compact: verdict, verified evidence, blockers, exact corrective action, next step.
 
+## 2A. FOX RESOURCE CONTROL — owner-approved autonomy
+- Operating objective: autonomous routine production and cost control inside the owner's explicit permission boundaries; preserve established output quality.
+- Budget ceiling remains **0 EUR**. No paid credits, paid APIs, trials, subscriptions, billable overage, automatic renewal or paid fallback.
+- Routine reversible work may proceed in an isolated branch: inspect, diagnose, run targeted free tests, make a focused fix, and report evidence.
+- Owner-only gates remain: spending, account/service creation or connection, credentials, external asset transfer, publication, strategy/brand changes, deletion, merge, deployment, migration and production changes.
+- Execute bounded batches. Reuse exact prior evidence when commit and inputs are unchanged. Inspect diffs and run targeted tests before broader suites; do not repeat unrelated audits.
+- Do not launch parallel agents or repeated Cowork sessions for deterministic repository tasks. Stop after one focused repair cycle if the same failure persists.
+- Separate project-controlled resource eligibility from AI-platform quota consumption. ROBOCOP's quota forecasts are only as current as supplied snapshots; no live Claude/Cowork quota meter or hard platform quota gate is established by this repository. Mark platform quota state UNKNOWN unless a supported live source is connected.
+- Never sacrifice DARK TRACE / NOCT quality standards to reduce cost. Optimize orchestration, context loading, retries and redundant work first.
+- Every resource-selection decision must fail closed on unknown billing, payment-method requirements, trial-credit dependence, overage risk, missing commercial-use/automation rights or missing owner authorization.
+- Cost-control acceptance: zero paid actions; zero unauthorized side effects; no duplicate unchanged audit; targeted tests pass; actual exported media still receives the existing full technical and visual QC.
+
 ## 3. Organization and brands
 - **FOX MEDIA** — parent operation.
 - **DARK TRACE** — first channel; English-first faceless mystery/documentary content about mysteries, documented real events, unusual facts and human psychology.
