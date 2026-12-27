@@ -52,11 +52,11 @@ test -s "$FONTS_DIR/SpecialElite-Regular.ttf"
 test -s "$FONTS_DIR/Oswald.ttf"
 
 # Validate font files with Pillow before the renderer imports scene modules.
-python3 - <<'PY'
+FOX_MEDIA_FONTS="$FONTS_DIR" python3 - <<'PY'
 import os
 from PIL import ImageFont
 
-font_dir = os.environ.get("FOX_MEDIA_FONTS") or os.path.join(os.path.dirname(__file__), "fonts")
+font_dir = os.environ["FOX_MEDIA_FONTS"]
 for filename in ("SpecialElite-Regular.ttf", "Oswald.ttf"):
     path = os.path.join(font_dir, filename)
     if not os.path.isfile(path) or os.path.getsize(path) < 4096:
