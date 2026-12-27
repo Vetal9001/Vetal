@@ -1,0 +1,88 @@
+{
+  "id": "FM-001",
+  "series": "DARK TRACE",
+  "title": "The Dyatlov Pass Incident",
+  "version": "v4 candidate — editorial revision only; not approved or release-ready",
+  "language": "en",
+  "voice": "am_michael:0.6+am_fenrir:0.4",
+  "speed": 0.97,
+  "editorial_status": "UNSCORED — independent review required; target >=85/100",
+  "release_status": "BLOCKED — no approved NOCT visual package, no final MP4, no technical QC, no owner approval",
+  "scenes": [
+    {
+      "key": "CUT FROM INSIDE",
+      "text": "The tent was cut from the inside. Nine hikers had left it in the freezing dark.",
+      "tts": "The tent was cut from the inside. Nine hikers had left it in the freezing dark."
+    },
+    {
+      "key": "FEBRUARY 1959",
+      "text": "February 1959. The northern Urals. Nine experienced hikers camped on an exposed mountain slope."
+    },
+    {
+      "key": "THE SEARCH",
+      "text": "Days later, searchers found the tent. Most of the group's equipment was still inside."
+    },
+    {
+      "key": "THE TRACKS",
+      "text": "Tracks led downhill toward the forest. Some hikers were inadequately dressed for the cold."
+    },
+    {
+      "key": "THE BODIES",
+      "text": "Several victims had severe injuries. Others died from hypothermia."
+    },
+    {
+      "key": "NO COMPLETE ANSWER",
+      "text": "The 1959 investigation closed the case, but the exact sequence of events was never established."
+    },
+    {
+      "key": "THEORIES",
+      "text": "For decades, explanations multiplied. None established every event of that night."
+    },
+    {
+      "key": "2021 MODEL",
+      "text": "In 2021, researchers proposed a delayed slab avalanche: wind-blown snow accumulating above the tent."
+    },
+    {
+      "key": "WHAT IT EXPLAINS",
+      "text": "Their model showed how a small slab could explain some injuries. It did not prove exactly what happened."
+    },
+    {
+      "key": "STILL UNRESOLVED",
+      "text": "The case remains unresolved. What does the evidence actually support?"
+    }
+  ],
+  "post": {
+    "youtube_title": "The tent was cut from the inside. Why did 9 hikers flee? #shorts",
+    "caption": "Nine hikers left their tent in the freezing dark. A 2021 scientific model offers one possible explanation — but not every answer. What does the evidence support?",
+    "hashtags": [
+      "#DyatlovPass",
+      "#HistoryMystery",
+      "#UnsolvedHistory",
+      "#DarkTrace",
+      "#Shorts"
+    ]
+  },
+  "sources": [
+    {
+      "name": "Gaume & Puzrin, Communications Earth & Environment (2021)",
+      "url": "https://www.nature.com/articles/s43247-020-00081-8",
+      "supports": "Delayed slab-avalanche mechanism as a physically plausible explanation; does not establish a definitive reconstruction."
+    },
+    {
+      "name": "ETH Zurich Geomechanics project summary",
+      "url": "https://geomechanics.ethz.ch/project-list/Dyatlov_pass.html",
+      "supports": "Research summary and explicit uncertainty around the unresolved case."
+    },
+    {
+      "name": "ETH Zurich / EPFL research explanation (2021)",
+      "url": "https://baug.ethz.ch/en/news-and-events/news/2021/01/a-new-take-on-an-old-mystery.html",
+      "supports": "Expedition background, tent discovery, injuries, and the proposed wind-loaded delayed slab mechanism."
+    }
+  ],
+  "production_notes": [
+    "Candidate script only. Do not overwrite FM-001.json or update the registry until editorial review accepts this version.",
+    "NOCT is not yet storyboarded or rendered. Do not use unapproved candidate NOCT images; reconcile current canon first.",
+    "The 2021 avalanche explanation must remain explicitly a plausible model, not a proven solution.",
+    "The investigation line is intentionally paraphrased; do not present it as a direct quotation."
+  ]
+}

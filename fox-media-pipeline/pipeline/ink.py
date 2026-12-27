@@ -5,12 +5,13 @@ through the brand duotone (ink #121110 -> charcoal #141414 -> cold grey #6E7680 
 Muted crimson #8A1C1C is a separate accent layer.
 """
 import math
+import os
 import numpy as np
 from PIL import Image, ImageDraw, ImageFilter, ImageFont, ImageChops
 
 W, H = 1080, 1920
 CW, CH = 1300, 2310          # scene canvas (camera headroom)
-FONTS = "/mnt/project-files/fox-media/brand/fonts/"
+FONTS = os.path.join(os.environ.get("FOX_MEDIA_FONTS", "/mnt/project-files/fox-media/brand/fonts/"), "")
 CRIMSON = (138, 28, 28)
 CRIMSON_HI = (168, 36, 36)
 

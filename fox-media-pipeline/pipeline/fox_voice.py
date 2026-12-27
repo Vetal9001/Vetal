@@ -144,6 +144,21 @@ def _tokens(text):
     return t.split()
 
 
+def _segments_to_word_times(tts, segs):
+    """Group decoder token segments into original whitespace-delimited words.
+
+    Return None on any mismatch so callers can use model-derived timestamps.
+    """
+    result, index = [], 0
+    for word in tts.split():
+        count = len(_tokens(word))
+        if count == 0 or index + count > len(segs):
+            return None
+        result.append((segs[index][1], segs[index + count - 1][2]))
+        index += count
+    return result if index == len(segs) else None
+
+
 def align_lines(pcm16k, lines):
     """pcm16k: int16 mono 16 kHz of the finished mix. lines: list of (tts_text, t_start, t_end) in seconds.
     Returns per line: list of (start, end) for each space-separated tts word, or None if alignment failed."""
@@ -169,9 +184,12 @@ def align_lines(pcm16k, lines):
             out.append(None); continue
         if [w for w, _, _ in segs] != toks:
             out.append(None); continue
-        res, k = [], 0
-        for w in tts.split():
-            n = len(_tokens(w)) or 1
-            res.append((segs[k][1], segs[k + n - 1][2])); k += n
+        # Map phoneme-aligned token segments back to whitespace-delimited words.
+        # If tokenization and decoder segmentation disagree, fall back to model timings
+        # rather than crashing the entire render.
+        res = _segments_to_word_times(tts, segs)
+        if res is None:
+            out.append(None)
+            continue
         out.append(res)
     return out

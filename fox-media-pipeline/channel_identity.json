@@ -1,0 +1,27 @@
+{
+  "schema_version": "1.0",
+  "platform": "youtube",
+  "channel_id": "UCuuKJqdfF6CcQHqquf01SqA",
+  "channel_title": "DARK TRACE",
+  "handle": "@noct.casefiles",
+  "observed_at": "2026-12-27",
+  "public_video_count_reported": 6,
+  "subscriber_count_reported": 4,
+  "lifetime_view_count_reported": 2864,
+  "source": "vidIQ connected-channel metadata (read-only, zero-credit call)",
+  "publication_inventory_status": "PARTIAL",
+  "owner_supplied_video_urls": 1,
+  "cross_verified_uploads": 0,
+  "public_upload_ids_not_yet_enumerated": 6,
+  "owner_attestation": {
+    "status": "HISTORICAL_APPROVALS_GRANTED_BUT_NOT_RECORDED",
+    "attested_at": "2026-12-27",
+    "scope": "videos already published before this attestation",
+    "basis": "owner explicitly stated that publication approvals had been granted and were simply omitted from GitHub records",
+    "limitations": [
+      "This is a retrospective owner attestation, not a cryptographic approval event or contemporaneous audit log.",
+      "It does not approve any unpublished candidate, replacement export, edit, re-upload, schedule, or future publication.",
+      "The six upload IDs and exact publication timestamps have not yet been enumerated."
+    ]
+  }
+}
