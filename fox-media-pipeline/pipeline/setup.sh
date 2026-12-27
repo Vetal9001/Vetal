@@ -25,6 +25,7 @@ python3 -m pip install --upgrade pip
 python3 -m pip install numpy pillow soundfile onnx onnxruntime kokoro-onnx pocketsphinx
 
 mkdir -p "$KOKORO_DIR" "$FONTS_DIR" "$GEO_DIR"
+export FOX_MEDIA_FONTS="$FONTS_DIR"
 curl --fail --location --silent --show-error \
   -o "$KOKORO_DIR/kokoro-v1.0.onnx" \
   "https://github.com/thewh1teagle/kokoro-onnx/releases/download/model-files-v1.0/kokoro-v1.0.onnx"
