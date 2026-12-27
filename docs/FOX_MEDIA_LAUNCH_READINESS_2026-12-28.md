@@ -28,20 +28,30 @@ This is an evidence verdict, not a judgment that the channel or scripts are unus
 
 ### Preferred path
 
-Use `fox_ink_render.py` as the candidate canonical renderer for the FM-001 illustrated pipeline, because it uses the Kokoro timing path and attempts forced alignment against the final mixed audio. Do not treat this as an approved permanent renderer decision until a reproducible export and comparison are completed.
+Use `fox_ink_render.py` as the candidate canonical renderer for the illustrated pipeline. It uses Kokoro timing and attempts forced alignment against the final mixed audio. This remains a candidate renderer decision until a reproducible export and comparison are completed.
 
 `fox_render.py` is a separate implementation and estimates word timings from text weights. It is not equivalent to the INK renderer. Avoid switching between them silently.
 
-### Confirmed blockers in the master setup
+### Master baseline findings
 
-- `fox_ink_render.py` invokes FFmpeg for audio conversion and encoding; `fox_qc.py` requires both `ffmpeg` and `ffprobe`.
-- `fox_ink_render.py` calls `align_lines()`, which imports PocketSphinx. The master `setup.sh` does not install PocketSphinx. PR #6 contains a proposed setup correction, but that PR is unmerged.
-- `ink.py` hardcodes fonts under `/mnt/project-files/fox-media/brand/fonts/`; those fonts are not present in the audited master tree.
-- FM-001 scene 2 reads `/tmp/geo/land50.geojson`; the master setup comments mention this file but do not provision or validate it.
-- The master setup script installs Python packages and downloads Kokoro model files, but does not provide a complete preflight for FFmpeg, FFprobe, fonts, Natural Earth data, or model integrity.
-- The render command in the pipeline README uses a relative scene-module path; the working directory and Python module path must be made explicit in a reproducible runbook.
+The following findings describe the audited `master` baseline, not the updated launch branch:
 
-These are launch blockers until the exact execution environment passes a no-billing preflight. Do not silently substitute fonts, geo data, renderer, or frame rate.
+- The master `setup.sh` did not install FFmpeg/FFprobe, PocketSphinx, fonts or Natural Earth GeoJSON.
+- `ink.py` reads `FOX_MEDIA_FONTS` when supplied and otherwise falls back to the legacy `/mnt/project-files/fox-media/brand/fonts/` path; the master tree did not contain the fonts.
+- FM-001 scene 2 reads `/tmp/geo/land50.geojson`; the master setup did not provision it.
+- The master setup did not provide a complete preflight for runtime binaries, font readability, map data, and model integrity.
+
+### Launch-branch remediation and current result
+
+The launch branch adds a setup script that installs FFmpeg/FFprobe, eSpeak NG, Python renderer dependencies including PocketSphinx, Kokoro model/voices, Google Fonts (Special Elite and Oswald), and Natural Earth land GeoJSON. The render workflow explicitly sets `FOX_MEDIA_FONTS` and runs from the pipeline directory.
+
+The first actual render attempt (run `52138877062`) confirmed that dependency installation and the non-empty-file checks completed, but then failed for two concrete reasons:
+1. The forced-alignment test file called the nonexistent name `group_segments` instead of the implemented `_segments_to_word_times`; those test references are now corrected.
+2. Pillow could not open `Oswald.ttf` during FM-003 scene import. The setup script now validates both font files by loading them through Pillow before rendering; this validation has not yet been confirmed by a successful run.
+
+The next render run is `52139238397` (run 12), pending at the last check. Do not claim a render or export until its final status and artifacts are inspected.
+
+No font substitution, frame-rate reduction, or renderer switch is authorized.
 
 ## 3. Release gate
 
@@ -88,7 +98,7 @@ If the renderer environment or required assets are unavailable, the correct laun
 
 ## 6. Automated preflight result (2026-12-27)
 
-**GitHub Actions:** run `52131502866`, commit `c0941f5dbee6b304140a44262a0c82e4aa630e49`; job `launch-preflight-contract` **SUCCESS**, 7/7 unit tests PASS.
+**GitHub Actions:** historical run `52131502866` passed 7/7 tests on the earlier preflight implementation. Updated launch-branch run `52139097149` also completed **SUCCESS** for the preflight contract tests. Latest run `52139244699` is validating the newest commit and was in progress at the last check.
 
 The repository preflight correctly returned **BLOCKED** (this is the expected operational result, not a CI failure):
 
@@ -122,4 +132,4 @@ Historical publication ledger and production-candidate registry are separate sou
 
 ## 10. Current launch workflow status
 
-The render workflow was triggered by push as run `52138877062` (run 8) at 2026-12-27 16:37:49 UTC. At the last check it was `pending` and had no jobs returned. No successful render or MP4 artifact is claimed. The previous launch-preflight contract run `52131502866` passed 7/7 tests; this is a separate test result and does not prove a successful video render.
+The render workflow run `52138877062` (run 8) completed **FAILURE**: three alignment tests errored because of an incorrect test function name, and FM-003 scene import failed because Pillow could not open Oswald.ttf; no MP4 artifact was created. The test references were corrected and font readability validation was added in commit `f9cbd77a6d57b5d6006cf161c35adde8f883e80a`. The retry is run `52139238397` (run 12), pending at the last check. No successful render or MP4 artifact is claimed.
