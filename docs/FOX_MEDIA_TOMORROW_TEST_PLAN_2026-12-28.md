@@ -38,7 +38,7 @@ The workflow has a bounded timeout and no secrets, tokens, API keys, paid servic
 6. Only then may the user publish. No automatic posting or scheduling is enabled.
 
 ## Latest render attempt
-The first render attempt failed before producing either MP4: the alignment test used a nonexistent helper name, and Pillow could not open the downloaded Oswald font. The test references have been corrected and the setup now validates fonts through Pillow before scene import. The retry is pending; no render success is claimed.
+The first render attempt failed before producing either MP4: the alignment test used a nonexistent helper name, and Pillow could not open the downloaded Oswald font. The test references have been corrected. The setup now uses a pinned static Oswald Bold TTF (the scenes request Bold only) and validates both fonts through Pillow before scene import. The first retry was cancelled before a job started when superseded in the pending concurrency slot; the latest retry is pending. No render success is claimed.
 
 ## Known caveat
 The master registry contained stale export evidence and omitted FM-003. The launch branch now records FM-001 v4, FM-002 and FM-003 as separate production candidates; historical uploads are tracked in publication_ledger.csv. Do not mark any candidate PASS or overwrite FM-001 v3 merely because a workflow completed. Update candidate rows only after the actual artifact is inspected and the exact-file approval is recorded.
