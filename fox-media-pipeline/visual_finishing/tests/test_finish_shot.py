@@ -1,3 +1,4 @@
+import tempfile
 import unittest
 from pathlib import Path
 from finish_shot import FinishingError, validate_manifest, build_ffmpeg_command
@@ -26,6 +27,21 @@ class FinishingTests(unittest.TestCase):
     def test_rejects_non_60fps(self):
         with self.assertRaises(FinishingError):
             validate_manifest({**BASE, "fps": 30})
+
+    def test_rejects_boolean_dimensions(self):
+        with self.assertRaises(FinishingError):
+            validate_manifest({**BASE, "width": True})
+
+    def test_rejects_unsafe_pattern(self):
+        with self.assertRaises(FinishingError):
+            validate_manifest({**BASE, "input_pattern": "../frame_%06d.png"})
+
+    def test_rejects_output_path_escape(self):
+        from finish_shot import _safe_child
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp).resolve()
+            with self.assertRaises(FinishingError):
+                _safe_child(root, "../outside", "output_dir")
 
     def test_rejects_landscape(self):
         with self.assertRaises(FinishingError):
