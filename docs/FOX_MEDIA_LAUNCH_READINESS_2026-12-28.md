@@ -86,6 +86,27 @@ If the renderer environment or required assets are unavailable, the correct laun
 6. Keep FM-002 in development until its visuals and score meet the release gate.
 7. Reconcile PR #6 / PR #26 / PR #31 with the live default branch before integration; do not merge as part of this audit.
 
-## 6. Evidence boundary
+## 6. Automated preflight result (2026-12-27)
+
+**GitHub Actions:** run `52131502866`, commit `c0941f5dbee6b304140a44262a0c82e4aa630e49`; job `launch-preflight-contract` **SUCCESS**, 7/7 unit tests PASS.
+
+The repository preflight correctly returned **BLOCKED** (this is the expected operational result, not a CI failure):
+
+- FM-001: script exists; export missing; editorial score 82/85; owner approval pending.
+- FM-002: script exists; export missing; technical QC not passed; editorial score 77/85; owner approval pending.
+- Runner: FFmpeg, FFprobe, Python packages (NumPy, Pillow, ONNX, ONNX Runtime, Kokoro ONNX, PocketSphinx), both required fonts, Natural Earth GeoJSON, Kokoro model and voice pack were absent on the clean GitHub runner.
+- Renderer source itself was present.
+
+This confirms the gate is fail-closed and the current repository snapshot is not launch-ready. The clean runner is not claimed to be the owner's production environment; it demonstrates that the repository does not provision its full runtime inputs by itself.
+
+## 7. Factual source references for FM-001
+
+- Gaume & Puzrin, *Mechanisms of slab avalanche release and impact in the Dyatlov Pass incident in 1959*, Communications Earth & Environment (2021): https://www.nature.com/articles/s43247-020-00081-8
+- ETH Zurich research summary: https://geomechanics.ethz.ch/project-list/Dyatlov_pass.html
+- ETH Zurich / EPFL explanation of the proposed delayed slab-avalanche mechanism and remaining uncertainty: https://baug.ethz.ch/en/news-and-events/news/2021/01/a-new-take-on-an-old-mystery.html
+
+Editorial wording must preserve that the avalanche is a scientifically modelled plausible explanation, not a proven final account. The researchers themselves describe the case as still open / not definitively solved.
+
+## 8. Evidence boundary
 
 This audit is based on the GitHub `master` tree and the specifically named open PR branches, plus Library file metadata and sampled frames from the three non-owner MP4 candidates. It does not prove access to the owner's YouTube Studio analytics, current account quota, a live renderer environment, or a finished FM-001 export. No publication or account-side change was performed.
