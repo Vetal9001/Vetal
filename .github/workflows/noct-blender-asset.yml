@@ -1,0 +1,33 @@
+name: NOCT Blender Asset Build
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - "fox-media-pipeline/character/noct/**"
+      - ".github/workflows/noct-blender-asset.yml"
+jobs:
+  build-noct:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Blender
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y blender
+      - name: Build editable NOCT asset and preview
+        env:
+          NOCT_OUTPUT_DIR: build/noct
+        run: |
+          mkdir -p build/noct
+          blender --background --factory-startup --python fox-media-pipeline/character/noct/build_noct.py
+      - name: Upload Blender asset and visual proof
+        uses: actions/upload-artifact@v4
+        with:
+          name: noct-blockout-rig-v0
+          path: |
+            build/noct/NOCT_BLOCKOUT_RIG_v0.blend
+            build/noct/noct_blockout_preview.png
+            build/noct/asset_report.json
+          if-no-files-found: error
+          retention-days: 14
