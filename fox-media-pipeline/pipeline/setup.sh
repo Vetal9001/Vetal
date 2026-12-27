@@ -33,14 +33,13 @@ curl --fail --location --silent --show-error \
   -o "$KOKORO_DIR/voices-v1.0.bin" \
   "https://github.com/thewh1teagle/kokoro-onnx/releases/download/model-files-v1.0/voices-v1.0.bin"
 
-# Google Fonts: Special Elite (Apache 2.0) and Oswald (OFL-1.1).
+# Google Fonts: Special Elite (Apache 2.0) and Oswald Bold (OFL-1.1), pinned to an immutable source commit.
 curl --fail --location --silent --show-error \
   -o "$FONTS_DIR/SpecialElite-Regular.ttf" \
   "https://raw.githubusercontent.com/google/fonts/main/apache/specialelite/SpecialElite-Regular.ttf"
 curl --fail --location --silent --show-error \
-  -o "$FONTS_DIR/Oswald[wght].ttf" \
-  "https://raw.githubusercontent.com/google/fonts/main/ofl/oswald/Oswald%5Bwght%5D.ttf"
-cp "$FONTS_DIR/Oswald[wght].ttf" "$FONTS_DIR/Oswald.ttf"
+  -o "$FONTS_DIR/Oswald.ttf" \
+  "https://raw.githubusercontent.com/google-fonts-bower/oswald-bower/b6cbd1078e4044f3fd3e024f09326da25132e1de/Oswald-Bold.ttf"
 
 # FM-001 scene 2 uses this public Natural Earth 1:50m land GeoJSON.
 curl --fail --location --silent --show-error \
@@ -63,8 +62,6 @@ for filename in ("SpecialElite-Regular.ttf", "Oswald.ttf"):
     if not os.path.isfile(path) or os.path.getsize(path) < 4096:
         raise SystemExit(f"Invalid or missing font asset: {path}")
     font = ImageFont.truetype(path, 32)
-    if filename == "Oswald.ttf":
-        font.set_variation_by_name("Bold")
     print(f"Validated font: {filename} ({os.path.getsize(path)} bytes)")
 PY
 command -v ffmpeg >/dev/null
