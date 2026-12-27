@@ -24,7 +24,7 @@ def sha256(path: Path) -> str:
     return h.hexdigest()
 
 def validate_manifest(m: dict) -> None:
-    required=("shot_id","fps","frame_count","width","height","input_pattern","output_dir")
+    required=("shot_id","fps","frame_count","width","height","input_dir","input_pattern","output_dir")
     missing=[k for k in required if k not in m]
     if missing: raise FinishingError("missing manifest fields: "+", ".join(missing))
     if m["fps"] != 60: raise FinishingError("FOX MEDIA finishing requires native 60 fps")
