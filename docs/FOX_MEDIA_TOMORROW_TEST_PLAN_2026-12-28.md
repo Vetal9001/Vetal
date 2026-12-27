@@ -25,9 +25,9 @@ FM-003 primary sources:
 - Do not use legacy DT-01 / OBSERVER character prompts. Current NOCT character model is not yet integrated into this renderer; do not insert an unapproved stand-in.
 
 ## How to run
-Use the repository's manual GitHub Actions workflow named DARK TRACE — render two launch candidates. It provisions the public, open-licence renderer dependencies on an ephemeral public GitHub runner, renders selected candidates, runs technical QC, and uploads MP4 + QC + contact sheet artifacts. It does not publish to YouTube or TikTok.
+Use the repository's GitHub Actions workflow named DARK TRACE — render two launch candidates. It supports both automatic runs on relevant candidate/renderer changes and manual dispatch. It provisions the public, open-licence renderer dependencies on an ephemeral public GitHub runner, renders selected candidates, runs technical QC, and uploads MP4 + QC + contact sheet artifacts. It does not publish to YouTube or TikTok.
 
-The workflow is manual only and should be run for both candidates. It has a bounded timeout and no secrets, tokens, API keys, paid services, or external publishing integrations.
+The workflow has a bounded timeout and no secrets, tokens, API keys, paid services, or external publishing integrations. It only renders and uploads review artifacts; it never publishes or schedules.
 
 ## Release gates
 1. Inspect both MP4s on a phone with sound.
@@ -36,6 +36,9 @@ The workflow is manual only and should be run for both candidates. It has a boun
 4. Score each script/video independently; minimum editorial score 85/100.
 5. Owner explicitly approves each exact video version.
 6. Only then may the user publish. No automatic posting or scheduling is enabled.
+
+## Latest render attempt
+The first render attempt failed before producing either MP4: the alignment test used a nonexistent helper name, and Pillow could not open the downloaded Oswald font. The test references have been corrected and the setup now validates fonts through Pillow before scene import. The retry is pending; no render success is claimed.
 
 ## Known caveat
 The master registry contained stale export evidence and omitted FM-003. The launch branch now records FM-001 v4, FM-002 and FM-003 as separate production candidates; historical uploads are tracked in publication_ledger.csv. Do not mark any candidate PASS or overwrite FM-001 v3 merely because a workflow completed. Update candidate rows only after the actual artifact is inspected and the exact-file approval is recorded.
