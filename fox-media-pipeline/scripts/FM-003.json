@@ -1,0 +1,90 @@
+{
+  "id": "FM-003",
+  "series": "DARK TRACE",
+  "title": "The Ransom Money Found on a Riverbank",
+  "version": "v1 — production candidate 2026-12-27",
+  "language": "en",
+  "voice": "am_michael:0.6+am_fenrir:0.4",
+  "speed": 0.97,
+  "header": "DARK TRACE · CASE 003",
+  "scenes": [
+    {
+      "key": "THE MONEY",
+      "text": "In 1980, a boy digging on a riverbank found money from a hijacking nine years earlier."
+    },
+    {
+      "key": "THE SERIAL NUMBERS",
+      "text": "The bills were rotting. But their serial numbers matched a ransom paid in 1971."
+    },
+    {
+      "key": "DAN COOPER",
+      "text": "A man calling himself Dan Cooper had bought a one-way ticket from Portland to Seattle."
+    },
+    {
+      "key": "THE DEMAND",
+      "text": "On the flight, he demanded four parachutes and two hundred thousand dollars."
+    },
+    {
+      "key": "THE DISAPPEARANCE",
+      "text": "After landing, passengers were released. The plane took off again with Cooper and the crew."
+    },
+    {
+      "key": "THE JUMP",
+      "text": "Somewhere between Seattle and Reno, Cooper jumped into the night with the ransom."
+    },
+    {
+      "key": "1980",
+      "text": "He was never found. Then a family discovered the money on the Columbia River."
+    },
+    {
+      "key": "ONLY A FRACTION",
+      "text": "The boy had uncovered about fifty-eight hundred dollars. Most of the ransom was still missing."
+    },
+    {
+      "key": "WHAT IT PROVES",
+      "text": "The FBI confirmed the bills. But the discovery did not prove whether Cooper survived—or how the money reached that riverbank."
+    },
+    {
+      "key": "THE OPEN QUESTION",
+      "text": "The money was real. The ending is still missing. What happened to the man behind the parachute?"
+    }
+  ],
+  "post": {
+    "youtube_title": "A Boy Found The Hijacker's Ransom Money. The Man Was Never Found. #shorts",
+    "caption": "In 1980, a child found part of a ransom that vanished with an unknown hijacker nine years earlier. The FBI matched the serial numbers. The man was never found. What does the evidence actually prove?",
+    "hashtags": [
+      "#DBCooper",
+      "#UnsolvedMystery",
+      "#ColdCase",
+      "#TrueHistory",
+      "#DarkTrace",
+      "#Shorts"
+    ],
+    "pinned_comment": "The FBI confirmed the bills were part of the ransom. That still doesn't tell us whether Cooper survived. What do you think happened?"
+  },
+  "sources": [
+    {
+      "name": "FBI — D.B. Cooper Hijacking",
+      "url": "https://www.fbi.gov/history/cases-and-criminals/db-cooper-hijacking",
+      "supports": "Flight 305, alias Dan Cooper, ransom demand, jump, 1980 recovery of about $5,800 with matching serial numbers, unresolved fate."
+    },
+    {
+      "name": "FBI Vault — D.B. Cooper Part 77",
+      "url": "https://vault.fbi.gov/D-B-Cooper%20/D.B.%20Cooper%20Part%2077/at_download/file#page=136",
+      "supports": "1980 discovery by a boy and family, $5,880 in deteriorated bills, serial-number match, remaining ransom unaccounted for."
+    },
+    {
+      "name": "FBI — D.B. Cooper Plane Ticket",
+      "url": "https://www.fbi.gov/history/artifacts/d-b-cooper-plane-ticket",
+      "supports": "Ticket bought under the name Dan Cooper, route, demands, and disappearance."
+    }
+  ],
+  "production_notes": [
+    "Original narration and original procedural visuals; use the viral evidence-object mechanism, not another creator's wording or footage.",
+    "Do not call the hijacker's identity D.B. Cooper as a verified name: he bought the ticket as Dan Cooper; D.B. was a press-created misnomer.",
+    "Use 'about $5,800' because FBI public summaries round the amount; the FBI Vault archive records $5,880.",
+    "Do not imply the recovered bills prove death or survival. The source establishes only that part of the ransom was recovered and matched by serial numbers.",
+    "No NOCT character asset is included in this first render candidate; do not insert an unapproved or outdated character model.",
+    "Target 45–60 seconds after TTS. Review pacing, pronunciation and exact captions against final audio."
+  ]
+}
