@@ -47,6 +47,7 @@ jobs:
         working-directory: fox-media-pipeline/pipeline
         run: bash setup.sh
       - name: Verify render inputs
+        id: verify_inputs
         run: |
           test -s /tmp/kokoro/kokoro-v1.0.onnx
           test -s /tmp/kokoro/voices-v1.0.bin
@@ -55,6 +56,8 @@ jobs:
           ffmpeg -version | head -n 1
           ffprobe -version | head -n 1
           python -c "import numpy, PIL, onnxruntime, kokoro_onnx, pocketsphinx"
+      - name: Test forced-alignment fallback
+        run: python -m unittest discover -s tools -p 'test_fox_voice_alignment.py' -v
       - name: Render FM-001 v4 candidate
         if: github.event_name == 'push' || inputs.candidates == 'both' || inputs.candidates == 'FM-001'
         working-directory: fox-media-pipeline/pipeline
@@ -65,7 +68,7 @@ jobs:
           ffmpeg -hide_banner -loglevel error -i ../../artifacts/FM-001/FM-001.mp4 -vf "fps=1/3,scale=360:-1,tile=3x3" -frames:v 1 ../../artifacts/FM-001/FM-001_contact_sheet.jpg
           sha256sum ../../artifacts/FM-001/FM-001.mp4 > ../../artifacts/FM-001/FM-001_sha256.txt
       - name: Render FM-003 D.B. Cooper candidate
-        if: github.event_name == 'push' || inputs.candidates == 'both' || inputs.candidates == 'FM-003'
+        if: always() && steps.verify_inputs.outcome == 'success' && (github.event_name == 'push' || inputs.candidates == 'both' || inputs.candidates == 'FM-003')
         working-directory: fox-media-pipeline/pipeline
         run: |
           mkdir -p ../../artifacts/FM-003
