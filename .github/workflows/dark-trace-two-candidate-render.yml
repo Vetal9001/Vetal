@@ -1,0 +1,84 @@
+name: DARK TRACE — render two launch candidates
+
+on:
+  push:
+    branches:
+      - fox-media/launch-readiness-2026-12-27
+    paths:
+      - "fox-media-pipeline/scripts/candidates/FM-001_v4_candidate.json"
+      - "fox-media-pipeline/scripts/FM-003.json"
+      - "fox-media-pipeline/pipeline/**"
+      - ".github/workflows/dark-trace-two-candidate-render.yml"
+  workflow_dispatch:
+    inputs:
+      candidates:
+        description: Which candidates to render
+        required: true
+        type: choice
+        options:
+          - both
+          - FM-001
+          - FM-003
+        default: both
+
+permissions:
+  contents: read
+
+concurrency:
+  group: dark-trace-two-candidate-render
+  cancel-in-progress: false
+
+jobs:
+  render:
+    runs-on: ubuntu-latest
+    timeout-minutes: 55
+    env:
+      FOX_MEDIA_FONTS: ${{ github.workspace }}/fox-media-pipeline/pipeline/fonts
+      KOKORO_DIR: /tmp/kokoro
+      GEO_DIR: /tmp/geo
+    steps:
+      - name: Checkout candidate branch
+        uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+      - name: Provision free renderer dependencies
+        working-directory: fox-media-pipeline/pipeline
+        run: bash setup.sh
+      - name: Verify render inputs
+        run: |
+          test -s /tmp/kokoro/kokoro-v1.0.onnx
+          test -s /tmp/kokoro/voices-v1.0.bin
+          test -s "$FOX_MEDIA_FONTS/SpecialElite-Regular.ttf"
+          test -s "$FOX_MEDIA_FONTS/Oswald.ttf"
+          ffmpeg -version | head -n 1
+          ffprobe -version | head -n 1
+          python -c "import numpy, PIL, onnxruntime, kokoro_onnx, pocketsphinx"
+      - name: Render FM-001 v4 candidate
+        if: github.event_name == 'push' || inputs.candidates == 'both' || inputs.candidates == 'FM-001'
+        working-directory: fox-media-pipeline/pipeline
+        run: |
+          mkdir -p ../../artifacts/FM-001
+          python fox_ink_render.py ../scripts/candidates/FM-001_v4_candidate.json fm001_v4_scenes ../../artifacts/FM-001 --model /tmp/kokoro/kokoro-v1.0.onnx --voices /tmp/kokoro/voices-v1.0.bin --workers 2
+          python fox_qc.py ../../artifacts/FM-001/FM-001.mp4 > ../../artifacts/FM-001/FM-001_qc.json
+          ffmpeg -hide_banner -loglevel error -i ../../artifacts/FM-001/FM-001.mp4 -vf "fps=1/3,scale=360:-1,tile=3x3" -frames:v 1 ../../artifacts/FM-001/FM-001_contact_sheet.jpg
+          sha256sum ../../artifacts/FM-001/FM-001.mp4 > ../../artifacts/FM-001/FM-001_sha256.txt
+      - name: Render FM-003 D.B. Cooper candidate
+        if: github.event_name == 'push' || inputs.candidates == 'both' || inputs.candidates == 'FM-003'
+        working-directory: fox-media-pipeline/pipeline
+        run: |
+          mkdir -p ../../artifacts/FM-003
+          python fox_ink_render.py ../scripts/FM-003.json fm003_scenes ../../artifacts/FM-003 --model /tmp/kokoro/kokoro-v1.0.onnx --voices /tmp/kokoro/voices-v1.0.bin --workers 2
+          python fox_qc.py ../../artifacts/FM-003/FM-003.mp4 > ../../artifacts/FM-003/FM-003_qc.json
+          ffmpeg -hide_banner -loglevel error -i ../../artifacts/FM-003/FM-003.mp4 -vf "fps=1/3,scale=360:-1,tile=3x3" -frames:v 1 ../../artifacts/FM-003/FM-003_contact_sheet.jpg
+          sha256sum ../../artifacts/FM-003/FM-003.mp4 > ../../artifacts/FM-003/FM-003_sha256.txt
+      - name: Upload review package
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: dark-trace-launch-candidates-${{ github.run_number }}
+          path: artifacts/
+          if-no-files-found: warn
+          retention-days: 7
