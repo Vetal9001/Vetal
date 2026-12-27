@@ -7,7 +7,7 @@
 
 ## Executive verdict
 
-**NOT READY FOR A verified standard-format public launch on 2026-12-28.** The repository contains two script candidates and an illustrated procedural renderer, but the available evidence does not establish one complete, approved, technically verified export that is ready to publish.
+**NOT READY for two new candidate uploads on 2026-12-28 until final exports pass review.** This does not mean historical channel uploads lacked approval: the owner has attested that approvals for already-published videos were granted but omitted from GitHub records. Historical publication records are tracked separately from new candidate release gates.
 
 This is an evidence verdict, not a judgment that the channel or scripts are unusable. A controlled launch can proceed only after one candidate passes the gates below and the owner explicitly approves publication.
 
@@ -15,10 +15,10 @@ This is an evidence verdict, not a judgment that the channel or scripts are unus
 
 | ID / material | What exists | Current gate | Decision |
 |---|---|---|---|
-| FM-001 — The Dyatlov Pass Incident | English JSON script v3; 11 procedural storyboard scenes; source list; caption/post metadata; 60 FPS INK NOIR renderer. A separate 10-beat v4 editorial candidate now exists at `fox-media-pipeline/scripts/candidates/FM-001_v4_candidate.json`; it is not scored, rendered, approved or registered. | Registry references a v4 MP4 at `fox-media/videos/FM-001-v4-test03/FM-001.mp4`, but that path is absent from the audited master tree. Registry records editorial revision 82 (<85 target), owner approval pending, and technical PASS without an available artifact to independently inspect. Script and registry versions conflict (v3 vs v4). | **HOLD / REVISION.** Best-developed candidate, but not release-ready. Review the separate v4 candidate; score it independently to >=85, verify claims, add approved NOCT staging if required by current canon, render and inspect the actual MP4. Do not overwrite v3 or registry until the candidate passes review. |
-| FM-002 — The Somerton Man | English JSON script v2; 13 narration beats; source notes; caption/title/hashtag metadata | Registry says IN PRODUCTION, visuals pending, editorial revision 77 (<85), no render evidence, owner approval pending. | **HOLD / DEVELOPMENT.** Not ready for tomorrow without visuals, factual/legal review and full export QC. |
+| FM-001 — The Dyatlov Pass Incident | English JSON script v3; 11 procedural storyboard scenes; source list; caption/post metadata; 60 FPS INK NOIR renderer. A separate 10-beat v4 editorial candidate exists at `fox-media-pipeline/scripts/candidates/FM-001_v4_candidate.json`; it has a provisional script-only score of 85/100, but no final MP4 or video-level QC. | The prior master registry mixed stale v4 render metadata (including a PASS and path not present in the audited tree) with the v3 score of 82. The launch branch normalizes FM-001 v4 as a script candidate only: score 85/100 provisional, render/QC unknown, unpublished, and approval pending for the exact final file. | **HOLD / REVISION.** Best-developed candidate, but not release-ready. Verify claims, resolve current NOCT staging policy without using legacy character assets, render and inspect the actual MP4. Do not overwrite the v3 master script until the candidate passes review. |
+| FM-002 — The Somerton Man | English JSON script v2; 13 narration beats; source notes; caption/title/hashtag metadata | Registry records v2 in development, visuals pending, and a previous v1 score of 77; v2 has not been re-scored, and no render/QC evidence exists. | **HOLD / DEVELOPMENT.** Not one of the two launch candidates; visuals, factual review and a new editorial score are still required. |
 | Russian draft variants | FM-001 and FM-002 Russian draft JSON files and English v1 variants are tracked | Not release candidates; versions and localization require reconciliation against current English master and claim ledger. | **REFERENCE ONLY.** |
-| Procedural illustration assets | `ink.py` and `fm001_scenes.py` create original drawn scenes; 11-scene FM-001 storyboard | Renderer dependencies and actual visual QC remain unresolved. The FM-001 storyboard is not evidence of NOCT character animation. | **REUSABLE SOURCE CODE**, not a finished video. |
+| Procedural illustration assets | `ink.py`, `fm001_scenes.py` and the FM-003 scene module create original drawn scenes; the launch branch adds dedicated storyboard modules for FM-001 v4 and FM-003 | Renderer dependencies and actual visual QC remain unresolved. The FM-001 storyboard is not evidence of NOCT character animation. | **REUSABLE SOURCE CODE**, not a finished video. |
 | NOCT character documents / Skills | Existing in open PR #6 branch, not in master; design docs contain older character language that must be checked against the latest owner-approved canon. | PR #6 is open and unmerged. Some design wording predates the latest no-clothing / current NOCT canon. | **DO NOT IMPORT BLINDLY.** Reconcile canon before use. |
 | Library video candidates | Two hashed MP4s inspected by metadata and sampled frames: unrelated third-party videos (one about voiceover pricing/tools, one talking-head marketing clip). A separate MP4 is a ROBOCOP/Hugging Face tutorial. | None is a DARK TRACE episode or approved project footage. | **DO NOT USE IN DARK TRACE.** |
 | Owner reference video `IMG_7227.mp4` | Owner-provided performance reference retained in Library | Reference-only permission; not publication footage and not permission for external upload. | **REFERENCE ONLY.** |
@@ -110,3 +110,16 @@ Editorial wording must preserve that the avalanche is a scientifically modelled 
 ## 8. Evidence boundary
 
 This audit is based on the GitHub `master` tree and the specifically named open PR branches, plus Library file metadata and sampled frames from the three non-owner MP4 candidates. It does not prove access to the owner's YouTube Studio analytics, current account quota, a live renderer environment, or a finished FM-001 export. No publication or account-side change was performed.
+
+
+## 9. Historical channel publication reconciliation (2026-12-27)
+
+The connected channel lookup identifies DARK TRACE as `@noct.casefiles` (`UCuuKJqdfF6CcQHqquf01SqA`) and reports six public videos, four subscribers and 2,864 lifetime views at retrieval time. The owner has explicitly clarified that approvals for already-published videos were granted but the records were omitted from GitHub. Historical uploads therefore use the status `OWNER_ATTESTED_APPROVAL_OMITTED_FROM_RECORD`; this retrospective attestation does not approve any new candidate or edited version.
+
+One known owner-supplied public upload, `He Left Without His Coat` (`pflysZlGzEc`), is recorded in `fox-media-pipeline/publication_ledger.csv`. The other five public upload IDs have not yet been enumerated because the connected upload-list operation requires five vidIQ credits and the available balance is zero. The inventory is intentionally marked PARTIAL; no IDs or script mappings are fabricated. See `docs/FOX_MEDIA_PUBLICATION_RECONCILIATION_2026-12-27.md` and `fox-media-pipeline/channel_identity.json`.
+
+Historical publication ledger and production-candidate registry are separate sources of truth. Candidate rows FM-001 v4 and FM-003 remain unpublished and require approval for their exact final MP4 files.
+
+## 10. Current launch workflow status
+
+The render workflow was triggered by push as run `52138877062` (run 8) at 2026-12-27 16:37:49 UTC. At the last check it was `pending` and had no jobs returned. No successful render or MP4 artifact is claimed. The previous launch-preflight contract run `52131502866` passed 7/7 tests; this is a separate test result and does not prove a successful video render.
