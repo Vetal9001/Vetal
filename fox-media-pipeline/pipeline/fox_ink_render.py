@@ -30,7 +30,8 @@ def ease(u):
 
 
 # ------------------------------------------------------------------ audio
-def sound_bed(total, sr, cuts, extra_hits, typing):
+def sound_bed(total, sr, cuts, extra_hits, typing, atmo=None):
+    atmo = atmo or {}
     n = int(total * sr); t = np.arange(n) / sr
     rng = np.random.default_rng(3)
     lfo = 0.55 + 0.45 * np.sin(2 * np.pi * 0.05 * t)
@@ -38,7 +39,11 @@ def sound_bed(total, sr, cuts, extra_hits, typing):
              + 0.25 * np.sin(2 * np.pi * 123.5 * t)) * lfo
     wind = np.convolve(rng.standard_normal(n), np.ones(400) / 400, mode="same") * 6
     wind *= 0.6 + 0.4 * np.sin(2 * np.pi * 0.09 * t + 1)
-    bed = drone * 0.035 + wind * 0.02
+    bed = drone * float(atmo.get("drone", 0.035)) + wind * 0.02
+    if atmo.get("static"):  # radio static: band-limited hiss with sparse crackles
+        hiss = rng.standard_normal(n); hiss = hiss - np.convolve(hiss, np.ones(6) / 6, mode="same")
+        crack = (rng.random(n) < 0.0009) * rng.standard_normal(n) * 6
+        bed += (hiss * (0.7 + 0.3 * np.sin(2 * np.pi * 0.31 * t)) + crack) * float(atmo["static"])
     def hit(at, gain=0.16, f0=52):
         i = int(at * sr); m = int(1.6 * sr)
         if i < 0 or i + m >= n: return
@@ -53,7 +58,26 @@ def sound_bed(total, sr, cuts, extra_hits, typing):
         i = int(c * sr); m = int(0.018 * sr)
         if i + m < n:
             bed[i:i + m] += rng.standard_normal(m) * np.exp(-np.arange(m) / (0.004 * sr)) * 0.05
-    fade = np.minimum(1, np.minimum(t / 1.2, (total - t) / 1.8))
+    for at, dur in atmo.get("swells", []):  # low rise into a reveal, ends on a hit
+        i0, i1 = int(max(0, at - dur) * sr), int(at * sr)
+        if i1 < n and i1 > i0:
+            tt = np.arange(i1 - i0) / sr; k = tt / max(tt[-1], 1e-3)
+            bed[i0:i1] += np.sin(2 * np.pi * (34 + 22 * k) * tt) * (k ** 2) * 0.12
+            hit(at, 0.2, 44)
+    for at in atmo.get("beeps", []):  # the signal itself: two soft radio pips
+        for off in (0.0, 0.22):
+            i = int((at + off) * sr); m = int(0.16 * sr)
+            if i + m < n:
+                tt = np.arange(m) / sr
+                bed[i:i + m] += np.sin(2 * np.pi * 1320 * tt) * np.sin(np.pi * tt / tt[-1]) ** 2 * 0.09
+    fade_in = 0.05 if atmo.get("cold_open") else 1.2
+    fade = np.minimum(1, np.minimum(t / fade_in, (total - t) / 1.8))
+    for at, dur in atmo.get("silences", []):  # true silence after a key word
+        i0, i1 = int(at * sr), int((at + dur) * sr)
+        ramp = np.ones(n); ramp[i0:i1] = 0.04
+        r = int(0.06 * sr); ramp[max(0, i0 - r):i0] = np.linspace(1, 0.04, i0 - max(0, i0 - r))
+        ramp[i1:i1 + r] = np.linspace(0.04, 1, len(ramp[i1:i1 + r]))
+        fade = fade * ramp
     return bed * fade
 
 
@@ -223,7 +247,15 @@ def main():
     for i, frac0, frac1, n in S.get("typing", []):
         tm = timeline[i]; d = tm["end"] - tm["start"]
         typing += list(np.linspace(tm["start"] + d * frac0, tm["start"] + d * frac1, n) + np.random.default_rng(1).normal(0, 0.012, n))
-    mix = np.clip(voice + sound_bed(total, sr, cuts, stamp_hits, typing), -1, 1)
+    A = S.get("atmo", {})
+    at_line = lambda i, f: timeline[i]["start"] + (timeline[i]["end"] - timeline[i]["start"]) * f
+    atmo = {"drone": A.get("drone", 0.035), "static": A.get("static", 0), "cold_open": A.get("cold_open", False),
+            "beeps": [at_line(i, f) for i, f in A.get("beeps", [])],
+            "swells": [(at_line(i, f), d) for i, f, d in A.get("swells", [])],
+            "silences": [(timeline[i]["end"], d) for i, d in A.get("silence_after_line", [])]}
+    quiet = [timeline[i]["end"] for i, _ in A.get("silence_after_line", [])]
+    cuts = [c for c in cuts if not any(0 <= c - q <= 1.2 for q in quiet)]  # no boom inside a silence
+    mix = np.clip(voice + sound_bed(total, sr, cuts, stamp_hits, typing, atmo), -1, 1)
     tmp = os.path.join(a.out_dir, "_tmp"); os.makedirs(tmp, exist_ok=True)
     with wave.open(f"{tmp}/mix.wav", "wb") as w:
         w.setnchannels(1); w.setsampwidth(2); w.setframerate(sr); w.writeframes((mix * 32767).astype(np.int16).tobytes())

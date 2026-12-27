@@ -78,5 +78,29 @@
     "Scene 8 (MY READ) and scene 10 (OPEN FILE) are slots for the reusable NOCT 3D shots from FOX CONTROL; the ink frames here are stand-ins.",
     "Publication needs the owner's separate yes for the exact final file."
   ],
-  "style": "oneclue"
+  "style": "oneclue",
+  "atmo": {
+    "cold_open": true,
+    "drone": 0.05,
+    "static": 0.01,
+    "beeps": [
+      [
+        0,
+        0.5
+      ]
+    ],
+    "silence_after_line": [
+      [
+        0,
+        0.8
+      ]
+    ],
+    "swells": [
+      [
+        3,
+        0.85,
+        1.5
+      ]
+    ]
+  }
 }
