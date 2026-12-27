@@ -169,9 +169,20 @@ def align_lines(pcm16k, lines):
             out.append(None); continue
         if [w for w, _, _ in segs] != toks:
             out.append(None); continue
+        # Map phoneme-aligned token segments back to whitespace-delimited words.
+        # If tokenization and decoder segmentation disagree, fall back to model timings
+        # rather than crashing the entire render.
         res, k = [], 0
+        valid = True
         for w in tts.split():
-            n = len(_tokens(w)) or 1
-            res.append((segs[k][1], segs[k + n - 1][2])); k += n
+            n = len(_tokens(w))
+            if n == 0 or k + n > len(segs):
+                valid = False
+                break
+            res.append((segs[k][1], segs[k + n - 1][2]))
+            k += n
+        if not valid or k != len(segs):
+            out.append(None)
+            continue
         out.append(res)
     return out
