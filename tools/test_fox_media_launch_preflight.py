@@ -62,6 +62,17 @@ class LaunchPreflightTests(unittest.TestCase):
         self.assertEqual(result["status"], "PASS")
         self.assertEqual(result["items"][0]["status"], "ELIGIBLE_FOR_OWNER_REVIEW")
 
+    def test_production_registry_columns_keep_scores_and_approval_in_correct_fields(self):
+        registry = Path(__file__).resolve().parents[1] / "fox-media-pipeline" / "registry.csv"
+        with registry.open(newline="", encoding="utf-8-sig") as handle:
+            rows = {row["id"]: row for row in csv.DictReader(handle)}
+        self.assertEqual(_score(rows["FM-001"]), 85.0)
+        self.assertEqual(rows["FM-001"]["tech_qc"], "NOT_RENDERED")
+        self.assertEqual(rows["FM-001"]["owner_approval"], "PENDING_EXACT_CANDIDATE_FILE")
+        self.assertEqual(_score(rows["FM-003"]), 86.0)
+        self.assertEqual(rows["FM-003"]["tech_qc"], "NOT_RENDERED")
+        self.assertEqual(rows["FM-003"]["owner_approval"], "PENDING_EXACT_CANDIDATE_FILE")
+
     def test_revision_score_parser_does_not_confuse_script_version_with_score(self):
         self.assertEqual(_score({"content_score": "not self-scored", "chatgpt_audit": "pending (v3 REVISION 82)"}), 82.0)
 
