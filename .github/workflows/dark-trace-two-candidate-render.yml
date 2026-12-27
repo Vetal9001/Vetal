@@ -56,6 +56,7 @@ jobs:
           ffmpeg -version | head -n 1
           ffprobe -version | head -n 1
           python -c "import numpy, PIL, onnxruntime, kokoro_onnx, pocketsphinx"
+          PYTHONPATH=fox-media-pipeline/pipeline python -c "from ink import font; font('SpecialElite-Regular.ttf', 32); font('Oswald.ttf', 32, 'Bold')"
       - name: Test forced-alignment fallback
         run: python -m unittest discover -s tools -p 'test_fox_voice_alignment.py' -v
       - name: Render FM-001 v4 candidate
