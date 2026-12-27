@@ -1,0 +1,33 @@
+{
+  "file": "FM-007A.mp4",
+  "container": "mov,mp4,m4a,3gp,3g2,mj2",
+  "video_codec": "h264 (High)",
+  "resolution": "1080x1920",
+  "aspect_9_16": true,
+  "fps_declared": 60.0,
+  "fps_average": 60.0,
+  "frames": 2265,
+  "frames_expected": 2265,
+  "irregular_frame_intervals": 0,
+  "unique_frames_ratio": 1.0,
+  "freezes_over_1s": 0,
+  "video_bitrate_mbps": 15.01,
+  "audio": "aac 48000 Hz 2ch",
+  "av_duration_diff_s": 0.017,
+  "duration_s": 37.75,
+  "loudness_lufs": -15.9,
+  "true_peak_dbfs": -4.3,
+  "checks": {
+    "MP4/H.264": true,
+    ">=1080x1920 9:16": true,
+    "60 fps real": true,
+    "12-20 Mbps": true,
+    "AAC 48 kHz": true,
+    "A/V sync (<=50 ms length diff)": true,
+    "no freezes": true,
+    "duration 15-90 s": true,
+    "loudness -16..-12 LUFS": true,
+    "true peak <= -1 dBFS": true
+  },
+  "technical_status": "PASS"
+}
