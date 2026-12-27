@@ -35,7 +35,7 @@ curl --fail --location --silent --show-error \
 # Google Fonts: Special Elite (Apache 2.0) and Oswald (OFL-1.1).
 curl --fail --location --silent --show-error \
   -o "$FONTS_DIR/SpecialElite-Regular.ttf" \
-  "https://raw.githubusercontent.com/google/fonts/main/ofl/specialelite/SpecialElite-Regular.ttf"
+  "https://raw.githubusercontent.com/google/fonts/main/apache/specialelite/SpecialElite-Regular.ttf"
 curl --fail --location --silent --show-error \
   -o "$FONTS_DIR/Oswald[wght].ttf" \
   "https://raw.githubusercontent.com/google/fonts/main/ofl/oswald/Oswald%5Bwght%5D.ttf"
