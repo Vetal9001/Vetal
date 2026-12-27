@@ -11,10 +11,10 @@ jobs:
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
-      - name: Install Blender
+      - name: Install Blender and headless graphics runtime
         run: |
           sudo apt-get update
-          sudo apt-get install -y blender
+          sudo apt-get install -y blender libegl1 libgl1 libx11-6
       - name: Build editable NOCT asset and preview
         env:
           NOCT_OUTPUT_DIR: build/noct
