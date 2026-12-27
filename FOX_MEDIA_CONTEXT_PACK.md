@@ -70,15 +70,15 @@ Goal: free, compliant, provider-agnostic orchestration for short jobs and media 
 - **Not proven:** live provider inference, remote GPU execution, quota polling, remote worker protocol, distributed DB, live failover, production rendering. No production render or remote execution is claimed.
 - PR #11 remains DRAFT; no merge or provider activation.
 
-## 6A. Blender / media rendering
-- Blender rendering is implemented as CI-rendered pipeline code, not an owner-approved production publisher.
-- Standalone PR #10, `FOX BLENDER MODULE — zero-cost scene rendering bootstrap`, remains an open DRAFT.
+## 6A. Procedural / media rendering
+- The current FM-001 and FM-003 candidates are rendered by `fox_ink_render.py`, Python/Pillow procedural frame generation and FFmpeg/H.264 encoding. Blender is not used by this candidate workflow.
+- Standalone PR #10, `FOX BLENDER MODULE — zero-cost scene rendering bootstrap`, remains an open DRAFT and is not evidence for the current FM-001/FM-003 MP4 exports.
 - Canonical launch PR #32 is the current source for FM-001 v4 and FM-003 D.B. Cooper.
-- Setup installs dependencies in a free Ubuntu/GitHub Actions environment and uses bundled/pinned fonts plus Kokoro voice assets.
-- Render run `52139482786` succeeded and uploaded two candidate MP4s plus review files:
+- Setup installs dependencies in a free Ubuntu/GitHub Actions environment and uses bundled/pinned fonts, Pillow-generated scenes, Kokoro voice assets and FFmpeg.
+- Procedural render run `52139482786` succeeded and uploaded two candidate MP4s plus review files:
   - FM-001: 74.76 s, 4485 frames.
   - FM-003: 71.49 s, 4289 frames.
-- A successful workflow and local/CI QC do not prove final owner-acceptable visual quality, exact audio/caption correctness or publication readiness.
+- A successful workflow and local/CI QC do not prove Blender usage, final owner-acceptable visual quality, exact audio/caption correctness or publication readiness.
 - Final gate: phone review with sound, exact-file approval, independent visual/pacing audit, technical QC PASS and editorial score >=85/100.
 
 ## 7. NOCT Desk / Telegram bot
@@ -133,7 +133,7 @@ This list is a dated snapshot, not a substitute for re-querying GitHub.
 - PR #32 is the canonical launch-readiness proposal for two DARK TRACE candidates.
 - Launch-preflight contract run `52139097149` and registry-alignment run `52139620460` (8/8 tests) are CI evidence only.
 - PR #32 reports FM-001 v4 at 85/100 and FM-003 v1 at 86/100 as provisional script-only scores; neither is publication-ready.
-- Successful Blender render run `52139482786` produced both candidate MP4 files and uploaded review artifact `17989134424` (`dark-trace-launch-candidates-15`, 289657846 bytes).
+- Successful procedural render run `52139482786` produced both candidate MP4 files and uploaded review artifact `17989134424` (`dark-trace-launch-candidates-15`, 289657846 bytes). This run did not use Blender.
 - Verified render outputs: `FM-001.mp4`, 74.76 seconds / 4485 frames; `FM-003.mp4`, 71.49 seconds / 4289 frames.
 - Both files passed the pipeline technical QC: 1080x1920, 60 fps, H264, 12-20 Mbps, AAC 48 kHz, no freezes and A/V sync within the gate.
 - FM-001 review uses the Dyatlov Pass / tent scene and an illustrated INK NOIR night-mountain visual language.
