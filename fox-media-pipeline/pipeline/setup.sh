@@ -50,6 +50,22 @@ test -s "$KOKORO_DIR/kokoro-v1.0.onnx"
 test -s "$KOKORO_DIR/voices-v1.0.bin"
 test -s "$FONTS_DIR/SpecialElite-Regular.ttf"
 test -s "$FONTS_DIR/Oswald.ttf"
+
+# Validate font files with Pillow before the renderer imports scene modules.
+python3 - <<'PY'
+import os
+from PIL import ImageFont
+
+font_dir = os.environ.get("FOX_MEDIA_FONTS") or os.path.join(os.path.dirname(__file__), "fonts")
+for filename in ("SpecialElite-Regular.ttf", "Oswald.ttf"):
+    path = os.path.join(font_dir, filename)
+    if not os.path.isfile(path) or os.path.getsize(path) < 4096:
+        raise SystemExit(f"Invalid or missing font asset: {path}")
+    font = ImageFont.truetype(path, 32)
+    if filename == "Oswald.ttf":
+        font.set_variation_by_name("Bold")
+    print(f"Validated font: {filename} ({os.path.getsize(path)} bytes)")
+PY
 command -v ffmpeg >/dev/null
 command -v ffprobe >/dev/null
 command -v espeak-ng >/dev/null
