@@ -47,7 +47,7 @@ The launch branch adds a setup script that installs FFmpeg/FFprobe, eSpeak NG, P
 
 The first actual render attempt (run `52138877062`) confirmed that dependency installation and the non-empty-file checks completed, but then failed for two concrete reasons:
 1. The forced-alignment test file called the nonexistent name `group_segments` instead of the implemented `_segments_to_word_times`; those test references are now corrected.
-2. Pillow could not open `Oswald.ttf` during FM-003 scene import. The setup script now validates both font files by loading them through Pillow before rendering; this validation has not yet been confirmed by a successful run.
+2. Pillow could not open `Oswald.ttf` during FM-003 scene import. The setup script now downloads a pinned static Oswald Bold TTF (all current scene calls request Bold), passes the resolved font directory explicitly into its validation step, and loads both font files through Pillow before rendering. This validation has not yet been confirmed by a successful render.
 
 The next render run is `52139238397` (run 12), pending at the last check. Do not claim a render or export until its final status and artifacts are inspected.
 
@@ -132,4 +132,4 @@ Historical publication ledger and production-candidate registry are separate sou
 
 ## 10. Current launch workflow status
 
-The render workflow run `52138877062` (run 8) completed **FAILURE**: three alignment tests errored because of an incorrect test function name, and FM-003 scene import failed because Pillow could not open Oswald.ttf; no MP4 artifact was created. The test references were corrected and font readability validation was added in commit `f9cbd77a6d57b5d6006cf161c35adde8f883e80a`. The retry is run `52139238397` (run 12), pending at the last check. No successful render or MP4 artifact is claimed.
+The render workflow run `52138877062` (run 8) completed **FAILURE**: three alignment tests errored because of an incorrect test function name, and FM-003 scene import failed because Pillow could not open Oswald.ttf; no MP4 artifact was created. The alignment test references were corrected. The font asset was replaced with a pinned static Oswald Bold file (the scenes request Bold only), and setup now validates both fonts with Pillow while explicitly passing the font directory. Retry run `52139238397` (run 12) was cancelled before a job started when a newer commit superseded its pending concurrency slot. Latest retry run `52139482786` (run 15) is pending with no job assigned at the last check. No successful render or MP4 artifact is claimed.
