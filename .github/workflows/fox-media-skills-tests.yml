@@ -1,0 +1,37 @@
+name: FOX MEDIA Skills validation
+
+on:
+  pull_request:
+    paths:
+      - ".claude/skills/**"
+      - "tools/package_claude_skills.py"
+      - "tools/test_package_claude_skills.py"
+      - ".github/workflows/fox-media-skills-tests.yml"
+  push:
+    branches:
+      - "fox-media/skills-design-context-2026-12-20"
+
+permissions:
+  contents: read
+
+jobs:
+  skills-validation:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Validate Skills and run package tests
+        run: |
+          python -m unittest tools.test_package_claude_skills -v
+          python tools/package_claude_skills.py --validate
+      - name: Build import ZIP
+        run: python tools/package_claude_skills.py --output dist/fox-media-skills.zip
+      - name: Upload import ZIP
+        uses: actions/upload-artifact@v4
+        with:
+          name: fox-media-skills
+          path: dist/fox-media-skills.zip
+          if-no-files-found: error
+          retention-days: 30
