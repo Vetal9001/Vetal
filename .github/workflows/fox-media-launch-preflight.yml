@@ -4,6 +4,10 @@ on:
   pull_request:
     paths:
       - "docs/FOX_MEDIA_LAUNCH_READINESS_2026-12-28.md"
+      - "fox-media-pipeline/registry.csv"
+      - "fox-media-pipeline/publication_ledger.csv"
+      - "fox-media-pipeline/channel_identity.json"
+      - "docs/FOX_MEDIA_PUBLICATION_RECONCILIATION_2026-12-27.md"
       - "tools/fox_media_launch_preflight.py"
       - "tools/test_fox_media_launch_preflight.py"
       - ".github/workflows/fox-media-launch-preflight.yml"
