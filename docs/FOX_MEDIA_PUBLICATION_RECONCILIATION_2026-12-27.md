@@ -29,19 +29,19 @@ This is a retrospective owner attestation, not a contemporaneous approval event 
 
 ## 3. Known published upload
 
-One previously supplied public video URL is identified:
+One previously supplied video URL is known, but its membership in this connected channel is not independently cross-verified:
 
 - **He Left Without His Coat**
 - `https://youtube.com/shorts/pflysZlGzEc`
 - Video ID: `pflysZlGzEc`
 
-It is recorded in `fox-media-pipeline/publication_ledger.csv`. The ID is not mapped to FM-001, FM-002 or FM-003 because the evidence does not establish that relationship.
+It is recorded as an owner-supplied URL in `fox-media-pipeline/publication_ledger.csv`. The ID is not counted as one of the channel's six public uploads until the channel upload list confirms membership, and it is not mapped to FM-001, FM-002 or FM-003.
 
 ## 4. Incomplete upload enumeration
 
 The connected channel metadata reports six public videos, but the full upload list could not be retrieved in this pass: the vidIQ upload-list operation requires 5 credits and the connected account currently has zero. No paid call, plan change, or credit purchase was made.
 
-Therefore the inventory is explicitly marked **PARTIAL**: one known URL and five public uploads whose IDs/titles/date stamps remain to be enumerated. Do not invent their identities or silently treat production-script IDs as YouTube video IDs.
+Therefore the inventory is explicitly marked **PARTIAL**: one owner-supplied URL not yet cross-verified against the channel, and all six public upload IDs/titles/date stamps remain to be enumerated. Do not invent their identities or silently treat production-script IDs as YouTube video IDs.
 
 ## 5. Production registry is separate from historical publication ledger
 
