@@ -1,0 +1,81 @@
+{
+  "id": "FM-007B",
+  "series": "DARK TRACE",
+  "title": "The Star That Went Silent",
+  "version": "opening B, 30-second NOCT daily draft 2026-12-27",
+  "language": "en",
+  "voice": "am_michael:0.6+am_fenrir:0.4",
+  "speed": 1.0,
+  "header": "DARK TRACE · FILE 07",
+  "gap": 0.42,
+  "lead": 0.35,
+  "tail": 1.6,
+  "scenes": [
+    {
+      "key": "THE SIGNAL",
+      "text": "Astronomers caught one signal from a star next door. Then it was gone."
+    },
+    {
+      "key": "FILE 07",
+      "text": "File 07."
+    },
+    {
+      "key": "THE MAP",
+      "text": "At first it matched nothing. That spot on the map was empty."
+    },
+    {
+      "key": "IT MOVED",
+      "text": "Then one astronomer checked: had the star moved? It had."
+    },
+    {
+      "key": "THE MATCH",
+      "text": "Follow its path, and the signal lands right on it."
+    },
+    {
+      "key": "A CALM STAR",
+      "text": "But this star is calm. It almost never flares."
+    },
+    {
+      "key": "THREE ANSWERS",
+      "text": "A rare burst? The planet we know, too close? Or a giant planet nobody has seen?"
+    },
+    {
+      "key": "MY READ",
+      "text": "My read: a planet. I could be wrong."
+    },
+    {
+      "key": "THE TEST",
+      "text": "If it's the planet we know, the signal returns every eleven days."
+    },
+    {
+      "key": "OPEN FILE",
+      "text": "File stays open. Your verdict?"
+    }
+  ],
+  "post": {
+    "youtube_title": "Why Did This Star Go Silent?",
+    "tiktok_caption": "One signal. One star. Then nothing. File 07. Which file next? #space #astronomy #truestory",
+    "pinned_comment": "Burst, known planet, or a planet nobody has seen? Your verdict."
+  },
+  "sources": [
+    {
+      "name": "ASTRON, 16.12.2026",
+      "url": "https://www.astron.nl/unexpected-radio-signal-from-one-of-our-nearest-planet-hosting-stars"
+    },
+    {
+      "name": "A&A paper",
+      "url": "https://www.aanda.org/10.1051/0004-6361/202662585"
+    },
+    {
+      "name": "Space.com, 18.12.2026 (recorded 11.12.2020)",
+      "url": "https://www.space.com/astronomy/exoplanets/mystery-radio-signal-from-nearby-star-could-be-coming-from-a-hidden-planet"
+    }
+  ],
+  "production_notes": [
+    "Text shortened from the owner-approved bank text of 25.12.2026 (episodes/bank/star/SCENARIO.md in FOX CONTROL).",
+    "On-screen caption RECORDED DECEMBER 2020 is mandatory in the opening frames.",
+    "Scientists consider the signal natural; no alien wording or imagery.",
+    "Scene 8 (MY READ) and scene 10 (OPEN FILE) are slots for the reusable NOCT 3D shots from FOX CONTROL; the ink frames here are stand-ins.",
+    "Publication needs the owner's separate yes for the exact final file."
+  ]
+}

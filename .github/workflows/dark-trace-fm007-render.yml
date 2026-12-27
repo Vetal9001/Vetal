@@ -1,0 +1,83 @@
+name: DARK TRACE — FM-007 two-hook trial
+
+on:
+  push:
+    branches:
+      - fox-media/noct-daily-fm007-2026-12-27
+    paths:
+      - "fox-media-pipeline/scripts/FM-007A.json"
+      - "fox-media-pipeline/scripts/FM-007B.json"
+      - "fox-media-pipeline/pipeline/**"
+      - ".github/workflows/dark-trace-fm007-render.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: dark-trace-fm007-render
+  cancel-in-progress: true
+
+jobs:
+  render:
+    runs-on: ubuntu-latest
+    timeout-minutes: 55
+    env:
+      FOX_MEDIA_FONTS: ${{ github.workspace }}/fox-media-pipeline/pipeline/fonts
+      KOKORO_DIR: /tmp/kokoro
+      GEO_DIR: /tmp/geo
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Provision free renderer dependencies
+        working-directory: fox-media-pipeline/pipeline
+        run: bash setup.sh
+      - name: Verify render inputs
+        run: |
+          test -s /tmp/kokoro/kokoro-v1.0.onnx
+          test -s /tmp/kokoro/voices-v1.0.bin
+          python -c "import numpy, PIL, onnxruntime, kokoro_onnx, pocketsphinx"
+      - name: Render both hooks
+        working-directory: fox-media-pipeline/pipeline
+        run: |
+          set -e
+          for V in FM-007A FM-007B; do
+            OUT=../../artifacts/$V
+            mkdir -p $OUT
+            python fox_ink_render.py ../scripts/$V.json fm007_scenes $OUT --model /tmp/kokoro/kokoro-v1.0.onnx --voices /tmp/kokoro/voices-v1.0.bin --workers 2
+            python fox_qc.py $OUT/$V.mp4 > $OUT/${V}_qc.json || true
+          done
+      - name: Build small review files
+        run: |
+          set -e
+          R=fox-media-pipeline/review/FM-007
+          mkdir -p $R
+          for V in FM-007A FM-007B; do
+            A=artifacts/$V
+            ffmpeg -hide_banner -loglevel error -y -i $A/$V.mp4 -vf "fps=1/2.5,scale=270:-1,tile=4x4" -frames:v 1 $R/${V}_contact.jpg
+            ffmpeg -hide_banner -loglevel error -y -i $A/$V.mp4 -vf "scale=540:-2,fps=30" -c:v libx264 -crf 30 -preset veryfast -c:a aac -b:a 96k $R/${V}_540p.mp4
+            for T in 0.3 1.5 3; do
+              ffmpeg -hide_banner -loglevel error -y -ss $T -i $A/$V.mp4 -frames:v 1 -vf "scale=540:-1" $R/${V}_t${T}.jpg
+            done
+            cp $A/${V}_qc.json $R/ 2>/dev/null || true
+            cp $A/*.srt $R/ 2>/dev/null || true
+            ffprobe -v error -show_entries format=duration -of csv=p=0 $A/$V.mp4 > $R/${V}_duration.txt
+          done
+          ls -la $R
+      - name: Commit review files to the branch
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898299+github-actions[bot]@users.noreply.github.com"
+          git add fox-media-pipeline/review/FM-007
+          git commit -m "FM-007 review files from run ${{ github.run_number }}" || exit 0
+          git push
+      - name: Upload full-size package
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: dark-trace-fm007-${{ github.run_number }}
+          path: artifacts/
+          if-no-files-found: warn
+          retention-days: 7

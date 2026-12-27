@@ -186,11 +186,12 @@ def main():
     a = ap.parse_args()
     S = json.load(open(a.script, encoding="utf-8"))
     vid = S["id"]; os.makedirs(a.out_dir, exist_ok=True)
+    gap = float(S.get("gap", GAP)); lead = float(S.get("lead", LEAD)); tail = float(S.get("tail", TAIL))  # optional per-script pacing
     mod = importlib.import_module(a.scenes)
 
     # 1) narration, line by line, with word timestamps from the model
     v = Voice(a.model, a.voices, S.get("voice", "am_fenrir"), S.get("speed", 0.92))
-    parts, timeline, model_wt, t = [], [], [], LEAD
+    parts, timeline, model_wt, t = [], [], [], lead
     exact = []
     for i, sc in enumerate(S["scenes"]):
         tts = sc.get("tts", sc["text"])
@@ -198,11 +199,11 @@ def main():
         d = len(au) / sr
         timeline.append({"start": t, "end": t + d})
         model_wt.append([(t + s0, t + e0) for s0, e0 in wt])
-        parts.append((t, au)); t += d + GAP
-    total = t - GAP + TAIL
+        parts.append((t, au)); t += d + gap
+    total = t - gap + tail
     for i, tm in enumerate(timeline):  # visual span: cut happens mid-gap before the line
-        tm["vis_start"] = 0.0 if i == 0 else tm["start"] - GAP * 0.55
-        tm["vis_end"] = timeline[i + 1]["start"] - GAP * 0.55 if i + 1 < len(timeline) else total
+        tm["vis_start"] = 0.0 if i == 0 else tm["start"] - gap * 0.55
+        tm["vis_end"] = timeline[i + 1]["start"] - gap * 0.55 if i + 1 < len(timeline) else total
     voice = np.zeros(int(total * sr), np.float32)
     for st, au in parts:
         i = int(st * sr); voice[i:i + len(au)] += au
