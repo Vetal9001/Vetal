@@ -66,7 +66,9 @@ def normalize(rows: list[dict[str, Any]]) -> dict[str, Any]:
         if existing is None:
             by_id[key] = row
             continue
-        merged = {**existing, **row}
+        # Newer observations update only fields they actually contain.
+        merged = dict(existing)
+        merged.update({key: value for key, value in row.items() if value is not None})
         merged["snapshots"] = sorted(
             { (s["captured_at"], s["views"]): s
               for s in existing["snapshots"] + row["snapshots"] }.values(),
