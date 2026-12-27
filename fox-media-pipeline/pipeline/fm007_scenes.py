@@ -17,15 +17,14 @@ F_STAMP = font("Oswald.ttf", 96, "Bold")
 MID = CH // 2
 
 
-def title(d, text, y, maxw=0.70):
+def title(d, text, y, maxw=0.62, size=112, fill=225):
     """Header that always fits inside the safe width, even after the camera push-in."""
-    size = 112
     while size > 60:
         f = font("Oswald.ttf", size, "Bold")
         if d.textlength(text, font=f) <= CW * maxw:
             break
         size -= 6
-    d.text((CW / 2, y), text, font=f, fill=225, anchor="mm", stroke_width=2, stroke_fill=10)
+    d.text((CW / 2, y), text, font=f, fill=fill, anchor="mm", stroke_width=2, stroke_fill=10)
 
 
 def finish(L, cam):
@@ -83,11 +82,10 @@ def s01_signal(rng):
         pts.append((x, y - spike + jitter))
     d.line(pts, fill=228, width=7)
     d.line((110, y + 60, CW - 110, y + 60), fill=80, width=2)
-    d.text((CW / 2, MID - 760), "ONE SIGNAL", font=F_HUGE, fill=232, anchor="mm", stroke_width=3, stroke_fill=10)
-    d.text((CW / 2, MID + 190), "RECORDED DECEMBER 2020", font=F_LABEL, fill=200, anchor="mm")
-    d.text((CW / 2, MID + 270), "A STAR NEXT DOOR", font=F_SMALL, fill=150, anchor="mm")
-    sc = finish(L, ((700, MID - 120, 1.12), (700, MID - 160, 1.32)))
-    sc["stamp"] = stamp("THEN SILENCE", F_STAMP, rng); sc["stamp_xy"] = (CW / 2, MID + 420)
+    title(d, "ONE SIGNAL", 431, maxw=0.62, size=160, fill=232)
+    d.text((CW / 2, 1600), "RECORDED DECEMBER 2020", font=F_LABEL, fill=200, anchor="mm")
+    sc = finish(L, ((650, MID - 120, 1.10), (650, MID - 150, 1.22)))
+    sc["stamp"] = stamp("THEN SILENCE", F_STAMP, rng); sc["stamp_xy"] = (CW / 2, 1262)
     return sc
 
 
@@ -96,18 +94,18 @@ def s02_file(rng):
     L = paper(SZ, rng, base=176); d = ImageDraw.Draw(L)
     d.polygon([(150, 520), (560, 520), (620, 610), (CW - 150, 610), (CW - 150, 1820), (150, 1820)], fill=150, outline=40)
     d.rectangle((150, 610, CW - 150, 1820), outline=40, width=8)
-    d.text((CW / 2, 900), "CASE FILE", font=F_LABEL, fill=40, anchor="mm")
-    d.text((CW / 2, 1110), "07", font=F_HUGE, fill=28, anchor="mm")
-    d.text((CW / 2, 1330), "THE STAR THAT WENT SILENT", font=F_SMALL, fill=45, anchor="mm")
+    d.text((CW / 2, 820), "CASE FILE", font=F_LABEL, fill=40, anchor="mm")
+    d.text((CW / 2, 1000), "07", font=F_HUGE, fill=28, anchor="mm")
+    d.text((CW / 2, 1180), "THE STAR THAT WENT SILENT", font=F_SMALL, fill=45, anchor="mm")
     sc = finish(L, ((650, 1150, 1.0), (650, 1130, 1.14)))
-    sc["stamp"] = stamp("OPEN", F_STAMP, rng, angle=-10); sc["stamp_xy"] = (930, 1500)
+    sc["stamp"] = stamp("OPEN", F_STAMP, rng, angle=-10); sc["stamp_xy"] = (CW / 2, 1340)
     return sc
 
 
 # 3 — star chart, the signal sits on an empty point
 def s03_map(rng):
     L, d = sky(rng, 18, 140)
-    grid(d, 150, 520, CW - 150, 1720, 150)
+    grid(d, 150, 650, CW - 150, 1720, 150)
     for _ in range(18):
         x, y = rng.integers(200, CW - 200), rng.integers(560, 1680)
         if abs(x - 650) < 160 and abs(y - 1100) < 160:
@@ -117,9 +115,9 @@ def s03_map(rng):
         t0, t1 = np.radians(a), np.radians(a + 11)
         d.arc((530, 980, 770, 1220), a, a + 11, fill=230, width=6)
     d.line((650, 1050, 650, 1150), fill=230, width=3); d.line((600, 1100, 700, 1100), fill=230, width=3)
-    title(d, "WHERE IT CAME FROM", 400)
+    title(d, "WHERE IT CAME FROM", 540)
     sc = finish(L, ((650, 1100, 1.0), (650, 1100, 1.25)))
-    sc["stamp"] = stamp("NO SOURCE", F_STAMP, rng, angle=-6); sc["stamp_xy"] = (650, 1420)
+    sc["stamp"] = stamp("NO SOURCE", F_STAMP, rng, angle=-6); sc["stamp_xy"] = (650, 1290)
     return sc
 
 
@@ -130,29 +128,29 @@ def path_pts():
 
 def s04_moved(rng):
     L, d = sky(rng, 18, 140)
-    grid(d, 150, 520, CW - 150, 1720, 150, fill=58)
+    grid(d, 150, 700, CW - 150, 1720, 150, fill=58)
     pts = path_pts()
     for k, (x, y) in enumerate(pts[:-1]):
         r = 6 + k
         d.ellipse((x - r, y - r, x + r, y + r), fill=int(90 + k * 10))
     x, y = pts[-1]; star(d, x, y, 22)
-    d.text((pts[0][0] - 10, pts[0][1] + 70), "THEN", font=F_SMALL, fill=170, anchor="mm")
+    d.text((pts[0][0] + 30, pts[0][1] - 70), "THEN", font=F_SMALL, fill=170, anchor="mm")
     d.text((x + 120, y - 70), "NOW", font=F_SMALL, fill=210, anchor="mm")
-    title(d, "HAD THE STAR MOVED?", 400)
+    title(d, "HAD THE STAR MOVED?", 606)
     return finish(L, ((560, 1250, 1.05), (640, 1180, 1.22)))
 
 
 # 5 — follow the path: the signal lands on the star
 def s05_match(rng):
     L, d = sky(rng, 18, 140)
-    grid(d, 150, 520, CW - 150, 1720, 150, fill=58)
+    grid(d, 150, 850, CW - 150, 1720, 150, fill=58)
     pts = path_pts()
     for k, (x, y) in enumerate(pts[:-1]):
         d.ellipse((x - 4, y - 4, x + 4, y + 4), fill=120)
     x, y = pts[-1]; star(d, x, y, 22)
     d.ellipse((x - 120, y - 120, x + 120, y + 120), outline=230, width=7)
-    title(d, "FOLLOW ITS PATH", 400)
-    sc = finish(L, ((620, 1200, 1.1), (x, y + 60, 1.45)))
+    title(d, "FOLLOW ITS PATH", 736, maxw=0.55)
+    sc = finish(L, ((620, 1200, 1.1), (x, y + 60, 1.30)))
     sc["stamp"] = stamp("MATCH", F_STAMP, rng, angle=-8); sc["stamp_xy"] = (x, y + 230)
     return sc
 
@@ -160,12 +158,12 @@ def s05_match(rng):
 # 6 — a calm star: flare record almost flat
 def s06_calm(rng):
     L, d = sky(rng, 16, 120)
-    star(d, CW / 2, 820, 46)
-    d.rectangle((170, 1180, CW - 170, 1620), outline=120, width=5)
-    pts = [(x, 1560 - abs(rng.normal(0, 6))) for x in range(190, CW - 190, 8)]
+    star(d, CW / 2, 720, 46)
+    d.rectangle((170, 1060, CW - 170, 1320), outline=120, width=5)
+    pts = [(x, 1270 - abs(rng.normal(0, 6))) for x in range(190, CW - 190, 8)]
     d.line(pts, fill=215, width=5)
-    d.text((210, 1220), "FLARES", font=F_SMALL, fill=170)
-    title(d, "A CALM STAR", 400)
+    d.text((210, 1090), "FLARES", font=F_SMALL, fill=170)
+    title(d, "A CALM STAR", 391)
     return finish(L, ((650, 1050, 1.0), (650, 1000, 1.15)))
 
 
@@ -175,10 +173,10 @@ def s07_three(rng):
     d.text((CW / 2, 430), "THREE ANSWERS", font=F_TITLE, fill=28, anchor="mm")
     rows = [("A", "A RARE BURST"), ("B", "THE KNOWN PLANET, TOO CLOSE"), ("C", "A GIANT PLANET NOBODY HAS SEEN")]
     for i, (k, txt) in enumerate(rows):
-        y = 640 + i * 330
-        d.rectangle((150, y, CW - 150, y + 250), fill=200, outline=35, width=7)
-        d.text((230, y + 125), k, font=F_TITLE, fill=30, anchor="mm")
-        d.text((320, y + 125), txt, font=F_SMALL, fill=40, anchor="lm")
+        y = 600 + i * 260
+        d.rectangle((150, y, CW - 150, y + 210), fill=200, outline=35, width=7)
+        d.text((230, y + 105), k, font=F_TITLE, fill=30, anchor="mm")
+        d.text((320, y + 105), txt, font=F_SMALL, fill=40, anchor="lm")
     return finish(L, ((650, 1000, 1.0), (650, 1060, 1.12)))
 
 
@@ -195,14 +193,14 @@ def s08_my_read(rng):
 def s09_test(rng):
     L = paper(SZ, rng, base=180); d = ImageDraw.Draw(L)
     d.text((CW / 2, 430), "THE TEST", font=F_TITLE, fill=28, anchor="mm")
-    x0, y0, s = 190, 620, 132
+    x0, y0, s = 230, 620, 120
     for n in range(35):
         cx, cy = x0 + (n % 7) * s, y0 + (n // 7) * s
         d.rectangle((cx, cy, cx + s - 12, cy + s - 12), outline=60, width=3)
         d.text((cx + 16, cy + 12), str(n + 1), font=F_SMALL, fill=55)
         if n in (0, 11, 22, 33):
             d.ellipse((cx - 6, cy - 6, cx + s - 6, cy + s - 6), outline=20, width=8)
-    d.text((CW / 2, 1430), "EVERY 11 DAYS?", font=F_TITLE, fill=26, anchor="mm")
+    d.text((CW / 2, 1290), "EVERY 11 DAYS?", font=F_TITLE, fill=26, anchor="mm")
     return finish(L, ((650, 1000, 1.0), (650, 1000, 1.12)))
 
 
