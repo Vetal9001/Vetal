@@ -61,7 +61,9 @@ jobs:
             for T in 0.3 1.5 3; do
               ffmpeg -hide_banner -loglevel error -y -ss $T -i $A/$V.mp4 -frames:v 1 -vf "scale=540:-1" $R/${V}_t${T}.jpg
             done
+            ffmpeg -hide_banner -loglevel error -y -i $A/$V.mp4 -c:v libx264 -crf 20 -preset medium -pix_fmt yuv420p -c:a aac -b:a 192k -movflags +faststart $R/${V}_1080.mp4
             cp $A/${V}_qc.json $R/ 2>/dev/null || true
+            cp $A/*timeline*.json $R/ 2>/dev/null || true
             cp $A/*.srt $R/ 2>/dev/null || true
             ffprobe -v error -show_entries format=duration -of csv=p=0 $A/$V.mp4 > $R/${V}_duration.txt
           done

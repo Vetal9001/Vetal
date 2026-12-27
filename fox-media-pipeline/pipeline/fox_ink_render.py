@@ -30,7 +30,7 @@ def ease(u):
 
 
 # ------------------------------------------------------------------ audio
-def sound_bed(total, sr, cuts, extra_hits, typing, atmo=None):
+def sound_bed(total, sr, cuts, extra_hits, typing, atmo=None, voice=None):
     atmo = atmo or {}
     n = int(total * sr); t = np.arange(n) / sr
     rng = np.random.default_rng(3)
@@ -78,6 +78,11 @@ def sound_bed(total, sr, cuts, extra_hits, typing, atmo=None):
         r = int(0.06 * sr); ramp[max(0, i0 - r):i0] = np.linspace(1, 0.04, i0 - max(0, i0 - r))
         ramp[i1:i1 + r] = np.linspace(0.04, 1, len(ramp[i1:i1 + r]))
         fade = fade * ramp
+    if voice is not None and atmo.get("duck"):  # keep the voice clean: bed drops under speech
+        env = np.abs(voice[:n]) if len(voice) >= n else np.pad(np.abs(voice), (0, n - len(voice)))
+        k = int(0.12 * sr); env = np.convolve(env, np.ones(k) / k, mode="same")
+        env = np.clip(env / (env.max() + 1e-9) * 6, 0, 1)
+        fade = fade * (1 - float(atmo["duck"]) * env)
     return bed * fade
 
 
@@ -241,6 +246,19 @@ def main():
     voice = np.zeros(int(total * sr), np.float32)
     for st, au in parts:
         i = int(st * sr); voice[i:i + len(au)] += au
+    if S.get("studio_voice"):  # clean "studio" chain: rumble cut, less mud, presence, gentle compression, de-ess
+        tmpv = os.path.join(a.out_dir, "_voice_raw.wav")
+        with wave.open(tmpv, "wb") as w:
+            w.setnchannels(1); w.setsampwidth(2); w.setframerate(sr); w.writeframes((np.clip(voice, -1, 1) * 32767).astype(np.int16).tobytes())
+        chain = ("highpass=f=75,equalizer=f=250:t=q:w=1:g=-2.5,equalizer=f=3200:t=q:w=1.2:g=2.5,"
+                 "equalizer=f=9000:t=q:w=1:g=1.5,deesser=i=0.4,acompressor=threshold=-22dB:ratio=3:attack=4:release=90:makeup=2.5,"
+                 "alimiter=limit=0.89")
+        raw = subprocess.run(["ffmpeg", "-v", "error", "-i", tmpv, "-af", chain, "-ar", str(sr), "-ac", "1", "-f", "s16le", "-"],
+                             capture_output=True).stdout
+        pv = np.frombuffer(raw, np.int16).astype(np.float32) / 32767
+        if len(pv) > len(voice) // 2:
+            voice = np.pad(pv, (0, max(0, len(voice) - len(pv))))[:len(voice)]
+        os.remove(tmpv)
     cuts = [tm["vis_start"] for tm in timeline[1:]]
     stamp_hits = [timeline[i]["start"] + (timeline[i]["end"] - timeline[i]["start"]) * f for i, f in S.get("stamp_hits", [])]
     typing = []
@@ -250,12 +268,12 @@ def main():
     A = S.get("atmo", {})
     at_line = lambda i, f: timeline[i]["start"] + (timeline[i]["end"] - timeline[i]["start"]) * f
     atmo = {"drone": A.get("drone", 0.035), "static": A.get("static", 0), "cold_open": A.get("cold_open", False),
-            "beeps": [at_line(i, f) for i, f in A.get("beeps", [])],
+            "beeps": [at_line(i, f) for i, f in A.get("beeps", [])] + list(A.get("beep_times", [])), "duck": A.get("duck", 0),
             "swells": [(at_line(i, f), d) for i, f, d in A.get("swells", [])],
             "silences": [(timeline[i]["end"], d) for i, d in A.get("silence_after_line", [])]}
     quiet = [timeline[i]["end"] for i, _ in A.get("silence_after_line", [])]
     cuts = [c for c in cuts if not any(0 <= c - q <= 1.2 for q in quiet)]  # no boom inside a silence
-    mix = np.clip(voice + sound_bed(total, sr, cuts, stamp_hits, typing, atmo), -1, 1)
+    mix = np.clip(voice + sound_bed(total, sr, cuts, stamp_hits, typing, atmo, voice), -1, 1)
     tmp = os.path.join(a.out_dir, "_tmp"); os.makedirs(tmp, exist_ok=True)
     with wave.open(f"{tmp}/mix.wav", "wb") as w:
         w.setnchannels(1); w.setsampwidth(2); w.setframerate(sr); w.writeframes((mix * 32767).astype(np.int16).tobytes())

@@ -8,7 +8,7 @@
   "speed": 1.06,
   "header": "DARK TRACE / FILE 07",
   "gap": 0.42,
-  "lead": 0.35,
+  "lead": 0.9,
   "tail": 1.6,
   "scenes": [
     {
@@ -81,13 +81,11 @@
   "style": "oneclue",
   "atmo": {
     "cold_open": true,
-    "drone": 0.05,
-    "static": 0.01,
-    "beeps": [
-      [
-        0,
-        0.5
-      ]
+    "drone": 0.03,
+    "static": 0,
+    "duck": 0.85,
+    "beep_times": [
+      0.12
     ],
     "silence_after_line": [
       [
@@ -102,5 +100,6 @@
         1.5
       ]
     ]
-  }
+  },
+  "studio_voice": true
 }
