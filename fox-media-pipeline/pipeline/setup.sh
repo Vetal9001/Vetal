@@ -18,7 +18,7 @@ if command -v apt-get >/dev/null 2>&1; then
     exit 1
   fi
   $APT update
-  $APT install -y --no-install-recommends ffmpeg curl ca-certificates
+  $APT install -y --no-install-recommends ffmpeg curl ca-certificates espeak-ng
 fi
 
 python3 -m pip install --upgrade pip
@@ -52,6 +52,7 @@ test -s "$FONTS_DIR/SpecialElite-Regular.ttf"
 test -s "$FONTS_DIR/Oswald.ttf"
 command -v ffmpeg >/dev/null
 command -v ffprobe >/dev/null
+command -v espeak-ng >/dev/null
 
 export FOX_MEDIA_FONTS="$FONTS_DIR"
 echo "FOX MEDIA render environment provisioned."
