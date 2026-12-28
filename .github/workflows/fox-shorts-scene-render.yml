@@ -7,6 +7,13 @@ on:
       - "fox-media-pipeline/blender/**"
       - "fox-media-pipeline/character/noct/**"
       - ".github/workflows/fox-shorts-scene-render.yml"
+  pull_request:
+    branches:
+      - "fox-media/shorts-shot-builder-2026-12-28"
+    paths:
+      - "fox-media-pipeline/blender/**"
+      - "fox-media-pipeline/character/noct/**"
+      - ".github/workflows/fox-shorts-scene-render.yml"
   workflow_dispatch:
 jobs:
   render-native-noct-shot:
