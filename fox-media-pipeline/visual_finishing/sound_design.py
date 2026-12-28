@@ -39,8 +39,13 @@ def validate_manifest(m: dict) -> None:
         if role == "voice":
             voices += 1
         path = track.get("path")
-        if not isinstance(path, str) or not path.strip() or Path(path).is_absolute():
-            raise SoundDesignError(f"track {i} path must be a non-empty relative path")
+        if (
+            not isinstance(path, str)
+            or not path.strip()
+            or Path(path).is_absolute()
+            or ".." in Path(path).parts
+        ):
+            raise SoundDesignError(f"track {i} path must be a safe relative path inside the job directory")
         start = track.get("start_ms", 0)
         gain = track.get("gain_db", 0)
         if not isinstance(start, int) or isinstance(start, bool) or start < 0:
@@ -67,12 +72,9 @@ def build_command(ffmpeg: str, manifest: dict, root: Path, output: Path) -> list
             raise SoundDesignError(f"audio asset not found: {track['path']}")
         cmd += ["-i", str(path)]
 
-    voice_index = next(i for i, t in enumerate(tracks) if t["role"] == "voice")
     filters = []
-    labels = {}
     beds = []
     for i, track in enumerate(tracks):
-        label = f"a{i}"
         delay = track.get("start_ms", 0)
         gain = track.get("gain_db", 0)
         chain = f"[{i}:a]aresample=48000,adelay={delay}|{delay},volume={gain}dB"
