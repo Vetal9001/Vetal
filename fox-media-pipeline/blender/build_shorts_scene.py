@@ -99,7 +99,15 @@ def main():
     frames_dir.mkdir(parents=True, exist_ok=True)
 
     scene = bpy.context.scene
-    scene.render.engine = "BLENDER_EEVEE_NEXT"
+    # Blender 5.0 renamed the EEVEE identifier back to BLENDER_EEVEE.
+    # Detect the installed enum instead of hard-coding a version-specific value.
+    engine_ids = {item.identifier for item in scene.render.bl_rna.properties["engine"].enum_items}
+    for engine_id in ("BLENDER_EEVEE", "BLENDER_EEVEE_NEXT", "CYCLES"):
+        if engine_id in engine_ids:
+            scene.render.engine = engine_id
+            break
+    else:
+        raise RuntimeError(f"No supported render engine found: {sorted(engine_ids)}")
     scene.render.resolution_x = args.width
     scene.render.resolution_y = args.height
     scene.render.resolution_percentage = args.preview_percent
