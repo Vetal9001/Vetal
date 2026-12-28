@@ -1,0 +1,103 @@
+{
+ "indexes": [
+  {
+   "indexed": false,
+   "oldRows": 0,
+   "calls": 12,
+   "read": 15,
+   "error": null
+  },
+  {
+   "indexed": false,
+   "oldRows": 1000,
+   "calls": 12,
+   "read": 4011,
+   "error": null
+  },
+  {
+   "indexed": false,
+   "oldRows": 2000,
+   "calls": 12,
+   "read": 8011,
+   "error": null
+  },
+  {
+   "indexed": true,
+   "oldRows": 0,
+   "calls": 12,
+   "read": 16,
+   "error": null
+  },
+  {
+   "indexed": true,
+   "oldRows": 1000,
+   "calls": 12,
+   "read": 16,
+   "error": null
+  },
+  {
+   "indexed": true,
+   "oldRows": 2000,
+   "calls": 12,
+   "read": 16,
+   "error": null
+  }
+ ],
+ "publish": [
+  {
+   "calls": 28,
+   "refused": 0,
+   "read": 63,
+   "written": 28,
+   "error": null
+  },
+  {
+   "calls": 28,
+   "refused": 0,
+   "read": 71,
+   "written": 28,
+   "error": null
+  },
+  {
+   "calls": 20,
+   "refused": 0,
+   "read": 53,
+   "written": 14,
+   "error": null
+  },
+  {
+   "calls": 12,
+   "refused": 0,
+   "read": 29,
+   "written": 0,
+   "error": null
+  }
+ ],
+ "after": {
+  "drafts": [
+   {
+    "status": "PUBLISHED",
+    "n": 5
+   }
+  ],
+  "outbox": [
+   {
+    "class": "ONCE",
+    "status": "SENT",
+    "n": 5
+   }
+  ],
+  "stub": [
+   {
+    "chat": "",
+    "n": 4
+   },
+   {
+    "chat": "CHANNEL",
+    "n": 5
+   }
+  ],
+  "inbox": [],
+  "chain": true
+ }
+}

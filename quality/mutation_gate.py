@@ -28,6 +28,10 @@ MUTANTS = [
     ("base gate missing accepted by the script", S, 'echo "RELEASE GATE: BLOCKED (the base branch has no gate to confirm against)"; rc=1', 'true'),
 
     ("PR may change trusted CI files", "quality/base_gate.py", 'if p.startswith(".github/"):', 'if False:'),
+    ("rename hides a removed trusted file", B, 'git diff -z --no-renames', 'git diff -z'),
+    ("file list quoted by git", B, 'git diff -z --no-renames', 'git diff --no-renames'),
+    ("test redirection files accepted", "quality/base_gate.py", 'if name == ".npmrc" or', 'if False and'),
+    ("base workflow fetches from a wrong host", B, 'https://github.com/${HEAD_REPO}.git', 'https://${HEAD_REPO}.git'),
     ("wrong PR head SHA accepted", "quality/base_gate.py", 'and r.get("head_sha") == head_sha', 'and True'),
     ("failed tests job accepted", "quality/base_gate.py", 'if job.get("conclusion") != "success":', 'if False:'),
     ("wrong workflow file accepted", "quality/base_gate.py", 'and _workflow_path(r) == TEST_WORKFLOW_PATH', 'and True'),

@@ -87,16 +87,16 @@
    "severity": "P2",
    "title": "Real D1 test",
    "initial_state": "OPEN",
-   "final_state": "BLOCKED_OWNER_APPROVAL",
+   "final_state": "FIXED_NOT_VERIFIED",
    "commit_sha": [
     "553d8fc"
    ],
    "test_ids": [],
    "ci_run_id": "51160092114",
    "evidence_paths": [
-    "audit/FOX-MASTER-QUALITY-001/CLOSURE/D1_TEST_PROTOCOL.md"
+    "audit/FOX-MASTER-QUALITY-001/R5.3/real-d1/"
    ],
-   "remaining_risks": "Real D1 behaviour (transactions, rows_read, limits) is still untested."
+   "remaining_risks": "Real D1 test run once by the executor; load above the tested values and recovery after a killed process are untested. Independent check pending."
   },
   {
    "id": "FQ-06",
@@ -139,14 +139,14 @@
    "severity": "P1",
    "title": "Publication registry empty",
    "initial_state": "OPEN",
-   "final_state": "OPEN",
+   "final_state": "FIXED_NOT_VERIFIED",
    "commit_sha": [],
    "test_ids": [],
    "ci_run_id": "51160092114",
    "evidence_paths": [
-    "audit/FOX-MASTER-QUALITY-001/evidence/logs/watchdog-min.log"
+    "audit/FOX-MASTER-QUALITY-001/R5.3/PUBLICATION_REGISTRY.md"
    ],
-   "remaining_risks": "No publication records exist."
+   "remaining_risks": "Retroactive records; approval chain and file hashes at send time were not captured; no automatic recording of future publications."
   },
   {
    "id": "QB-03",
@@ -174,14 +174,14 @@
    "severity": "P1",
    "title": "Default branch not protected",
    "initial_state": "OPEN",
-   "final_state": "BLOCKED_OWNER_APPROVAL",
+   "final_state": "FIXED_NOT_VERIFIED",
    "commit_sha": [],
    "test_ids": [],
    "ci_run_id": "51160092114",
    "evidence_paths": [
     "audit/FOX-MASTER-QUALITY-001/CLOSURE/PRIMARY_EVIDENCE_INDEX.md"
    ],
-   "remaining_risks": "Repository setting; only the owner changes it."
+   "remaining_risks": "Ruleset protect-master (owner, 23.12): PR required, no deletion or force push; checked via GitHub API. No required status checks yet, so a failing gate does not block a merge."
   },
   {
    "id": "QB-05",
@@ -192,15 +192,17 @@
    "commit_sha": [],
    "test_ids": [],
    "ci_run_id": "51160092114",
-   "evidence_paths": [],
-   "remaining_risks": "Production line, watchdog, radar and architecture exist only in project files; the repository is public."
+   "evidence_paths": [
+    "audit/FOX-MASTER-QUALITY-001/R5.3/CODE_INVENTORY.md"
+   ],
+   "remaining_risks": "Inventoried: 183 code files in project files, 12 byte-identical in git. Publishing them into the public repository needs owner approval."
   },
   {
    "id": "NF-01",
    "severity": "P2",
    "title": "One cron invocation can exceed 50 D1 query calls (Workers Free limit)",
    "initial_state": "OPEN",
-   "final_state": "OPEN",
+   "final_state": "FIXED_NOT_VERIFIED",
    "commit_sha": [
     "fbf4869"
    ],
@@ -209,9 +211,9 @@
    ],
    "ci_run_id": "51207895704",
    "evidence_paths": [
-    "audit/FOX-MASTER-QUALITY-001/R5.1/D1_QUERY_COUNTER_REPORT.md"
+    "audit/FOX-MASTER-QUALITY-001/R5.3/R5.3_REPORT.md"
    ],
-   "remaining_risks": "Counted in emulation (a batch is one call): idle 12, publishing 5 drafts 52, backlog of 20 updates 134. The earlier figure 87 counted batch statements and was wrong. Real D1 not run. Desk code not changed."
+   "remaining_risks": "Hard ceiling 45 calls (R5.2) plus a reserve of 8 before new work (R5.3). Heavy backlog in emulation: at most 36 calls, nothing refused. Real D1 not run."
   },
   {
    "id": "FQ-07",
@@ -231,7 +233,7 @@
    "evidence_paths": [
     "audit/FOX-MASTER-QUALITY-001/R5.1/GATE_LIMITS.md"
    ],
-   "remaining_risks": "Default branch is unprotected, so the gate is advisory. Under pull_request the change runs its own workflow file; release-gate-base.yml works only once on the default branch."
+   "remaining_risks": "R5.3 fixed: moved/non-ASCII trusted files unseen, npmrc and friends unprotected, broken fetch URL. Default-branch gate not installed; master unprotected. Code under test runs inside the tests job and could falsify it."
   }
  ]
 }

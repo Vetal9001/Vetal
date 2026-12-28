@@ -19,6 +19,8 @@ export function withD1Budget(db, { limit = D1_QUERY_BUDGET, counter = null } = {
     errors: 0,
     refused: 0,
     get total() { return this.single + this.batch; },
+    limit,
+    get remaining() { return this.limit - this.total; },
   };
 
   const call = async (kind, fn, statementCount = 0) => {
