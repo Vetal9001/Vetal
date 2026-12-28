@@ -27,11 +27,12 @@ jobs:
       - name: Render vertical Shorts scene from native NOCT scene
         run: |
           mkdir -p build/fox-shorts
-          blender --background build/noct/NOCT_BLOCKOUT_RIG_v0.blend --python fox-media-pipeline/blender/build_shorts_scene.py -- --output build/fox-shorts --frames 144 --fps 60 --preview-percent 50
+          blender --background build/noct/NOCT_BLOCKOUT_RIG_v0.blend --python fox-media-pipeline/blender/build_shorts_scene.py -- --output build/fox-shorts --frames 144 --fps 60 --preview-percent 100
       - name: Verify scene manifest and rendered frames
         run: |
           python3 - <<'PY'
           import json
+          import struct
           from pathlib import Path
           p = Path("build/fox-shorts/shot_manifest.json")
           data = json.loads(p.read_text())
@@ -41,7 +42,13 @@ jobs:
           assert data["frames_rendered"] == 144
           assert data["fps"] == 60
           assert data["resolution"] == [1080, 1920]
-          assert len(list(Path("build/fox-shorts/frames").glob("frame_*.png"))) == 144
+          assert data["preview_percent"] == 100
+          frames = sorted(Path("build/fox-shorts/frames").glob("frame_*.png"))
+          assert len(frames) == 144
+          with frames[0].open("rb") as image:
+              image.seek(16)
+              width, height = struct.unpack(">II", image.read(8))
+          assert (width, height) == (1080, 1920), (width, height)
           print(json.dumps(data, indent=2))
           PY
       - name: Upload editable scene, frames and proof
