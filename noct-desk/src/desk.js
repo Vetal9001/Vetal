@@ -431,6 +431,11 @@ export async function cron(c) {
   const { db, env } = c;
   const now = c.now();
   const out = {};
+  // Do not start a new cron phase when the recovery reserve is already exhausted.
+  // In particular, skip webhook setup and all D1 reads/writes when fewer than eight calls remain.
+  if (c.d1Budget && c.d1Budget.remaining < D1_RESERVE) {
+    return { deferred: 'd1_reserve', d1Remaining: c.d1Budget.remaining, d1Reserve: D1_RESERVE };
+  }
   // 0. setup-only webhook registration
   try { out.webhook = await ensureWebhook(c); } catch { out.webhook = 'error'; }
   // 1. inbox sweep (lost waitUntil, retries, expired leases)
