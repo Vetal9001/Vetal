@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - "fox-media/orchestrator-visual-finishing-noct-2026-12-27"
+      - "fox-media/shorts-shot-builder-2026-12-28"
     paths:
       - "fox-media-pipeline/character/noct/**"
       - ".github/workflows/noct-blender-asset.yml"
