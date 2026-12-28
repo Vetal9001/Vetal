@@ -1,0 +1,56 @@
+name: FOX Shorts Scene Render
+on:
+  push:
+    branches:
+      - "fox-media/shorts-shot-builder-2026-12-28"
+    paths:
+      - "fox-media-pipeline/blender/**"
+      - "fox-media-pipeline/character/noct/**"
+      - ".github/workflows/fox-shorts-scene-render.yml"
+  workflow_dispatch:
+jobs:
+  render-native-noct-shot:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Blender and headless graphics runtime
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y blender libegl1 libgl1 libx11-6
+      - name: Build original NOCT asset
+        env:
+          NOCT_OUTPUT_DIR: build/noct
+        run: |
+          mkdir -p build/noct
+          blender --background --factory-startup --python fox-media-pipeline/character/noct/build_noct.py
+      - name: Render vertical Shorts scene from native NOCT scene
+        run: |
+          mkdir -p build/fox-shorts
+          blender --background build/noct/NOCT_BLOCKOUT_RIG_v0.blend --python fox-media-pipeline/blender/build_shorts_scene.py -- --output build/fox-shorts --frames 144 --fps 60 --preview-percent 50
+      - name: Verify scene manifest and rendered frames
+        run: |
+          python3 - <<'PY'
+          import json
+          from pathlib import Path
+          p = Path("build/fox-shorts/shot_manifest.json")
+          data = json.loads(p.read_text())
+          assert data["status"] == "RENDERED_BLOCKOUT_CHARACTER"
+          assert data["character"] == "NOCT"
+          assert data["png_substitute"] is False
+          assert data["frames_rendered"] == 144
+          assert data["fps"] == 60
+          assert data["resolution"] == [1080, 1920]
+          assert len(list(Path("build/fox-shorts/frames").glob("frame_*.png"))) == 144
+          print(json.dumps(data, indent=2))
+          PY
+      - name: Upload editable scene, frames and proof
+        uses: actions/upload-artifact@v4
+        with:
+          name: fox-shorts-native-noct-scene-v0
+          path: |
+            build/fox-shorts/FOX_SHORTS_SCENE.blend
+            build/fox-shorts/frames/*.png
+            build/fox-shorts/shot_manifest.json
+          if-no-files-found: error
+          retention-days: 14
