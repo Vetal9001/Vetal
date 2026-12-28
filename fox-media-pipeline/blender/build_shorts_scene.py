@@ -48,7 +48,7 @@ def require_noct():
     if len(armatures) != 1:
         raise RuntimeError(f"Expected exactly one native NOCT armature, found {len(armatures)}")
     arm = armatures[0]
-    if arm.get("asset_name") != "NOCT" or arm.get("asset_status") != "BLOCKOUT_RIG_V0":
+    if arm.get("asset_name") != "NOCT" or not str(arm.get("asset_status", "")).startswith("BLOCKOUT_RIG_V0"):
         raise RuntimeError("Input is not the expected original NOCT blockout asset")
     bound = [o for o in bpy.data.objects if o.get("noct_part") is True]
     if len(bound) < 30:
