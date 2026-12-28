@@ -99,6 +99,7 @@ def main():
     frames_dir.mkdir(parents=True, exist_ok=True)
 
     scene = bpy.context.scene
+    # CI validation branch: exercise the native Blender render on a PR event.
     # Blender 5.0 renamed the EEVEE identifier back to BLENDER_EEVEE.
     # Detect the installed enum instead of hard-coding a version-specific value.
     engine_ids = {item.identifier for item in scene.render.bl_rna.properties["engine"].enum_items}
