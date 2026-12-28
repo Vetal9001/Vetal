@@ -52,12 +52,16 @@ jobs:
           print(json.dumps(data, indent=2))
           PY
       - name: Upload editable scene, frames and proof
+        if: always()
         uses: actions/upload-artifact@v4
         with:
           name: fox-shorts-native-noct-scene-v0
           path: |
+            build/noct/NOCT_BLOCKOUT_RIG_v0.blend
+            build/noct/noct_blockout_preview.png
+            build/noct/asset_report.json
             build/fox-shorts/FOX_SHORTS_SCENE.blend
             build/fox-shorts/frames/*.png
             build/fox-shorts/shot_manifest.json
-          if-no-files-found: error
+          if-no-files-found: warn
           retention-days: 14
