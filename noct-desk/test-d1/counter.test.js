@@ -164,7 +164,7 @@ test('measured: one harness round (the harness runs 3 per invocation) against th
 });
 
 test('at any budget, a post that reached Telegram is recorded (nothing is published and then lost)', async () => {
-  for (let limit = 8; limit <= D1_QUERY_BUDGET; limit++) {
+  for (let limit = 1; limit <= D1_QUERY_BUDGET; limit++) { // includes budgets below the 8-call reserve
     const t = await approved(2);
     const b = withD1Budget(t.db, { limit });
     try { await cron({ ...t.c, db: b.db, d1Budget: b.count }); } catch (e) { assert.ok(e instanceof D1BudgetExceeded, String(e)); }

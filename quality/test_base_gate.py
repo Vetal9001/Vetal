@@ -37,6 +37,23 @@ class ProtectedPathTests(unittest.TestCase):
             with self.subTest(path=path):
                 self.assertTrue(base_gate.is_protected_path(path))
 
+    def test_files_that_redirect_the_test_commands_are_protected(self):
+        for path in (
+            ".npmrc",
+            "noct-desk/.npmrc",
+            "node_modules/x/index.js",
+            "noct-desk/node_modules/.bin/wrangler",
+            "noct-desk/.dev.vars",
+            "noct-desk/wrangler.jsonc",
+        ):
+            with self.subTest(path=path):
+                self.assertTrue(base_gate.is_protected_path(path))
+
+    def test_workflow_fetches_the_pr_commit_from_its_own_repository_over_https(self):
+        wf = (pathlib.Path(__file__).resolve().parent.parent / ".github/workflows/release-gate-base.yml").read_text()
+        self.assertIn('git fetch --no-tags "https://github.com/${HEAD_REPO}.git" "$HEAD_SHA"', wf)
+        self.assertIn("HEAD_REPO: ${{ github.event.pull_request.head.repo.full_name }}", wf)
+
     def test_application_changes_remain_testable(self):
         for path in (
             "noct-desk/src/desk.js",
