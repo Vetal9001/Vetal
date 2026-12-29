@@ -1,0 +1,881 @@
+TAP version 13
+# Subtest: T01 forged or missing secret header -> 401, nothing stored
+ok 1 - T01 forged or missing secret header -> 401, nothing stored
+  ---
+  duration_ms: 23.983447
+  type: 'test'
+  ...
+# Subtest: T02 happy path: draft -> approve -> confirm -> one publication
+ok 2 - T02 happy path: draft -> approve -> confirm -> one publication
+  ---
+  duration_ms: 11.529062
+  type: 'test'
+  ...
+# Subtest: F1 duplicate delivery of the same update -> one draft, one preview
+ok 3 - F1 duplicate delivery of the same update -> one draft, one preview
+  ---
+  duration_ms: 4.207648
+  type: 'test'
+  ...
+# Subtest: F2 D1 write fails at intake -> 500, nothing stored; Telegram retry then succeeds
+ok 4 - F2 D1 write fails at intake -> 500, nothing stored; Telegram retry then succeeds
+  ---
+  duration_ms: 4.699702
+  type: 'test'
+  ...
+# Subtest: F3 waitUntil lost after intake -> cron processes the NEW row
+ok 5 - F3 waitUntil lost after intake -> cron processes the NEW row
+  ---
+  duration_ms: 4.740529
+  type: 'test'
+  ...
+# Subtest: F4 worker dies after claim, before batch -> lease expires, cron reprocesses once
+ok 6 - F4 worker dies after claim, before batch -> lease expires, cron reprocesses once
+  ---
+  duration_ms: 2.246117
+  type: 'test'
+  ...
+# Subtest: F5 processing batch fails -> nothing applied, RETRY, then applied exactly once
+ok 7 - F5 processing batch fails -> nothing applied, RETRY, then applied exactly once
+  ---
+  duration_ms: 2.345931
+  type: 'test'
+  ...
+# Subtest: F5b after 5 failed attempts -> DEAD and owner is told
+ok 8 - F5b after 5 failed attempts -> DEAD and owner is told
+  ---
+  duration_ms: 8.360032
+  type: 'test'
+  ...
+# Subtest: F6 SAFE message send fails (network) -> retried, delivered
+ok 9 - F6 SAFE message send fails (network) -> retried, delivered
+  ---
+  duration_ms: 7.820937
+  type: 'test'
+  ...
+# Subtest: F7 publication call dies (timeout) -> UNKNOWN after 10 min, never resent; /resolve closes it
+ok 10 - F7 publication call dies (timeout) -> UNKNOWN after 10 min, never resent; /resolve closes it
+  ---
+  duration_ms: 12.696417
+  type: 'test'
+  ...
+# Subtest: F8 429 on publication -> waits retry_after, publishes once
+ok 11 - F8 429 on publication -> waits retry_after, publishes once
+  ---
+  duration_ms: 4.860437
+  type: 'test'
+  ...
+# Subtest: F9 update lost by Telegram (never delivered) -> no publication, draft waits
+ok 12 - F9 update lost by Telegram (never delivered) -> no publication, draft waits
+  ---
+  duration_ms: 4.62371
+  type: 'test'
+  ...
+# Subtest: F10 double press on Confirm -> one publication, second gets "Already done"
+ok 13 - F10 double press on Confirm -> one publication, second gets "Already done"
+  ---
+  duration_ms: 5.549653
+  type: 'test'
+  ...
+# Subtest: F11 two concurrent processors on one update -> one applies
+ok 14 - F11 two concurrent processors on one update -> one applies
+  ---
+  duration_ms: 2.135522
+  type: 'test'
+  ...
+# Subtest: F12 inbox rows are removed after 3 days
+ok 15 - F12 inbox rows are removed after 3 days
+  ---
+  duration_ms: 5.381195
+  type: 'test'
+  ...
+# Subtest: S01 stranger DM -> rejected, no draft, raw user id not stored
+ok 16 - S01 stranger DM -> rejected, no draft, raw user id not stored
+  ---
+  duration_ms: 1.72726
+  type: 'test'
+  ...
+# Subtest: S02 non-owner presses a valid button -> no transition
+ok 17 - S02 non-owner presses a valid button -> no transition
+  ---
+  duration_ms: 5.147053
+  type: 'test'
+  ...
+# Subtest: S03 old button after Cancel -> noop
+ok 18 - S03 old button after Cancel -> noop
+  ---
+  duration_ms: 3.712807
+  type: 'test'
+  ...
+# Subtest: S04 button older than 72 h -> noop, draft EXPIRED
+ok 19 - S04 button older than 72 h -> noop, draft EXPIRED
+  ---
+  duration_ms: 3.682786
+  type: 'test'
+  ...
+# Subtest: S05 forged callback_data -> rejected
+ok 20 - S05 forged callback_data -> rejected
+  ---
+  duration_ms: 2.771545
+  type: 'test'
+  ...
+# Subtest: K01 PUBLISH_ENABLED=false -> nothing published; true -> published
+ok 21 - K01 PUBLISH_ENABLED=false -> nothing published; true -> published
+  ---
+  duration_ms: 3.408462
+  type: 'test'
+  ...
+# Subtest: K02 /pause blocks, /resume releases
+ok 22 - K02 /pause blocks, /resume releases
+  ---
+  duration_ms: 4.487769
+  type: 'test'
+  ...
+# Subtest: K03 BOT_ENABLED=false -> webhook does nothing
+ok 23 - K03 BOT_ENABLED=false -> webhook does nothing
+  ---
+  duration_ms: 0.409776
+  type: 'test'
+  ...
+# Subtest: K04 daily limit 10 -> 11th not published, desk paused, owner told
+ok 24 - K04 daily limit 10 -> 11th not published, desk paused, owner told
+  ---
+  duration_ms: 31.191326
+  type: 'test'
+  ...
+# Subtest: R01 restore rolled a published draft back to APPROVED -> /reconcile prevents a second publication
+ok 25 - R01 restore rolled a published draft back to APPROVED -> /reconcile prevents a second publication
+  ---
+  duration_ms: 4.184039
+  type: 'test'
+  ...
+# Subtest: R02 restore WITHOUT the procedure republishes (documents why step 1 + /reconcile are mandatory)
+ok 26 - R02 restore WITHOUT the procedure republishes (documents why step 1 + /reconcile are mandatory)
+  ---
+  duration_ms: 4.127544
+  type: 'test'
+  ...
+# Subtest: L01 audit chain verifies; tampering and checkpoint mismatch are detected
+ok 27 - L01 audit chain verifies; tampering and checkpoint mismatch are detected
+  ---
+  duration_ms: 6.85218
+  type: 'test'
+  ...
+# Subtest: L02 full chain rewrite is NOT detected without an external checkpoint (documented limit)
+ok 28 - L02 full chain rewrite is NOT detected without an external checkpoint (documented limit)
+  ---
+  duration_ms: 3.078037
+  type: 'test'
+  ...
+# Subtest: L03 concurrent processing of two updates -> no fork in the chain
+ok 29 - L03 concurrent processing of two updates -> no fork in the chain
+  ---
+  duration_ms: 2.971689
+  type: 'test'
+  ...
+# Subtest: L04 daily checkpoint is sent once at 00:05 UTC
+ok 30 - L04 daily checkpoint is sent once at 00:05 UTC
+  ---
+  duration_ms: 3.233385
+  type: 'test'
+  ...
+# Subtest: P01 Telegram rejects publication (400) -> FAILED, owner told, no retry
+ok 31 - P01 Telegram rejects publication (400) -> FAILED, owner told, no retry
+  ---
+  duration_ms: 5.322723
+  type: 'test'
+  ...
+# Subtest: D01 group/channel traffic stores no content
+ok 32 - D01 group/channel traffic stores no content
+  ---
+  duration_ms: 0.821121
+  type: 'test'
+  ...
+# Subtest: C01 safeEqual
+ok 33 - C01 safeEqual
+  ---
+  duration_ms: 1.027414
+  type: 'test'
+  ...
+# Subtest: U01 SETUP_MODE: forwarded channel post -> reply with user id and channel id
+ok 34 - U01 SETUP_MODE: forwarded channel post -> reply with user id and channel id
+  ---
+  duration_ms: 1.24913
+  type: 'test'
+  ...
+# Subtest: U02 SETUP_MODE off: forwarded post from owner is a normal draft, no id lookup
+ok 35 - U02 SETUP_MODE off: forwarded post from owner is a normal draft, no id lookup
+  ---
+  duration_ms: 1.807075
+  type: 'test'
+  ...
+# Subtest: U03 SETUP_MODE: cron registers webhook once when URL differs, then leaves it
+ok 36 - U03 SETUP_MODE: cron registers webhook once when URL differs, then leaves it
+  ---
+  duration_ms: 0.8994
+  type: 'test'
+  ...
+# Subtest: U04 SETUP_MODE off: cron never touches the webhook
+ok 37 - U04 SETUP_MODE off: cron never touches the webhook
+  ---
+  duration_ms: 0.545811
+  type: 'test'
+  ...
+# Subtest: U05 OWNER_USER_ID not configured -> no checkpoint/heartbeat rows queued (found live 2026-12-19)
+ok 38 - U05 OWNER_USER_ID not configured -> no checkpoint/heartbeat rows queued (found live 2026-12-19)
+  ---
+  duration_ms: 0.717321
+  type: 'test'
+  ...
+# Subtest: X01 UNKNOWN -> /resolve pending -> re-approve -> published once with version 2 (NDX-01, was stuck PUBLISHING)
+ok 39 - X01 UNKNOWN -> /resolve pending -> re-approve -> published once with version 2 (NDX-01, was stuck PUBLISHING)
+  ---
+  duration_ms: 12.903655
+  type: 'test'
+  ...
+# Subtest: X02 outbox id collision (legacy data) -> UNKNOWN + owner told, nothing sent
+ok 40 - X02 outbox id collision (legacy data) -> UNKNOWN + owner told, nothing sent
+  ---
+  duration_ms: 2.948083
+  type: 'test'
+  ...
+# Subtest: X03 orphan PUBLISHING (no publication row) -> UNKNOWN + owner told (NDX-01 guard for existing data)
+ok 41 - X03 orphan PUBLISHING (no publication row) -> UNKNOWN + owner told (NDX-01 guard for existing data)
+  ---
+  duration_ms: 4.982561
+  type: 'test'
+  ...
+# Subtest: X04 two Confirm presses processed concurrently -> one APPROVED transition, one publication
+ok 42 - X04 two Confirm presses processed concurrently -> one APPROVED transition, one publication
+  ---
+  duration_ms: 5.132349
+  type: 'test'
+  ...
+# Subtest: X05 Telegram answers publication with non-JSON (proxy 502) -> treated as unknown, never resent
+ok 43 - X05 Telegram answers publication with non-JSON (proxy 502) -> treated as unknown, never resent
+  ---
+  duration_ms: 7.649614
+  type: 'test'
+  ...
+# Subtest: X06 overlapping cron runs -> one "scheduled" audit row, one publication (NDX-02)
+ok 44 - X06 overlapping cron runs -> one "scheduled" audit row, one publication (NDX-02)
+  ---
+  duration_ms: 5.271639
+  type: 'test'
+  ...
+# Subtest: X07 preview and confirm name the target channel (NDX-06)
+ok 45 - X07 preview and confirm name the target channel (NDX-06)
+  ---
+  duration_ms: 4.486495
+  type: 'test'
+  ...
+# Subtest: X08 post accepted by Telegram but state batch fails -> proof kept, PUBLISHED by next cron, never resent (NDX-03)
+ok 46 - X08 post accepted by Telegram but state batch fails -> proof kept, PUBLISHED by next cron, never resent (NDX-03)
+  ---
+  duration_ms: 9.096832
+  type: 'test'
+  ...
+# Subtest: R2-01a PUBLISHING + outbox UNKNOWN -> draft UNKNOWN, owner told it MAY have been published, never "not sent"
+ok 47 - R2-01a PUBLISHING + outbox UNKNOWN -> draft UNKNOWN, owner told it MAY have been published, never "not sent"
+  ---
+  duration_ms: 32.319768
+  type: 'test'
+  ...
+# Subtest: R2-01b PUBLISHING + outbox FAILED (Telegram refused) -> UNKNOWN with the refusal quoted, no resend
+ok 48 - R2-01b PUBLISHING + outbox FAILED (Telegram refused) -> UNKNOWN with the refusal quoted, no resend
+  ---
+  duration_ms: 7.032928
+  type: 'test'
+  ...
+# Subtest: R2-01c PUBLISHING with no publication record at all -> wording says no send attempt is recorded (not a proof of absence)
+ok 49 - R2-01c PUBLISHING with no publication record at all -> wording says no send attempt is recorded (not a proof of absence)
+  ---
+  duration_ms: 5.30862
+  type: 'test'
+  ...
+# Subtest: R2-02 SENT + PUBLISHING, two crons interleaved -> one "published" audit, chain intact, no resend
+ok 50 - R2-02 SENT + PUBLISHING, two crons interleaved -> one "published" audit, chain intact, no resend
+  ---
+  duration_ms: 7.739097
+  type: 'test'
+  ...
+# Subtest: R2-03a collision with an existing UNKNOWN record -> no send, owner told it MAY have been published
+ok 51 - R2-03a collision with an existing UNKNOWN record -> no send, owner told it MAY have been published
+  ---
+  duration_ms: 9.227509
+  type: 'test'
+  ...
+# Subtest: R2-03b collision with an existing SENT record -> no send, owner told Telegram confirmed message N
+ok 52 - R2-03b collision with an existing SENT record -> no send, owner told Telegram confirmed message N
+  ---
+  duration_ms: 5.780091
+  type: 'test'
+  ...
+# Subtest: R2-04a Telegram confirmed, outbox SENT, recovery batch fails 6 times -> eventually PUBLISHED once, never resent
+ok 53 - R2-04a Telegram confirmed, outbox SENT, recovery batch fails 6 times -> eventually PUBLISHED once, never resent
+  ---
+  duration_ms: 16.820746
+  type: 'test'
+  ...
+# Subtest: R2-04b Telegram confirmed but even the proof write fails -> UNKNOWN after 10 min, never resent
+ok 54 - R2-04b Telegram confirmed but even the proof write fails -> UNKNOWN after 10 min, never resent
+  ---
+  duration_ms: 5.341196
+  type: 'test'
+  ...
+# Subtest: R2-06 orphan handled by two interleaved crons -> one audit row, one owner message
+ok 55 - R2-06 orphan handled by two interleaved crons -> one audit row, one owner message
+  ---
+  duration_ms: 5.838909
+  type: 'test'
+  ...
+# Subtest: R2-07 UNKNOWN sweep by two interleaved crons -> one "unknown" audit row, one owner message, no resend
+ok 56 - R2-07 UNKNOWN sweep by two interleaved crons -> one "unknown" audit row, one owner message, no resend
+  ---
+  duration_ms: 9.650454
+  type: 'test'
+  ...
+# Subtest: R2-02b SENT + PUBLISHING, other cron commits before our audit read -> still one "published" audit
+ok 57 - R2-02b SENT + PUBLISHING, other cron commits before our audit read -> still one "published" audit
+  ---
+  duration_ms: 4.317105
+  type: 'test'
+  ...
+# Subtest: R2-06b orphan, other cron commits before our audit read -> one audit row
+ok 58 - R2-06b orphan, other cron commits before our audit read -> one audit row
+  ---
+  duration_ms: 3.486097
+  type: 'test'
+  ...
+# Subtest: R2-07b UNKNOWN sweep, other cron commits before our audit read -> one "unknown" audit row, one message
+ok 59 - R2-07b UNKNOWN sweep, other cron commits before our audit read -> one "unknown" audit row, one message
+  ---
+  duration_ms: 5.218206
+  type: 'test'
+  ...
+# Subtest: R2-P1-01 old version ONCE SENT (acknowledged), current version PUBLISHING with no ONCE row -> orphan detected for the current version
+not ok 60 - R2-P1-01 old version ONCE SENT (acknowledged), current version PUBLISHING with no ONCE row -> orphan detected for the current version
+  ---
+  duration_ms: 44.182947
+  type: 'test'
+  location: '/home/user/Vetal/noct-desk/test/r3.test.js:38:1'
+  failureType: 'testCodeFailure'
+  error: |-
+    Expected values to be strictly equal:
+    + actual - expected
+    
+    + 'PUBLISHED'
+    - 'UNKNOWN'
+    
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected: 'UNKNOWN'
+  actual: 'PUBLISHED'
+  operator: 'strictEqual'
+  stack: |-
+    TestContext.<anonymous> (file:///home/user/Vetal/noct-desk/test/r3.test.js:44:10)
+    async Test.run (node:internal/test_runner/test:1054:7)
+    async startSubtestAfterBootstrap (node:internal/test_runner/harness:296:3)
+  ...
+# Subtest: R3-A[SENT] old v1 SENT + current v2 PUBLISHING without ONCE -> v2 orphan -> UNKNOWN, nothing sent, one alarm
+not ok 61 - R3-A[SENT] old v1 SENT + current v2 PUBLISHING without ONCE -> v2 orphan -> UNKNOWN, nothing sent, one alarm
+  ---
+  duration_ms: 11.601619
+  type: 'test'
+  location: '/home/user/Vetal/noct-desk/test/r3.test.js:56:3'
+  failureType: 'testCodeFailure'
+  error: |-
+    Expected values to be strictly equal:
+    + actual - expected
+    
+    + 'PUBLISHED'
+    - 'UNKNOWN'
+    
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected: 'UNKNOWN'
+  actual: 'PUBLISHED'
+  operator: 'strictEqual'
+  stack: |-
+    TestContext.<anonymous> (file:///home/user/Vetal/noct-desk/test/r3.test.js:63:12)
+    async Test.run (node:internal/test_runner/test:1054:7)
+    async Test.processPendingSubtests (node:internal/test_runner/test:744:7)
+  ...
+# Subtest: R3-B[SENT] old v1 SENT + current v2 APPROVED -> v2 published exactly once with its own message id
+ok 62 - R3-B[SENT] old v1 SENT + current v2 APPROVED -> v2 published exactly once with its own message id
+  ---
+  duration_ms: 10.944023
+  type: 'test'
+  ...
+# Subtest: R3-C[SENT] old v1 SENT + current v2 PUBLISHING with queued v2 row, desk paused then resumed -> one post (v2), correct id
+not ok 63 - R3-C[SENT] old v1 SENT + current v2 PUBLISHING with queued v2 row, desk paused then resumed -> one post (v2), correct id
+  ---
+  duration_ms: 8.840954
+  type: 'test'
+  location: '/home/user/Vetal/noct-desk/test/r3.test.js:87:3'
+  failureType: 'testCodeFailure'
+  error: |-
+    while paused: not finished with the old message id, not orphaned
+    + actual - expected
+    
+    + 'PUBLISHED'
+    - 'PUBLISHING'
+              ^
+    
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected: 'PUBLISHING'
+  actual: 'PUBLISHED'
+  operator: 'strictEqual'
+  stack: |-
+    TestContext.<anonymous> (file:///home/user/Vetal/noct-desk/test/r3.test.js:96:12)
+    async Test.run (node:internal/test_runner/test:1054:7)
+    async Test.processPendingSubtests (node:internal/test_runner/test:744:7)
+  ...
+# Subtest: R3-A[UNKNOWN] old v1 UNKNOWN + current v2 PUBLISHING without ONCE -> v2 orphan -> UNKNOWN, nothing sent, one alarm
+ok 64 - R3-A[UNKNOWN] old v1 UNKNOWN + current v2 PUBLISHING without ONCE -> v2 orphan -> UNKNOWN, nothing sent, one alarm
+  ---
+  duration_ms: 7.085564
+  type: 'test'
+  ...
+# Subtest: R3-B[UNKNOWN] old v1 UNKNOWN + current v2 APPROVED -> v2 published exactly once with its own message id
+ok 65 - R3-B[UNKNOWN] old v1 UNKNOWN + current v2 APPROVED -> v2 published exactly once with its own message id
+  ---
+  duration_ms: 16.661758
+  type: 'test'
+  ...
+# Subtest: R3-C[UNKNOWN] old v1 UNKNOWN + current v2 PUBLISHING with queued v2 row, desk paused then resumed -> one post (v2), correct id
+ok 66 - R3-C[UNKNOWN] old v1 UNKNOWN + current v2 PUBLISHING with queued v2 row, desk paused then resumed -> one post (v2), correct id
+  ---
+  duration_ms: 4.706203
+  type: 'test'
+  ...
+# Subtest: R3-A[FAILED] old v1 FAILED + current v2 PUBLISHING without ONCE -> v2 orphan -> UNKNOWN, nothing sent, one alarm
+ok 67 - R3-A[FAILED] old v1 FAILED + current v2 PUBLISHING without ONCE -> v2 orphan -> UNKNOWN, nothing sent, one alarm
+  ---
+  duration_ms: 4.382259
+  type: 'test'
+  ...
+# Subtest: R3-B[FAILED] old v1 FAILED + current v2 APPROVED -> v2 published exactly once with its own message id
+ok 68 - R3-B[FAILED] old v1 FAILED + current v2 APPROVED -> v2 published exactly once with its own message id
+  ---
+  duration_ms: 8.662327
+  type: 'test'
+  ...
+# Subtest: R3-C[FAILED] old v1 FAILED + current v2 PUBLISHING with queued v2 row, desk paused then resumed -> one post (v2), correct id
+ok 69 - R3-C[FAILED] old v1 FAILED + current v2 PUBLISHING with queued v2 row, desk paused then resumed -> one post (v2), correct id
+  ---
+  duration_ms: 6.484355
+  type: 'test'
+  ...
+# Subtest: R3-A[PENDING] old v1 PENDING + current v2 PUBLISHING without ONCE -> v2 orphan -> UNKNOWN, nothing sent, one alarm
+not ok 70 - R3-A[PENDING] old v1 PENDING + current v2 PUBLISHING without ONCE -> v2 orphan -> UNKNOWN, nothing sent, one alarm
+  ---
+  duration_ms: 3.748691
+  type: 'test'
+  location: '/home/user/Vetal/noct-desk/test/r3.test.js:56:3'
+  failureType: 'testCodeFailure'
+  error: |-
+    no send of any version
+    
+    1 !== 0
+    
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected: 0
+  actual: 1
+  operator: 'strictEqual'
+  stack: |-
+    TestContext.<anonymous> (file:///home/user/Vetal/noct-desk/test/r3.test.js:62:12)
+    async Test.run (node:internal/test_runner/test:1054:7)
+    async Test.processPendingSubtests (node:internal/test_runner/test:744:7)
+  ...
+# Subtest: R3-B[PENDING] old v1 PENDING + current v2 APPROVED -> v2 published exactly once with its own message id
+not ok 71 - R3-B[PENDING] old v1 PENDING + current v2 APPROVED -> v2 published exactly once with its own message id
+  ---
+  duration_ms: 6.089036
+  type: 'test'
+  location: '/home/user/Vetal/noct-desk/test/r3.test.js:72:3'
+  failureType: 'testCodeFailure'
+  error: |-
+    old version never sent
+    
+    1 !== 0
+    
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected: 0
+  actual: 1
+  operator: 'strictEqual'
+  stack: |-
+    TestContext.<anonymous> (file:///home/user/Vetal/noct-desk/test/r3.test.js:77:12)
+    async Test.run (node:internal/test_runner/test:1054:7)
+    async Test.processPendingSubtests (node:internal/test_runner/test:744:7)
+  ...
+# Subtest: R3-C[PENDING] old v1 PENDING + current v2 PUBLISHING with queued v2 row, desk paused then resumed -> one post (v2), correct id
+not ok 72 - R3-C[PENDING] old v1 PENDING + current v2 PUBLISHING with queued v2 row, desk paused then resumed -> one post (v2), correct id
+  ---
+  duration_ms: 5.561138
+  type: 'test'
+  location: '/home/user/Vetal/noct-desk/test/r3.test.js:87:3'
+  failureType: 'testCodeFailure'
+  error: |-
+    Expected values to be strictly equal:
+    
+    1 !== 0
+    
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected: 0
+  actual: 1
+  operator: 'strictEqual'
+  stack: |-
+    TestContext.<anonymous> (file:///home/user/Vetal/noct-desk/test/r3.test.js:100:12)
+    async Test.run (node:internal/test_runner/test:1054:7)
+    async Test.processPendingSubtests (node:internal/test_runner/test:744:7)
+  ...
+# Subtest: R3-A[SENDING] old v1 SENDING + current v2 PUBLISHING without ONCE -> v2 orphan -> UNKNOWN, nothing sent, one alarm
+not ok 73 - R3-A[SENDING] old v1 SENDING + current v2 PUBLISHING without ONCE -> v2 orphan -> UNKNOWN, nothing sent, one alarm
+  ---
+  duration_ms: 5.282067
+  type: 'test'
+  location: '/home/user/Vetal/noct-desk/test/r3.test.js:56:3'
+  failureType: 'testCodeFailure'
+  error: |-
+    Expected values to be strictly equal:
+    
+    0 !== 1
+    
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected: 1
+  actual: 0
+  operator: 'strictEqual'
+  stack: |-
+    TestContext.<anonymous> (file:///home/user/Vetal/noct-desk/test/r3.test.js:65:12)
+    async Test.run (node:internal/test_runner/test:1054:7)
+    async Test.processPendingSubtests (node:internal/test_runner/test:744:7)
+  ...
+# Subtest: R3-B[SENDING] old v1 SENDING + current v2 APPROVED -> v2 published exactly once with its own message id
+ok 74 - R3-B[SENDING] old v1 SENDING + current v2 APPROVED -> v2 published exactly once with its own message id
+  ---
+  duration_ms: 4.831648
+  type: 'test'
+  ...
+# Subtest: R3-C[SENDING] old v1 SENDING + current v2 PUBLISHING with queued v2 row, desk paused then resumed -> one post (v2), correct id
+not ok 75 - R3-C[SENDING] old v1 SENDING + current v2 PUBLISHING with queued v2 row, desk paused then resumed -> one post (v2), correct id
+  ---
+  duration_ms: 5.00011
+  type: 'test'
+  location: '/home/user/Vetal/noct-desk/test/r3.test.js:87:3'
+  failureType: 'testCodeFailure'
+  error: |-
+    while paused: not finished with the old message id, not orphaned
+    + actual - expected
+    
+    + 'UNKNOWN'
+    - 'PUBLISHING'
+    
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected: 'PUBLISHING'
+  actual: 'UNKNOWN'
+  operator: 'strictEqual'
+  stack: |-
+    TestContext.<anonymous> (file:///home/user/Vetal/noct-desk/test/r3.test.js:96:12)
+    async Test.run (node:internal/test_runner/test:1054:7)
+    async Test.processPendingSubtests (node:internal/test_runner/test:744:7)
+  ...
+# Subtest: R3-L1 late Telegram success after UNKNOWN -> proof kept, owner told the message id, draft stays UNKNOWN, no resend
+not ok 76 - R3-L1 late Telegram success after UNKNOWN -> proof kept, owner told the message id, draft stays UNKNOWN, no resend
+  ---
+  duration_ms: 9.020257
+  type: 'test'
+  location: '/home/user/Vetal/noct-desk/test/r3.test.js:120:1'
+  failureType: 'testCodeFailure'
+  error: |-
+    not flipped silently; the owner resolves
+    + actual - expected
+    
+    + 'PUBLISHED'
+    - 'UNKNOWN'
+    
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected: 'UNKNOWN'
+  actual: 'PUBLISHED'
+  operator: 'strictEqual'
+  stack: |-
+    TestContext.<anonymous> (file:///home/user/Vetal/noct-desk/test/r3.test.js:128:10)
+    async Test.run (node:internal/test_runner/test:1054:7)
+    async Test.processPendingSubtests (node:internal/test_runner/test:744:7)
+  ...
+# Subtest: R3-L2 late success of v1 arrives after the owner already re-approved v2 -> v2 held as UNKNOWN, still one post
+not ok 77 - R3-L2 late success of v1 arrives after the owner already re-approved v2 -> v2 held as UNKNOWN, still one post
+  ---
+  duration_ms: 13.320824
+  type: 'test'
+  location: '/home/user/Vetal/noct-desk/test/r3.test.js:139:1'
+  failureType: 'testCodeFailure'
+  error: |-
+    Expected values to be strictly equal:
+    + actual - expected
+    
+    + 'PUBLISHED'
+    - 'UNKNOWN'
+    
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected: 'UNKNOWN'
+  actual: 'PUBLISHED'
+  operator: 'strictEqual'
+  stack: |-
+    TestContext.<anonymous> (file:///home/user/Vetal/noct-desk/test/r3.test.js:156:10)
+    async Test.run (node:internal/test_runner/test:1054:7)
+    async Test.processPendingSubtests (node:internal/test_runner/test:744:7)
+  ...
+# Subtest: R4-01 (R3-C3.1, R3-02) late OK for the SAME version, late-proof batch refused -> fallback SENT -> next cron restores audit + notice
+not ok 78 - R4-01 (R3-C3.1, R3-02) late OK for the SAME version, late-proof batch refused -> fallback SENT -> next cron restores audit + notice
+  ---
+  duration_ms: 38.554556
+  type: 'test'
+  location: '/home/user/Vetal/noct-desk/test/r4.test.js:55:1'
+  failureType: 'testCodeFailure'
+  error: |-
+    exactly one late_proof audit row
+    
+    0 !== 1
+    
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected: 1
+  actual: 0
+  operator: 'strictEqual'
+  stack: |-
+    checkRecovered (file:///home/user/Vetal/noct-desk/test/r4.test.js:46:10)
+    TestContext.<anonymous> (file:///home/user/Vetal/noct-desk/test/r4.test.js:62:9)
+    async Test.run (node:internal/test_runner/test:1054:7)
+    async startSubtestAfterBootstrap (node:internal/test_runner/harness:296:3)
+  ...
+# Subtest: R4-02 (R3-C3.2, R3-C1) late OK after the owner re-approved v2, batch refused -> v2 held before scheduling, never sent
+not ok 79 - R4-02 (R3-C3.2, R3-C1) late OK after the owner re-approved v2, batch refused -> v2 held before scheduling, never sent
+  ---
+  duration_ms: 19.598659
+  type: 'test'
+  location: '/home/user/Vetal/noct-desk/test/r4.test.js:65:1'
+  failureType: 'testCodeFailure'
+  error: |-
+    state before recovery: v2 would be sent by the next cron
+    + actual - expected
+    
+    + 'PUBLISHED'
+    - 'APPROVED'
+    
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected: 'APPROVED'
+  actual: 'PUBLISHED'
+  operator: 'strictEqual'
+  stack: |-
+    TestContext.<anonymous> (file:///home/user/Vetal/noct-desk/test/r4.test.js:70:10)
+    async Test.run (node:internal/test_runner/test:1054:7)
+    async Test.processPendingSubtests (node:internal/test_runner/test:744:7)
+  ...
+# Subtest: R4-03 (R3-C3.3) audit insert fails mid-batch -> whole batch rolled back -> fallback SENT -> recovered once
+not ok 80 - R4-03 (R3-C3.3) audit insert fails mid-batch -> whole batch rolled back -> fallback SENT -> recovered once
+  ---
+  duration_ms: 17.532665
+  type: 'test'
+  location: '/home/user/Vetal/noct-desk/test/r4.test.js:76:1'
+  failureType: 'testCodeFailure'
+  error: |-
+    proof kept
+    
+    'UNKNOWN' !== 'SENT'
+    
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected: 'SENT'
+  actual: 'UNKNOWN'
+  operator: 'strictEqual'
+  stack: |-
+    checkRecovered (file:///home/user/Vetal/noct-desk/test/r4.test.js:44:10)
+    TestContext.<anonymous> (file:///home/user/Vetal/noct-desk/test/r4.test.js:82:9)
+    async Test.run (node:internal/test_runner/test:1054:7)
+    async Test.processPendingSubtests (node:internal/test_runner/test:744:7)
+  ...
+# Subtest: R4-04 (R3-C3.4) owner-notice insert fails mid-batch -> rollback (audit too) -> fallback SENT -> recovered once
+not ok 81 - R4-04 (R3-C3.4) owner-notice insert fails mid-batch -> rollback (audit too) -> fallback SENT -> recovered once
+  ---
+  duration_ms: 12.187827
+  type: 'test'
+  location: '/home/user/Vetal/noct-desk/test/r4.test.js:85:1'
+  failureType: 'testCodeFailure'
+  error: |-
+    exactly one late_proof audit row
+    
+    0 !== 1
+    
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected: 1
+  actual: 0
+  operator: 'strictEqual'
+  stack: |-
+    checkRecovered (file:///home/user/Vetal/noct-desk/test/r4.test.js:46:10)
+    TestContext.<anonymous> (file:///home/user/Vetal/noct-desk/test/r4.test.js:91:9)
+    async Test.run (node:internal/test_runner/test:1054:7)
+    async Test.processPendingSubtests (node:internal/test_runner/test:744:7)
+  ...
+# Subtest: R4-05a (R3-C3.5) after fallback SENT, a second cron commits the recovery first (batch interleave), then more crons -> one audit row, one notice
+not ok 82 - R4-05a (R3-C3.5) after fallback SENT, a second cron commits the recovery first (batch interleave), then more crons -> one audit row, one notice
+  ---
+  duration_ms: 13.540116
+  type: 'test'
+  location: '/home/user/Vetal/noct-desk/test/r4.test.js:95:3'
+  failureType: 'testCodeFailure'
+  error: |-
+    the interleave actually happened
+    
+    1 !== 0
+    
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected: 0
+  actual: 1
+  operator: 'strictEqual'
+  stack: |-
+    TestContext.<anonymous> (file:///home/user/Vetal/noct-desk/test/r4.test.js:102:12)
+    async Test.run (node:internal/test_runner/test:1054:7)
+    async Test.processPendingSubtests (node:internal/test_runner/test:744:7)
+  ...
+# Subtest: R4-05b (R3-C3.5) after fallback SENT, a second cron commits the recovery first (read interleave), then more crons -> one audit row, one notice
+not ok 83 - R4-05b (R3-C3.5) after fallback SENT, a second cron commits the recovery first (read interleave), then more crons -> one audit row, one notice
+  ---
+  duration_ms: 12.491233
+  type: 'test'
+  location: '/home/user/Vetal/noct-desk/test/r4.test.js:95:3'
+  failureType: 'testCodeFailure'
+  error: |-
+    the interleave actually happened
+    
+    1 !== 0
+    
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected: 0
+  actual: 1
+  operator: 'strictEqual'
+  stack: |-
+    TestContext.<anonymous> (file:///home/user/Vetal/noct-desk/test/r4.test.js:102:12)
+    async Test.run (node:internal/test_runner/test:1054:7)
+    async Test.processPendingSubtests (node:internal/test_runner/test:744:7)
+  ...
+# Subtest: R4-06 recovery batch itself fails 3 times -> retried each minute, then exactly one audit + notice
+not ok 84 - R4-06 recovery batch itself fails 3 times -> retried each minute, then exactly one audit + notice
+  ---
+  duration_ms: 10.64682
+  type: 'test'
+  location: '/home/user/Vetal/noct-desk/test/r4.test.js:107:1'
+  failureType: 'testCodeFailure'
+  error: |-
+    exactly one late_proof audit row
+    
+    0 !== 1
+    
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected: 1
+  actual: 0
+  operator: 'strictEqual'
+  stack: |-
+    checkRecovered (file:///home/user/Vetal/noct-desk/test/r4.test.js:46:10)
+    TestContext.<anonymous> (file:///home/user/Vetal/noct-desk/test/r4.test.js:112:9)
+    async Test.run (node:internal/test_runner/test:1054:7)
+    async Test.processPendingSubtests (node:internal/test_runner/test:744:7)
+  ...
+# Subtest: R4-07 (R3-C1) unacknowledged old SENT + v2 PUBLISHING without ONCE -> late alarm, held UNKNOWN, nothing sent
+not ok 85 - R4-07 (R3-C1) unacknowledged old SENT + v2 PUBLISHING without ONCE -> late alarm, held UNKNOWN, nothing sent
+  ---
+  duration_ms: 5.764696
+  type: 'test'
+  location: '/home/user/Vetal/noct-desk/test/r4.test.js:115:1'
+  failureType: 'testCodeFailure'
+  error: |-
+    Expected values to be strictly equal:
+    + actual - expected
+    
+    + 'PUBLISHED'
+    - 'UNKNOWN'
+    
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected: 'UNKNOWN'
+  actual: 'PUBLISHED'
+  operator: 'strictEqual'
+  stack: |-
+    TestContext.<anonymous> (file:///home/user/Vetal/noct-desk/test/r4.test.js:125:10)
+    async Test.run (node:internal/test_runner/test:1054:7)
+    async Test.processPendingSubtests (node:internal/test_runner/test:744:7)
+  ...
+# Subtest: R4-08 normal publications and step-5a cases are NOT treated as late proof (no false alarms)
+ok 86 - R4-08 normal publications and step-5a cases are NOT treated as late proof (no false alarms)
+  ---
+  duration_ms: 7.757983
+  type: 'test'
+  ...
+# Subtest: R4-09 (R3-C2) late REFUSAL for the same version after UNKNOWN -> late_failure, no publish_failed, draft stays UNKNOWN
+not ok 87 - R4-09 (R3-C2) late REFUSAL for the same version after UNKNOWN -> late_failure, no publish_failed, draft stays UNKNOWN
+  ---
+  duration_ms: 11.441452
+  type: 'test'
+  location: '/home/user/Vetal/noct-desk/test/r4.test.js:155:1'
+  failureType: 'testCodeFailure'
+  error: |-
+    Expected values to be strictly equal:
+    
+    0 !== 1
+    
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected: 1
+  actual: 0
+  operator: 'strictEqual'
+  stack: |-
+    TestContext.<anonymous> (file:///home/user/Vetal/noct-desk/test/r4.test.js:163:10)
+    async Test.run (node:internal/test_runner/test:1054:7)
+    async Test.processPendingSubtests (node:internal/test_runner/test:744:7)
+  ...
+# Subtest: R4-10 (R3-C2) late REFUSAL of v1 after v2 was re-approved -> v2 not marked FAILED, v2 published once
+not ok 88 - R4-10 (R3-C2) late REFUSAL of v1 after v2 was re-approved -> v2 not marked FAILED, v2 published once
+  ---
+  duration_ms: 11.876137
+  type: 'test'
+  location: '/home/user/Vetal/noct-desk/test/r4.test.js:173:1'
+  failureType: 'testCodeFailure'
+  error: |-
+    v2 untouched by the old refusal
+    + actual - expected
+    
+    + 'FAILED'
+    - 'APPROVED'
+    
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected: 'APPROVED'
+  actual: 'FAILED'
+  operator: 'strictEqual'
+  stack: |-
+    TestContext.<anonymous> (file:///home/user/Vetal/noct-desk/test/r4.test.js:181:10)
+    async Test.run (node:internal/test_runner/test:1054:7)
+    async Test.processPendingSubtests (node:internal/test_runner/test:744:7)
+  ...
+1..88
+# tests 88
+# suites 0
+# pass 68
+# fail 20
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 389.471453

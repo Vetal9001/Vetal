@@ -1,0 +1,18 @@
+{
+ "id": "E04-audit-chain",
+ "goal": "hash chain of the production audit log, recomputed",
+ "source": "POST .../query (SELECT only), recomputed locally",
+ "utc": "2026-12-22T20:14:44Z",
+ "hidden": "row contents",
+ "result": {
+  "rows": 24,
+  "broken_at": [],
+  "duplicate_rows": 0,
+  "last_hash_prefix": "e8ee362a00094cdb",
+  "meta": {
+   "rows_read": 24,
+   "rows_written": 0,
+   "changes": 0
+  }
+ }
+}

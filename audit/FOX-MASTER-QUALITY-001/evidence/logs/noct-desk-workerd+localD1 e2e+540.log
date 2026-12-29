@@ -1,0 +1,21 @@
+PASS E1 replayed message creates one draft
+PASS E2 ten concurrent Confirm presses all accepted
+PASS E3 exactly one of them approves
+PASS E4 eight concurrent crons publish once
+PASS E5 wrong secret -> 401, nothing stored
+PASS E6 hung Telegram call is aborted by the client bound (~8 s)
+PASS E7 row stays SENDING, nothing resent
+PASS E8 after 10 min: UNKNOWN, one attempt only
+PASS E9 restart after SIGKILL: not resent
+PASS E10 interrupted publication ends UNKNOWN and visible
+PASS E11 audit chain verifies (independent re-computation)
+PASS E12 after a failed cron (table missing) the post goes out once
+PASS E13 audit chain still verifies
+     D1: rounds 90 ok 90 crashed 0 batch_errors 0 max_read 237 max_written 37
+     D2: rounds 90 ok 90 crashed 0 batch_errors 0 max_read 280 max_written 47
+     D3: rounds 90 ok 90 crashed 0 batch_errors 0 max_read 269 max_written 41
+     D4: rounds 90 ok 90 crashed 0 batch_errors 0 max_read 420 max_written 77
+     D5: rounds 90 ok 90 crashed 0 batch_errors 0 max_read 282 max_written 45
+     D8: rounds 90 ok 90 crashed 0 batch_errors 0 max_read 301 max_written 44
+PASS H1 harness plan in workerd + local D1: 540/540 rounds ok in 92s, rows read 92561, written 21495 (local D1 meta)
+RESULT PASS (14/14)

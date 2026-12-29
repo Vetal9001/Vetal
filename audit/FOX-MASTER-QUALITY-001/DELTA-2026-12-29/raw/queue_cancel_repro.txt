@@ -1,0 +1,30 @@
+TAP version 13
+# button m:drop-ytkeyg6drqcb811 -> status after cancel: APPROVED
+# Subtest: repro: cancel from queue for a draft id with capitals (new-video announcement)
+not ok 1 - repro: cancel from queue for a draft id with capitals (new-video announcement)
+  ---
+  duration_ms: 47.184962
+  type: 'test'
+  location: '/tmp/dlt/wt/noct-desk/test/zz_repro.test.js:4:1'
+  failureType: 'testCodeFailure'
+  error: |-
+    Expected values to be strictly equal:
+    + actual - expected
+    
+    + 'APPROVED'
+    - 'REJECTED'
+    
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected: 'REJECTED'
+  actual: 'APPROVED'
+  operator: 'strictEqual'
+  stack: |-
+    TestContext.<anonymous> (file:///tmp/dlt/wt/noct-desk/test/zz_repro.test.js:12:10)
+    async Test.run (node:internal/test_runner/test:1054:7)
+    async startSubtestAfterBootstrap (node:internal/test_runner/harness:296:3)
+  ...
+1..1
+# tests 1
+# suites 0
+# pass 0

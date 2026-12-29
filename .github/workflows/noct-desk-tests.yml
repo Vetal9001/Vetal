@@ -1,0 +1,28 @@
+name: NOCT Desk tests
+on:
+  pull_request:
+    paths: ["noct-desk/**", "quality/**", ".github/workflows/noct-desk-tests.yml"]
+  push:
+    branches: ["claude/project-thread-lom67q"]
+permissions:
+  contents: read
+jobs:
+  noct-desk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: "22" }
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - name: Unit and regression tests (emulated D1, fake Telegram)
+        working-directory: noct-desk
+        run: |
+          npm test
+          cd tools && python -m unittest -v test_d1_budget_monitor
+      - name: Integration in workerd with local D1 (13 end-to-end checks + 540 concurrency rounds)
+        working-directory: noct-desk
+        run: |
+          npm install --no-save --no-audit --no-fund --prefix /tmp/wr wrangler@4.176.0
+          WRANGLER=/tmp/wr/node_modules/.bin/wrangler python test-local/run_local.py --harness

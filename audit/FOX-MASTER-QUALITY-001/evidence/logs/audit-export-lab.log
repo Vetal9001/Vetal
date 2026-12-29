@@ -1,0 +1,78 @@
+# FM-AUDIT-EXPORT v1.2 TEST LAB
+
+Environment: Python 3.13.18, Linux 6.18.44-fc-v3140, ffmpeg yes
+
+TEST LAB: 69 checks recorded, 69 PASS, 0 FAIL; unittest: ran 69, failures 0, errors 0, skipped 0
+
+| ID | Test | Expected | Actual | Result |
+|---|---|---|---|---|
+| L01 | valid PNG with clean tEXt | `('MEDIA_META_CHECKED', [])` | `('MEDIA_META_CHECKED', [])` | PASS |
+| L02 | corrupted PNG CRC | `('UNVERIFIED', True)` | `('UNVERIFIED', True)` | PASS |
+| L03 | malformed PNG chunk length past EOF | `('UNVERIFIED', True)` | `('UNVERIFIED', True)` | PASS |
+| L04 | truncated PNG (no IEND) | `UNVERIFIED` | `UNVERIFIED` | PASS |
+| L05 | PNG with data after IEND | `('UNVERIFIED', True)` | `('UNVERIFIED', True)` | PASS |
+| L06 | PNG whose first chunk is not IHDR | `UNVERIFIED` | `UNVERIFIED` | PASS |
+| L07 | PNG with invalid chunk type bytes | `UNVERIFIED` | `UNVERIFIED` | PASS |
+| L08 | zTXt decompression bomb (40 MB -> limit 1 MB) | `('UNVERIFIED', True)` | `('UNVERIFIED', True)` | PASS |
+| L09 | secret inside compressed zTXt | `('MEDIA_META_CHECKED', ['github_token'])` | `('MEDIA_META_CHECKED', ['github_token'])` | PASS |
+| L10 | PNG eXIf with GPS | `('MEDIA_META_CHECKED', ['exif_gps_location'])` | `('MEDIA_META_CHECKED', ['exif_gps_location'])` | PASS |
+| L11 | malformed UTF-8 in .md (no secret) | `('UNVERIFIED', [], True)` | `('UNVERIFIED', [], True)` | PASS |
+| L12 | secret behind invalid UTF-8 bytes still found (raw scan) | `('UNVERIFIED', ['github_token'])` | `('UNVERIFIED', ['github_token'])` | PASS |
+| L13 | UTF-16 with BOM decoded strictly and scanned | `('TEXT_SCANNED', ['email_address'])` | `('TEXT_SCANNED', ['email_address'])` | PASS |
+| L14 | JPEG with clean EXIF (Artist 'Studio') | `('MEDIA_META_CHECKED', [])` | `('MEDIA_META_CHECKED', [])` | PASS |
+| L15 | JPEG EXIF with GPS IFD | `('MEDIA_META_CHECKED', ['exif_gps_location'])` | `('MEDIA_META_CHECKED', ['exif_gps_location'])` | PASS |
+| L16 | JPEG EXIF Artist = e-mail | `('MEDIA_META_CHECKED', ['email_address'])` | `('MEDIA_META_CHECKED', ['email_address'])` | PASS |
+| L17 | JPEG COM segment with token | `('MEDIA_META_CHECKED', ['github_token'])` | `('MEDIA_META_CHECKED', ['github_token'])` | PASS |
+| L18 | JPEG segment length past EOF | `UNVERIFIED` | `UNVERIFIED` | PASS |
+| L19 | JPEG without EOI (truncated) | `UNVERIFIED` | `UNVERIFIED` | PASS |
+| L20 | JPEG EXIF with IFD offset out of bounds | `UNVERIFIED` | `UNVERIFIED` | PASS |
+| L21 | WEBP with clean EXIF | `('MEDIA_META_CHECKED', [])` | `('MEDIA_META_CHECKED', [])` | PASS |
+| L22 | WEBP EXIF with GPS | `('MEDIA_META_CHECKED', ['exif_gps_location'])` | `('MEDIA_META_CHECKED', ['exif_gps_location'])` | PASS |
+| L23 | WEBP with wrong RIFF size | `UNVERIFIED` | `UNVERIFIED` | PASS |
+| L24 | clean XLSX (no author) | `('MEDIA_META_CHECKED', [])` | `('MEDIA_META_CHECKED', [])` | PASS |
+| L25 | XLSX sharedStrings with token | `('MEDIA_META_CHECKED', ['github_token'])` | `('MEDIA_META_CHECKED', ['github_token'])` | PASS |
+| L26 | XLSX docProps creator = person name | `('MEDIA_META_CHECKED', ['office_author_metadata'])` | `('MEDIA_META_CHECKED', ['office_author_metadata'])` | PASS |
+| L27 | XLSX with vbaProject.bin (macro) | `('UNVERIFIED', True)` | `('UNVERIFIED', True)` | PASS |
+| L28 | XLSX member with extreme compression ratio | `('UNVERIFIED', True)` | `('UNVERIFIED', True)` | PASS |
+| L29 | XLSX with duplicate member names | `('UNVERIFIED', True)` | `('UNVERIFIED', True)` | PASS |
+| L30 | fully verified package -> PASS, exit 0 | `('PASS', 0, True)` | `('PASS', 0, True)` | PASS |
+| L31 | fully verified package in --strict -> PASS | `('PASS', 0)` | `('PASS', 0)` | PASS |
+| L32 | unchecked metadata -> verification NONE, never PASS | `('NONE', 'PASS_WITH_WARNINGS', False)` | `('NONE', 'PASS_WITH_WARNINGS', False)` | PASS |
+| L33 | unchecked metadata in --strict -> INCOMPLETE, exit 4 | `('INCOMPLETE', 4)` | `('INCOMPLETE', 4)` | PASS |
+| L34 | ffprobe missing -> MP4 MEDIA_META_UNCHECKED/NONE, no PASS | `('MEDIA_META_UNCHECKED', 'NONE', 'PASS_WITH_WARNINGS')` | `('MEDIA_META_UNCHECKED', 'NONE', 'PASS_WITH_WARNINGS')` | PASS |
+| L35 | ffmpeg/ffprobe missing + oversize video -> withheld, no review copy, no PASS | `(1, 0, 'PASS_WITH_WARNINGS')` | `(1, 0, 'PASS_WITH_WARNINGS')` | PASS |
+| L36 | unknown binary excluded, listed, status not PASS | `(True, False, 'PASS_WITH_WARNINGS')` | `(True, False, 'PASS_WITH_WARNINGS')` | PASS |
+| L37 | file changed after staging -> FAIL; ZIP holds the scanned (clean) version | `('FAIL', False, False)` | `('FAIL', False, False)` | PASS |
+| L38 | file changed between inventory and staging -> FAIL with error | `('FAIL', True)` | `('FAIL', True)` | PASS |
+| L39 | file deleted between inventory and staging -> FAIL (missing file) | `('FAIL', True)` | `('FAIL', True)` | PASS |
+| L40 | one flipped byte in a delivered ZIP -> --verify FAIL | `3` | `3` | PASS |
+| L41 | truncated ZIP -> verify FAIL | `FAIL` | `FAIL` | PASS |
+| L42 | ZIP with duplicate member names -> FAIL | `('FAIL', True)` | `('FAIL', True)` | PASS |
+| L43 | ZIP missing an expected member -> FAIL | `('FAIL', True)` | `('FAIL', True)` | PASS |
+| L44 | ZIP member with path traversal -> FAIL | `FAIL` | `FAIL` | PASS |
+| L45 | sealed manifest verifies; edited manifest -> FAIL | `(0, 3)` | `(0, 3)` | PASS |
+| L46 | canonical JSON independent of key order | `True` | `True` | PASS |
+| L47 | parts within 12,000 chars, reassemble to the exact full hash | `(True, 'PASS', True)` | `(True, 'PASS', True)` | PASS |
+| L48 | one modified part -> FAIL | `('FAIL', True)` | `('FAIL', True)` | PASS |
+| L49 | missing part -> FAIL | `('FAIL', True)` | `('FAIL', True)` | PASS |
+| L50 | duplicate part -> FAIL | `('FAIL', True)` | `('FAIL', True)` | PASS |
+| L51 | parts out of order -> FAIL (order_ok false) | `('FAIL', False)` | `('FAIL', False)` | PASS |
+| L52 | part from another package mixed in -> FAIL | `FAIL` | `FAIL` | PASS |
+| L53 | truncated part (end marker lost) -> FAIL | `FAIL` | `FAIL` | PASS |
+| L54 | CRLF line endings from phone copy -> still PASS | `PASS` | `PASS` | PASS |
+| L55 | Git snapshot lists modified, untracked, ignored in scope | `(['scope/a.py'], ['scope/new.py'], ['scope/x.log'], False, '2a513e3d669ce7dffd6a44eadd86a00603eb44d7')` | `(['scope/a.py'], ['scope/new.py'], ['scope/x.log'], False, '2a513e3d669ce7dffd6a44eadd86a00603eb44d7')` | PASS |
+| L56 | package CURRENT at its commit, STALE after a new commit | `('CURRENT', 'STALE')` | `('CURRENT', 'STALE')` | PASS |
+| L57 | old commit / old input hash / produced before snapshot -> STALE_EVIDENCE | `['FRESH', 'STALE_EVIDENCE', 'STALE_EVIDENCE', 'STALE_EVIDENCE']` | `['FRESH', 'STALE_EVIDENCE', 'STALE_EVIDENCE', 'STALE_EVIDENCE']` | PASS |
+| L58 | export in Git scope: new file appears during export -> FAIL, snapshot not current | `('FAIL', '08aae8376f022df5b4a24413498b5503793c9583', False)` | `('FAIL', '08aae8376f022df5b4a24413498b5503793c9583', False)` | PASS |
+| L59 | 3 records chained: each prev_hash = previous record_hash | `('PASS', True)` | `('PASS', True)` | PASS |
+| L60 | edited verdict in record 2 -> chain BROKEN | `BROKEN` | `BROKEN` | PASS |
+| L61 | deleted record -> chain BROKEN | `BROKEN` | `BROKEN` | PASS |
+| L62 | append on a broken chain is refused | `refused` | `refused` | PASS |
+| L63 | Claude cannot record verdicts/promote; verdict & promotion need owner confirmation | `['refused', 'refused', 'refused', 'refused']` | `['refused', 'refused', 'refused', 'refused']` | PASS |
+| L64 | DEEP without full source of a critical file -> INCOMPLETE; with it -> COMPLETE | `('INCOMPLETE', 'COMPLETE')` | `('INCOMPLETE', 'COMPLETE')` | PASS |
+| L65 | baseline with open P1 -> DELTA escalated to DEEP | `('DEEP', True)` | `('DEEP', True)` | PASS |
+| L66 | open P0 blocks promotion; closed P0 + owner OK allows; no owner OK blocks | `(False, True, False)` | `(False, True, False)` | PASS |
+| L67 | merge/deploy/publish -> RELEASE | `RELEASE` | `RELEASE` | PASS |
+| L68 | v1.1 config without new keys: XLSX still parsed, token still found | `('MEDIA_META_CHECKED', ['github_token'])` | `('MEDIA_META_CHECKED', ['github_token'])` | PASS |
+| L69 | garbage line appended to history -> BROKEN (no crash) | `BROKEN` | `BROKEN` | PASS |
+

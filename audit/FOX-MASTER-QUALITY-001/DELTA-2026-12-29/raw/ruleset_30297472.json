@@ -1,0 +1,67 @@
+{
+ "id": 30297472,
+ "name": "protect-master",
+ "target": "branch",
+ "source_type": "Repository",
+ "source": "Vetal9001/Vetal",
+ "enforcement": "active",
+ "conditions": {
+  "ref_name": {
+   "exclude": [],
+   "include": [
+    "~DEFAULT_BRANCH"
+   ]
+  }
+ },
+ "rules": [
+  {
+   "type": "deletion"
+  },
+  {
+   "type": "non_fast_forward"
+  },
+  {
+   "type": "pull_request",
+   "parameters": {
+    "required_approving_review_count": 0,
+    "dismiss_stale_reviews_on_push": false,
+    "required_reviewers": [],
+    "require_code_owner_review": false,
+    "require_last_push_approval": false,
+    "required_review_thread_resolution": false,
+    "require_extra_approval_for_unattributed_changes": true,
+    "allowed_merge_methods": [
+     "merge",
+     "squash",
+     "rebase"
+    ]
+   }
+  },
+  {
+   "type": "required_status_checks",
+   "parameters": {
+    "strict_required_status_checks_policy": false,
+    "do_not_enforce_on_create": false,
+    "required_status_checks": [
+     {
+      "context": "tests (unexpected failures and required checks)",
+      "integration_id": 15368
+     }
+    ]
+   }
+  }
+ ],
+ "node_id": "RRS_lACqUmVwb3NpdG9yec4NH13XzgHOTYA",
+ "created_at": "2026-12-23T06:47:55.339Z",
+ "updated_at": "2026-12-28T11:46:33.251Z",
+ "bypass_actors": [],
+ "current_user_can_bypass": "never",
+ "_links": {
+  "self": {
+   "href": "https://api.github.com/repos/Vetal9001/Vetal/rulesets/30297472"
+  },
+  "html": {
+   "href": "https://github.com/Vetal9001/Vetal/rules/30297472"
+  }
+ }
+}

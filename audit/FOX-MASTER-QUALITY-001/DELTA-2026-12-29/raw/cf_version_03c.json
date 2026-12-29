@@ -1,0 +1,84 @@
+{
+ "id": "03c661c8-ee72-40eb-ae13-9c7197e5b21e",
+ "number": 18,
+ "metadata": {
+  "created_on": "2026-12-25T15:40:20.71712Z",
+  "source": "wrangler",
+  "has_preview": true
+ },
+ "annotations": {
+  "workers/triggered_by": "version_upload"
+ },
+ "resources": {
+  "script": {
+   "etag": "1f4a7b0e52fd27ae1b21427f983f39696ed99eb3bec0d213a85d628deb8b4053",
+   "handlers": [
+    "fetch",
+    "scheduled"
+   ],
+   "named_handlers": [
+    {
+     "name": "requestBody",
+     "handlers": [
+      "class"
+     ]
+    }
+   ],
+   "last_deployed_from": "wrangler"
+  },
+  "script_runtime": {
+   "compatibility_date": "2026-12-01",
+   "usage_model": "standard"
+  },
+  "bindings": [
+   {
+    "name": "BOT_ENABLED",
+    "type": "plain_text"
+   },
+   {
+    "name": "BOT_TOKEN",
+    "type": "secret_text"
+   },
+   {
+    "name": "CHANNEL_ID",
+    "type": "plain_text"
+   },
+   {
+    "name": "DB",
+    "type": "d1"
+   },
+   {
+    "name": "HMAC_KEY",
+    "type": "secret_text"
+   },
+   {
+    "name": "OWNER_USER_ID",
+    "type": "plain_text"
+   },
+   {
+    "name": "PUBLISH_ENABLED",
+    "type": "plain_text"
+   },
+   {
+    "name": "SETUP_KEY",
+    "type": "secret_text"
+   },
+   {
+    "name": "SETUP_MODE",
+    "type": "plain_text"
+   },
+   {
+    "name": "WEBHOOK_SECRET",
+    "type": "secret_text"
+   },
+   {
+    "name": "WEBHOOK_URL",
+    "type": "plain_text"
+   },
+   {
+    "name": "YOUTUBE_CHANNEL_ID",
+    "type": "plain_text"
+   }
+  ]
+ }
+}

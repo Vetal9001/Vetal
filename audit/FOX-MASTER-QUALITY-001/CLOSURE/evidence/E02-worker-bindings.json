@@ -1,0 +1,56 @@
+{
+ "id": "E02-worker-bindings",
+ "goal": "production switches and which secrets exist",
+ "source": "GET .../workers/scripts/noct-desk/settings",
+ "utc": "2026-12-22T20:14:42Z",
+ "hidden": "secret values, ids and all other variable values",
+ "result": [
+  {
+   "name": "BOT_ENABLED",
+   "type": "plain_text",
+   "value": "true"
+  },
+  {
+   "name": "BOT_TOKEN",
+   "type": "secret_text"
+  },
+  {
+   "name": "CHANNEL_ID",
+   "type": "plain_text"
+  },
+  {
+   "name": "DB",
+   "type": "d1"
+  },
+  {
+   "name": "HMAC_KEY",
+   "type": "secret_text"
+  },
+  {
+   "name": "OWNER_USER_ID",
+   "type": "plain_text"
+  },
+  {
+   "name": "PUBLISH_ENABLED",
+   "type": "plain_text",
+   "value": "true"
+  },
+  {
+   "name": "SETUP_KEY",
+   "type": "secret_text"
+  },
+  {
+   "name": "SETUP_MODE",
+   "type": "plain_text",
+   "value": "false"
+  },
+  {
+   "name": "WEBHOOK_SECRET",
+   "type": "secret_text"
+  },
+  {
+   "name": "WEBHOOK_URL",
+   "type": "plain_text"
+  }
+ ]
+}

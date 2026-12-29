@@ -1,0 +1,28 @@
+FAIL            noct-desk              unit+regression(emulated)    147 
+PASS            noct-desk              quality-policy               48 
+PASS            noct-desk              gate-mutations               29 
+PASS            noct-desk              budget-monitor               4 
+PASS            noct-desk-deployed     own-tests(emulated)          38 
+PASS            audit-export           tests                        13 
+PASS            compute-mesh           tests                        106 
+PASS            blender-module         tests                        7 
+PASS            distribution-gate      tests                        12 
+PASS            qc-hardening           tests                        16 
+PASS            distribution-gate-fix  tests                        33 
+PASS            skill-deployer         tests                        8 
+FAIL            noct-desk              workerd+localD1 e2e+540       no tests detected
+PASS            noct-desk              baseline comparison b6a0cca   pure 90/4 ; overlay 93/11 ; candidate 104/0
+PASS            image-studio           local integration             100/100 passed
+EXPECTED_DEFECT distribution-gate      missing file refused (PR #8 as is)  approves a release whose file does not exist
+PASS            distribution-gate-fix  missing file refused (R5.1 QB-03 branch)  
+PASS            repository             secret pattern scan           0 hits
+NOT_RUN         qc-hardening           real video file               no --video
+NOT_RUN         project-files components all                           no --project-files
+NOT_RUN         production-line        render integration            needs pycairo/Kokoro models and a long render
+NOT_RUN         performance-lab        any                           component does not exist
+NOT_RUN         noct-desk              real Cloudflare D1            OWNER APPROVAL REQUIRED: separate test database
+NOT_RUN         noct-desk              real Telegram (this version)  OWNER APPROVAL REQUIRED: not deployed
+{'PASS': 15, 'FAIL': 2, 'EXPECTED_DEFECT': 1, 'NOT_RUN': 6}
+SUITE: FAIL noct-desk/unit+regression(emulated)
+SUITE: FAIL noct-desk/workerd+localD1 e2e+540
+exit 1

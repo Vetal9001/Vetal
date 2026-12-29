@@ -1,0 +1,22 @@
+control: BLOCKED | 8 | ['open finding FQ-01 (P1, FIXED_NOT_VERIFIED)', 'open finding FQ-07 (P1, FIXED_NOT_VERIFIED)', 'open finding QB-01 (P1, BLOCKED_OWNER_APPROVAL)', 'open finding QB-02 (P1, FIXED_NOT_VERIFIED)', 'open finding QB-03 (P1, OPEN)', 'open finding QB-04 (P1, FIXED_NOT_VERIFIED)', 'open finding QB-05 (P1, BLOCKED_OWNER_APPROVAL)', 'EXPECTED_DEFECT distribution-gate/probe (QB-03, P1)']
+register missing: BLOCKED | 1 | ["cannot evaluate: FileNotFoundError: [Errno 2] No such file or directory: 'h.json'"]
+register corrupted: BLOCKED | 1 | ['cannot evaluate: JSONDecodeError: Expecting value: line 1 column 15 (char 14)']
+register empty: BLOCKED | 1 | ["cannot evaluate: RegisterError: register must hold a non-empty 'findings' list"]
+finding removed: BLOCKED | 9 | ['required finding QB-01 is missing from the register', 'open finding FQ-01 (P1, FIXED_NOT_VERIFIED)', 'open finding FQ-07 (P1, FIXED_NOT_VERIFIED)']
+severity lowered: BLOCKED | 8 | ['open finding FQ-01 (P1, FIXED_NOT_VERIFIED)', 'open finding FQ-07 (P1, FIXED_NOT_VERIFIED)', 'open finding QB-01 (P1, BLOCKED_OWNER_APPROVAL)']
+self-closed: BLOCKED | 8 | ['open finding FQ-01 (P1, CLOSED_VERIFIED claimed by this change, not confirmed by the base branch)', 'open finding FQ-07 (P1, CLOSED_VERIFIED claimed by this change, not confirmed by the base branch)', 'open finding QB-01 (P1, CLOSED_VERIFIED claimed by this change, not confirmed by the base branch)']
+required check removed: BLOCKED | 9 | ['open finding FQ-01 (P1, FIXED_NOT_VERIFIED)', 'open finding FQ-07 (P1, FIXED_NOT_VERIFIED)', 'open finding QB-01 (P1, BLOCKED_OWNER_APPROVAL)']
+required check NOT_RUN: BLOCKED | 10 | ['open finding FQ-01 (P1, FIXED_NOT_VERIFIED)', 'open finding FQ-07 (P1, FIXED_NOT_VERIFIED)', 'open finding QB-01 (P1, BLOCKED_OWNER_APPROVAL)']
+stale results: BLOCKED | 9 | ['open finding FQ-01 (P1, FIXED_NOT_VERIFIED)', 'open finding FQ-07 (P1, FIXED_NOT_VERIFIED)', 'open finding QB-01 (P1, BLOCKED_OWNER_APPROVAL)']
+all closed on base and head: BLOCKED | 1 | ['EXPECTED_DEFECT distribution-gate/probe (QB-03, P1)']
+tests job success: ACCEPTED
+tests job skipped: BLOCKED | trusted tests job did not succeed (conclusion='skipped')
+tests job cancelled: BLOCKED | trusted tests job did not succeed (conclusion='cancelled')
+tests job failure: BLOCKED | trusted tests job did not succeed (conclusion='failure')
+tests job absent: BLOCKED | expected exactly one 'tests (unexpected failures and required checks)' job, found 0
+no run for head: BLOCKED | no .github/workflows/fox-quality.yml pull_request run for exact head SHA A
+PR changes .github/workflows/fox-quality.yml -> BLOCKED
+PR changes quality/policy.py -> BLOCKED
+PR changes noct-desk/test/desk.test.js -> BLOCKED
+PR changes noct-desk/src/desk.js -> allowed
+PR changes audit/FOX-MASTER-QUALITY-001/R5.1/FINDINGS_REGISTER.json -> allowed

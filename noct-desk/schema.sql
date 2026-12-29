@@ -59,3 +59,11 @@ CREATE TABLE IF NOT EXISTS settings (
 );
 
 INSERT OR IGNORE INTO settings (key, value) VALUES ('paused', '0');
+
+-- R5 indexes (same statements as migrations/0002_indexes.sql)
+CREATE INDEX IF NOT EXISTS outbox_pending   ON outbox(created_at, id) WHERE status='PENDING';
+CREATE INDEX IF NOT EXISTS outbox_sending   ON outbox(sending_at) WHERE status='SENDING';
+CREATE INDEX IF NOT EXISTS outbox_once_sent ON outbox(draft_id, id) WHERE class='ONCE' AND status='SENT';
+CREATE INDEX IF NOT EXISTS outbox_once_time ON outbox(created_at) WHERE class='ONCE';
+CREATE INDEX IF NOT EXISTS drafts_status    ON drafts(status, publish_at);
+CREATE INDEX IF NOT EXISTS inbox_status     ON inbox(status, update_id);

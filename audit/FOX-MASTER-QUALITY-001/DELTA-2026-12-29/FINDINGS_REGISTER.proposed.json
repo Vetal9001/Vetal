@@ -1,0 +1,239 @@
+{
+ "states": [
+  "CLOSED_VERIFIED",
+  "FIXED_NOT_VERIFIED",
+  "OPEN",
+  "BLOCKED_OWNER_APPROVAL",
+  "NOT_APPLICABLE"
+ ],
+ "findings": [
+  {
+   "id": "FQ-01",
+   "severity": "P1",
+   "title": "False-green CI",
+   "initial_state": "OPEN",
+   "final_state": "FIXED_NOT_VERIFIED",
+   "commit_sha": [
+    "5fb1b7e",
+    "5b99972"
+   ],
+   "test_ids": [
+    "quality/test_policy.py",
+    "quality/test_workflows.py"
+   ],
+   "ci_run_id": "51160092114",
+   "evidence_paths": [
+    "audit/FOX-MASTER-QUALITY-001/DELTA-2026-12-29/FQ01_EVIDENCE.md"
+   ],
+   "remaining_risks": "production commit not tested; suite not on master"
+  },
+  {
+   "id": "FQ-02",
+   "severity": "P2",
+   "title": "Double write failure after a Telegram refusal",
+   "initial_state": "OPEN",
+   "final_state": "FIXED_NOT_VERIFIED",
+   "commit_sha": [
+    "5fb1b7e"
+   ],
+   "test_ids": [
+    "R5-12 (5 tests, noct-desk/test/r5b.test.js)"
+   ],
+   "ci_run_id": "51160092114",
+   "evidence_paths": [
+    "audit/FOX-MASTER-QUALITY-001/CLOSURE/TEST_MATRIX.md"
+   ],
+   "remaining_risks": "Total loss of D1 leaves the draft PUBLISHING until the database returns. A refusal lost with both writes is reported as UNKNOWN. Emulation only."
+  },
+  {
+   "id": "FQ-03",
+   "severity": "P2",
+   "title": "Baseline comparison not reproducible",
+   "initial_state": "OPEN",
+   "final_state": "FIXED_NOT_VERIFIED",
+   "commit_sha": [
+    "5fb1b7e"
+   ],
+   "test_ids": [
+    "quality/compare_baseline.py"
+   ],
+   "ci_run_id": "51160092114",
+   "evidence_paths": [
+    "audit/FOX-MASTER-QUALITY-001/CLOSURE/BASELINE_COMPARISON.md"
+   ],
+   "remaining_risks": "Tests were written after the baseline, so they show what changed and are not an independent oracle."
+  },
+  {
+   "id": "FQ-04",
+   "severity": "P2",
+   "title": "Evidence L1-L11 not primary",
+   "initial_state": "OPEN",
+   "final_state": "FIXED_NOT_VERIFIED",
+   "commit_sha": [
+    "553d8fc"
+   ],
+   "test_ids": [
+    "read-only collection, no unit test"
+   ],
+   "ci_run_id": "51160092114",
+   "evidence_paths": [
+    "audit/FOX-MASTER-QUALITY-001/CLOSURE/PRIMARY_EVIDENCE_INDEX.md",
+    "audit/FOX-MASTER-QUALITY-001/CLOSURE/evidence/"
+   ],
+   "remaining_risks": "Raw responses are saved by the executor; an auditor cannot call the owner's Cloudflare API to repeat them."
+  },
+  {
+   "id": "FQ-05",
+   "severity": "P2",
+   "title": "Real D1 test",
+   "initial_state": "OPEN",
+   "final_state": "FIXED_NOT_VERIFIED",
+   "commit_sha": [
+    "553d8fc"
+   ],
+   "test_ids": [],
+   "ci_run_id": "51160092114",
+   "evidence_paths": [
+    "audit/FOX-MASTER-QUALITY-001/R5.3/real-d1/"
+   ],
+   "remaining_risks": "Real D1 test run once by the executor; load above the tested values and recovery after a killed process are untested. Independent check pending."
+  },
+  {
+   "id": "FQ-06",
+   "severity": "P2",
+   "title": "Reports disagreed with CI",
+   "initial_state": "OPEN",
+   "final_state": "FIXED_NOT_VERIFIED",
+   "commit_sha": [
+    "553d8fc"
+   ],
+   "test_ids": [
+    "quality/make_report.py"
+   ],
+   "ci_run_id": "51160092114",
+   "evidence_paths": [
+    "audit/FOX-MASTER-QUALITY-001/FOX-MASTER-QUALITY-001.md"
+   ],
+   "remaining_risks": "Prose outside the generated blocks is still written by hand."
+  },
+  {
+   "id": "QB-01",
+   "severity": "P1",
+   "title": "Defective NOCT Desk in production",
+   "initial_state": "OPEN",
+   "final_state": "FIXED_NOT_VERIFIED",
+   "commit_sha": [
+    "5fb1b7e"
+   ],
+   "test_ids": [
+    "R5-01..R5-12"
+   ],
+   "ci_run_id": "51160092114",
+   "evidence_paths": [
+    "audit/FOX-MASTER-QUALITY-001/DELTA-2026-12-29/QB01_EVIDENCE.md"
+   ],
+   "remaining_risks": "independent check; images not in git; live behaviour"
+  },
+  {
+   "id": "QB-02",
+   "severity": "P1",
+   "title": "Publication registry empty",
+   "initial_state": "OPEN",
+   "final_state": "OPEN",
+   "commit_sha": [],
+   "test_ids": [],
+   "ci_run_id": "51160092114",
+   "evidence_paths": [
+    "audit/FOX-MASTER-QUALITY-001/DELTA-2026-12-29/QB02_EVIDENCE.md"
+   ],
+   "remaining_risks": "complete registry, automatic recording, content hash"
+  },
+  {
+   "id": "QB-03",
+   "severity": "P1",
+   "title": "Distribution gate not bound to file bytes",
+   "initial_state": "OPEN",
+   "final_state": "OPEN",
+   "commit_sha": [
+    "edb58aa",
+    "968278b",
+    "856832c"
+   ],
+   "test_ids": [
+    "tests/test_distribution_gate.py (31, branch claude/r5.1-qb03-approval)",
+    "distribution-gate-fix/probe"
+   ],
+   "ci_run_id": "51207895704",
+   "evidence_paths": [
+    "audit/FOX-MASTER-QUALITY-001/R5.1/R5.1_REPORT.md"
+   ],
+   "remaining_risks": "Owner identity is not proven: approved_by is a typed label and whoever supplies the record hash is trusted. PR #8 and PR #12 are unchanged and unmerged."
+  },
+  {
+   "id": "QB-04",
+   "severity": "P1",
+   "title": "Default branch not protected",
+   "initial_state": "OPEN",
+   "final_state": "FIXED_NOT_VERIFIED",
+   "commit_sha": [],
+   "test_ids": [],
+   "ci_run_id": "51160092114",
+   "evidence_paths": [
+    "audit/FOX-MASTER-QUALITY-001/DELTA-2026-12-29/QB04_EVIDENCE.md"
+   ],
+   "remaining_risks": "release gate not required; check workflow not on master"
+  },
+  {
+   "id": "QB-05",
+   "severity": "P1",
+   "title": "Production code not in git",
+   "initial_state": "OPEN",
+   "final_state": "BLOCKED_OWNER_APPROVAL",
+   "commit_sha": [],
+   "test_ids": [],
+   "ci_run_id": "51160092114",
+   "evidence_paths": [
+    "audit/FOX-MASTER-QUALITY-001/R5.3/CODE_INVENTORY.md"
+   ],
+   "remaining_risks": "Inventoried: 183 code files in project files, 12 byte-identical in git. Publishing them into the public repository needs owner approval."
+  },
+  {
+   "id": "NF-01",
+   "severity": "P2",
+   "title": "One cron invocation can exceed 50 D1 query calls (Workers Free limit)",
+   "initial_state": "OPEN",
+   "final_state": "FIXED_NOT_VERIFIED",
+   "commit_sha": [
+    "fbf4869"
+   ],
+   "test_ids": [
+    "noct-desk/test-d1/counter.test.js (12 tests)"
+   ],
+   "ci_run_id": "51207895704",
+   "evidence_paths": [
+    "audit/FOX-MASTER-QUALITY-001/R5.3/R5.3_REPORT.md"
+   ],
+   "remaining_risks": "Hard ceiling 45 calls (R5.2) plus a reserve of 8 before new work (R5.3). Heavy backlog in emulation: at most 36 calls, nothing refused. Real D1 not run."
+  },
+  {
+   "id": "FQ-07",
+   "severity": "P1",
+   "title": "Release gate could be avoided or lifted by the change under review",
+   "initial_state": "OPEN",
+   "final_state": "OPEN",
+   "commit_sha": [
+    "a2cc959"
+   ],
+   "test_ids": [
+    "quality/test_policy.py",
+    "quality/test_workflows.py",
+    "quality/mutation_gate.py"
+   ],
+   "ci_run_id": "51207895704",
+   "evidence_paths": [
+    "audit/FOX-MASTER-QUALITY-001/DELTA-2026-12-29/FQ07_EVIDENCE.md"
+   ],
+   "remaining_risks": "install gate on master and require it (owner)"
+  }
+ ]
+}
