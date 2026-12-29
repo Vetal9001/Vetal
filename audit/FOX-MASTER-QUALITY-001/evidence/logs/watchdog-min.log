@@ -1,0 +1,23 @@
+PASS clean store                                  -> 
+PASS W1 duplicate asset_id                        -> duplicate asset_id: VIDEO-MAIN-v1.json and copy.json
+PASS W1 duplicate legacy id                       -> duplicate legacy id: registry.csv and registry.csv
+PASS W2 package -> missing asset card             -> asset CASE-0004-SH1/THUMB-COVER-v1 has no asset card
+PASS W2 legacy registry file missing              -> registry.csv file missing: fox-media/videos/none.mp4
+PASS W3 asset file missing                        -> file missing: fox-media/videos/CASE-0004-SH1/THUMB-COVER-v1.bin
+PASS W3 file changed (SHA mismatch)               -> SHA-256 mismatch: card 6c30766e3a6d file 4318054edde9 (if the card was written before the 
+PASS W4 STALE: asset re-rendered after freeze     -> STALE: asset CASE-0004-SH1/VIDEO-MAIN-v1 changed (package 6c30766e3a6d card b2ea4b6c39b7)
+PASS W4 manifest edited after SOURCE_HASH         -> SOURCE_HASH does not match manifest content (edited after freezing)
+PASS W4 approval for another SOURCE_HASH          -> seq 3: approval was given for another SOURCE_HASH (must be STALE, not sent)
+PASS W5 schema violation (YT not manual)          -> package_manifest schema: 'MANUAL_ACCOUNT' was expected
+PASS W5 forbidden transition                      -> seq 4: delivery NOT_SENT->PUBLISHED not allowed
+PASS W5 hash chain edited                         -> event hash mismatch (edited)
+PASS W6 second SEND_STARTED same PUB_ID           -> 2 SEND_STARTED for one PUB_ID (repeated send)
+PASS W6 retry while UNKNOWN (blind resend)        -> retry of CASE-0004-SH1/PUB-TG-001 while its result is UNKNOWN_RESULT (blind resend; reconc
+PASS W7 UNKNOWN_RESULT -> reconcile               -> UNKNOWN_RESULT: may have been published; reconcile with Telegram before anything else, nev
+PASS W7 stuck SENDING                             -> stuck in SENDING since 2026-12-19T12:12:00Z; treat as UNKNOWN, reconcile
+PASS W7 desk draft UNKNOWN                        -> status UNKNOWN: delivery unknown, reconcile with Telegram (do not resend)
+PASS W6 desk two ONCE sends                       -> 2 ONCE sends for one draft
+PASS W8 desk PUBLISHED without message_id         -> PUBLISHED without Telegram message_id
+PASS W8 desk sent but status not PUBLISHED        -> Telegram send recorded but draft status is APPROVED
+PASS read-only: store unchanged (content+mtime)   -> d84d26c4323a == d84d26c4323a
+RESULT PASS (22 cases)

@@ -1,0 +1,237 @@
+{
+ "test": "real Telegram publication via test Worker and test D1",
+ "date": "2026-12-23",
+ "bot": "@Noct_valp_bot (test bot)",
+ "channel": "@noct_case (public, chosen by owner)",
+ "message_url": "https://t.me/noct_case/4",
+ "code": "claude/r5.3-close-gaps b12239a, main=src/index.js",
+ "audit_chain": {
+  "rows": 6,
+  "valid": true,
+  "head": "d5703542256f145eed2c7154bb913142598a31aa861504df5680c4cc30c67f7f"
+ },
+ "drafts": [
+  {
+   "id": "d572868485",
+   "kind": "post",
+   "body": "Тестовый пост",
+   "status": "PUBLISHED",
+   "created_at": "2026-12-23T06:58:25.555Z",
+   "decided_at": "2026-12-23T06:58:32.419Z",
+   "published_msg": 4,
+   "error": null
+  }
+ ],
+ "outbox": [
+  {
+   "id": "572868481:reply",
+   "method": "sendMessage",
+   "class": "SAFE_REPEAT",
+   "status": "SENT",
+   "attempts": 1,
+   "draft_id": null,
+   "result": null,
+   "created_at": "2026-12-23T06:49:43.072Z"
+  },
+  {
+   "id": "572868482:whoami",
+   "method": "sendMessage",
+   "class": "SAFE_REPEAT",
+   "status": "SENT",
+   "attempts": 1,
+   "draft_id": null,
+   "result": null,
+   "created_at": "2026-12-23T06:50:47.738Z"
+  },
+  {
+   "id": "572868483:reply",
+   "method": "sendMessage",
+   "class": "SAFE_REPEAT",
+   "status": "SENT",
+   "attempts": 1,
+   "draft_id": null,
+   "result": null,
+   "created_at": "2026-12-23T06:57:11.335Z"
+  },
+  {
+   "id": "572868484:reply",
+   "method": "sendMessage",
+   "class": "SAFE_REPEAT",
+   "status": "SENT",
+   "attempts": 1,
+   "draft_id": null,
+   "result": null,
+   "created_at": "2026-12-23T06:57:30.676Z"
+  },
+  {
+   "id": "572868485:preview",
+   "method": "sendMessage",
+   "class": "SAFE_REPEAT",
+   "status": "SENT",
+   "attempts": 1,
+   "draft_id": "d572868485",
+   "result": null,
+   "created_at": "2026-12-23T06:58:25.555Z"
+  },
+  {
+   "id": "572868486:ack",
+   "method": "answerCallbackQuery",
+   "class": "SAFE_REPEAT",
+   "status": "SENT",
+   "attempts": 1,
+   "draft_id": null,
+   "result": null,
+   "created_at": "2026-12-23T06:58:29.618Z"
+  },
+  {
+   "id": "572868486:confirm",
+   "method": "sendMessage",
+   "class": "SAFE_REPEAT",
+   "status": "SENT",
+   "attempts": 1,
+   "draft_id": "d572868485",
+   "result": null,
+   "created_at": "2026-12-23T06:58:29.618Z"
+  },
+  {
+   "id": "572868487:ack",
+   "method": "answerCallbackQuery",
+   "class": "SAFE_REPEAT",
+   "status": "SENT",
+   "attempts": 1,
+   "draft_id": null,
+   "result": null,
+   "created_at": "2026-12-23T06:58:32.419Z"
+  },
+  {
+   "id": "cron:d572868485:1",
+   "method": "sendMessage",
+   "class": "ONCE",
+   "status": "SENT",
+   "attempts": 1,
+   "draft_id": "d572868485",
+   "result": "4",
+   "created_at": "2026-12-23T06:59:12.653Z"
+  }
+ ],
+ "inbox": [
+  {
+   "update_id": 572868481,
+   "kind": "owner_msg",
+   "status": "DONE",
+   "attempts": 1,
+   "outcome": "noop",
+   "received_at": "2026-12-23T06:49:43.017Z"
+  },
+  {
+   "update_id": 572868482,
+   "kind": "whoami",
+   "status": "DONE",
+   "attempts": 1,
+   "outcome": "applied",
+   "received_at": "2026-12-23T06:50:47.681Z"
+  },
+  {
+   "update_id": 572868483,
+   "kind": "owner_msg",
+   "status": "DONE",
+   "attempts": 1,
+   "outcome": "noop",
+   "received_at": "2026-12-23T06:57:11.275Z"
+  },
+  {
+   "update_id": 572868484,
+   "kind": "owner_msg",
+   "status": "DONE",
+   "attempts": 1,
+   "outcome": "noop",
+   "received_at": "2026-12-23T06:57:30.625Z"
+  },
+  {
+   "update_id": 572868485,
+   "kind": "owner_msg",
+   "status": "DONE",
+   "attempts": 1,
+   "outcome": "applied",
+   "received_at": "2026-12-23T06:58:25.505Z"
+  },
+  {
+   "update_id": 572868486,
+   "kind": "callback",
+   "status": "DONE",
+   "attempts": 1,
+   "outcome": "applied",
+   "received_at": "2026-12-23T06:58:29.559Z"
+  },
+  {
+   "update_id": 572868487,
+   "kind": "callback",
+   "status": "DONE",
+   "attempts": 1,
+   "outcome": "applied",
+   "received_at": "2026-12-23T06:58:32.361Z"
+  }
+ ],
+ "audit_log": [
+  {
+   "seq": 1,
+   "ts": "2026-12-23T06:50:47.738Z",
+   "actor": "system",
+   "action": "whoami",
+   "draft_id": null,
+   "detail": null,
+   "prev_hash": "GENESIS",
+   "hash": "214c6218eb5505ae0cf5dfc7a36c858cbb4c66247251624f777ca0206f1c7410"
+  },
+  {
+   "seq": 2,
+   "ts": "2026-12-23T06:58:25.555Z",
+   "actor": "owner",
+   "action": "draft_created",
+   "draft_id": "d572868485",
+   "detail": "{\"len\":13}",
+   "prev_hash": "214c6218eb5505ae0cf5dfc7a36c858cbb4c66247251624f777ca0206f1c7410",
+   "hash": "7b396f9db35d56a42df7a4a8b785ec375b5a06d02818d60f22058c72214ae9a0"
+  },
+  {
+   "seq": 3,
+   "ts": "2026-12-23T06:58:29.618Z",
+   "actor": "owner",
+   "action": "approve_step1",
+   "draft_id": "d572868485",
+   "detail": null,
+   "prev_hash": "7b396f9db35d56a42df7a4a8b785ec375b5a06d02818d60f22058c72214ae9a0",
+   "hash": "5d1491db6bf93366cbe9c08dee9b4067fbcad7c43a0c10ecb6deb4056d166b02"
+  },
+  {
+   "seq": 4,
+   "ts": "2026-12-23T06:58:32.419Z",
+   "actor": "owner",
+   "action": "approve_confirm",
+   "draft_id": "d572868485",
+   "detail": null,
+   "prev_hash": "5d1491db6bf93366cbe9c08dee9b4067fbcad7c43a0c10ecb6deb4056d166b02",
+   "hash": "57196718856e606473b672354efb2464fe6fe00a1650a7e37c813c8bd381212e"
+  },
+  {
+   "seq": 5,
+   "ts": "2026-12-23T06:59:12.653Z",
+   "actor": "cron",
+   "action": "scheduled",
+   "draft_id": "d572868485",
+   "detail": "{\"v\":1}",
+   "prev_hash": "57196718856e606473b672354efb2464fe6fe00a1650a7e37c813c8bd381212e",
+   "hash": "40b3d9fc207e4437bd22f7451f4374f0d77f4cc240fd2563bc44704b024c4c5a"
+  },
+  {
+   "seq": 6,
+   "ts": "2026-12-23T06:59:15.106Z",
+   "actor": "bot",
+   "action": "published",
+   "draft_id": "d572868485",
+   "detail": "{\"msg\":4}",
+   "prev_hash": "40b3d9fc207e4437bd22f7451f4374f0d77f4cc240fd2563bc44704b024c4c5a",
+   "hash": "d5703542256f145eed2c7154bb913142598a31aa861504df5680c4cc30c67f7f"
+  }
+ ]
+}

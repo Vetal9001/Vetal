@@ -1,0 +1,105 @@
+{
+ "id": "E08-pull-requests",
+ "goal": "open and merged pull requests",
+ "source": "gh api repos/vetal9001/vetal/pulls?state=all",
+ "utc": "2026-12-22T20:14:46Z",
+ "hidden": "nothing",
+ "result": [
+  {
+   "number": 12,
+   "state": "open",
+   "draft": true,
+   "merged_at": null,
+   "head": "968278b3965f840dc162089eeeb945759a5e0fa7",
+   "base": "fox-media/minimal-monetization-architecture-2026-12-20"
+  },
+  {
+   "number": 11,
+   "state": "open",
+   "draft": true,
+   "merged_at": null,
+   "head": "9cc4e92dd6e7c576b6478df88616b5ac945f1813",
+   "base": "fox-media/consolidated-update-spec-2026-12-20"
+  },
+  {
+   "number": 10,
+   "state": "open",
+   "draft": true,
+   "merged_at": null,
+   "head": "f3c7604ddb6ccab9423690012c6d7d674ef29130",
+   "base": "fox-media/consolidated-update-spec-2026-12-20"
+  },
+  {
+   "number": 9,
+   "state": "open",
+   "draft": true,
+   "merged_at": null,
+   "head": "678c136b60900f69b38f5ecc6a1d23a03347e092",
+   "base": "fox-media/skills-design-context-2026-12-20"
+  },
+  {
+   "number": 8,
+   "state": "open",
+   "draft": true,
+   "merged_at": null,
+   "head": "d80dcac3abcff68923762710a7a931489e880f21",
+   "base": "master"
+  },
+  {
+   "number": 7,
+   "state": "open",
+   "draft": true,
+   "merged_at": null,
+   "head": "d4a648feffe5e9438687abaac2a45703170c726a",
+   "base": "fox-media/skills-design-context-2026-12-20"
+  },
+  {
+   "number": 6,
+   "state": "open",
+   "draft": false,
+   "merged_at": null,
+   "head": "a9fdf3dd5647c4a1f5779bc1a298dfd3e6c6c77e",
+   "base": "master"
+  },
+  {
+   "number": 5,
+   "state": "open",
+   "draft": true,
+   "merged_at": null,
+   "head": "a1ac088fefaddba5e4619f3e8f2d7e08dd063bae",
+   "base": "master"
+  },
+  {
+   "number": 4,
+   "state": "open",
+   "draft": false,
+   "merged_at": null,
+   "head": "8fa2213006126489e702b4c80ffa1e3cd7e51fab",
+   "base": "master"
+  },
+  {
+   "number": 3,
+   "state": "open",
+   "draft": true,
+   "merged_at": null,
+   "head": "e9574e2fc294a537ed33a998185c4b183ea7e79c",
+   "base": "master"
+  },
+  {
+   "number": 2,
+   "state": "open",
+   "draft": true,
+   "merged_at": null,
+   "head": "d843af0508c7161cde64f3f11dfd2797e596add3",
+   "base": "claude/project-thread-ttifrv"
+  },
+  {
+   "number": 1,
+   "state": "open",
+   "draft": false,
+   "merged_at": null,
+   "head": "0a22e484701a218e1772ae81a0443823c8bb66d8",
+   "base": "master"
+  }
+ ]
+}

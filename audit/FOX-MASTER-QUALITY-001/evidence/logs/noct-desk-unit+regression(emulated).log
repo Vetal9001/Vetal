@@ -1,0 +1,770 @@
+
+> noct-desk@0.1.6 test
+> node --no-warnings --test test/desk.test.js test/r2.test.js test/r3.test.js test/r4.test.js test/r5.test.js test-d1/smoke.test.js test-d1/isolation.test.js
+
+TAP version 13
+# Subtest: ISO-1 production-like database (no marker) -> refused, data untouched
+ok 1 - ISO-1 production-like database (no marker) -> refused, data untouched
+  ---
+  duration_ms: 7.771185
+  type: 'test'
+  ...
+# Subtest: ISO-2 marker present but a foreign draft exists -> refused, data untouched
+ok 2 - ISO-2 marker present but a foreign draft exists -> refused, data untouched
+  ---
+  duration_ms: 1.728961
+  type: 'test'
+  ...
+# Subtest: ISO-3 HARNESS_ISOLATED missing -> refused
+ok 3 - ISO-3 HARNESS_ISOLATED missing -> refused
+  ---
+  duration_ms: 1.315442
+  type: 'test'
+  ...
+# Subtest: BUD-1 dead-man switch: missing or expired allow_until -> nothing runs
+ok 4 - BUD-1 dead-man switch: missing or expired allow_until -> nothing runs
+  ---
+  duration_ms: 2.769075
+  type: 'test'
+  ...
+# Subtest: BUD-2 a round that throws still counts against the budget
+ok 5 - BUD-2 a round that throws still counts against the budget
+  ---
+  duration_ms: 3.842643
+  type: 'test'
+  ...
+# Subtest: BUD-3 daily budget stops before the next round; only a local config can raise it
+ok 6 - BUD-3 daily budget stops before the next round; only a local config can raise it
+  ---
+  duration_ms: 2.508075
+  type: 'test'
+  ...
+# Subtest: LOCK-1 two overlapping runs: the second does nothing while the first holds the lock
+ok 7 - LOCK-1 two overlapping runs: the second does nothing while the first holds the lock
+  ---
+  duration_ms: 19.777785
+  type: 'test'
+  ...
+# Subtest: harness D1 N=2 passes on v0.1.5 (emulation)
+ok 8 - harness D1 N=2 passes on v0.1.5 (emulation)
+  ---
+  duration_ms: 25.141866
+  type: 'test'
+  ...
+# Subtest: harness D1 N=5 passes on v0.1.5 (emulation)
+ok 9 - harness D1 N=5 passes on v0.1.5 (emulation)
+  ---
+  duration_ms: 18.266127
+  type: 'test'
+  ...
+# Subtest: harness D1 N=10 passes on v0.1.5 (emulation)
+ok 10 - harness D1 N=10 passes on v0.1.5 (emulation)
+  ---
+  duration_ms: 24.351852
+  type: 'test'
+  ...
+# Subtest: harness D2 N=2 passes on v0.1.5 (emulation)
+ok 11 - harness D2 N=2 passes on v0.1.5 (emulation)
+  ---
+  duration_ms: 13.889044
+  type: 'test'
+  ...
+# Subtest: harness D2 N=5 passes on v0.1.5 (emulation)
+ok 12 - harness D2 N=5 passes on v0.1.5 (emulation)
+  ---
+  duration_ms: 16.51743
+  type: 'test'
+  ...
+# Subtest: harness D2 N=10 passes on v0.1.5 (emulation)
+ok 13 - harness D2 N=10 passes on v0.1.5 (emulation)
+  ---
+  duration_ms: 22.579021
+  type: 'test'
+  ...
+# Subtest: harness D3 N=2 passes on v0.1.5 (emulation)
+ok 14 - harness D3 N=2 passes on v0.1.5 (emulation)
+  ---
+  duration_ms: 7.318605
+  type: 'test'
+  ...
+# Subtest: harness D3 N=5 passes on v0.1.5 (emulation)
+ok 15 - harness D3 N=5 passes on v0.1.5 (emulation)
+  ---
+  duration_ms: 11.946446
+  type: 'test'
+  ...
+# Subtest: harness D3 N=10 passes on v0.1.5 (emulation)
+ok 16 - harness D3 N=10 passes on v0.1.5 (emulation)
+  ---
+  duration_ms: 23.553298
+  type: 'test'
+  ...
+# Subtest: harness D4 N=2 passes on v0.1.5 (emulation)
+ok 17 - harness D4 N=2 passes on v0.1.5 (emulation)
+  ---
+  duration_ms: 1301.938264
+  type: 'test'
+  ...
+# Subtest: harness D4 N=5 passes on v0.1.5 (emulation)
+ok 18 - harness D4 N=5 passes on v0.1.5 (emulation)
+  ---
+  duration_ms: 1269.957527
+  type: 'test'
+  ...
+# Subtest: harness D4 N=10 passes on v0.1.5 (emulation)
+ok 19 - harness D4 N=10 passes on v0.1.5 (emulation)
+  ---
+  duration_ms: 1289.157575
+  type: 'test'
+  ...
+# Subtest: harness D5 N=2 passes on v0.1.5 (emulation)
+ok 20 - harness D5 N=2 passes on v0.1.5 (emulation)
+  ---
+  duration_ms: 9.057793
+  type: 'test'
+  ...
+# Subtest: harness D5 N=5 passes on v0.1.5 (emulation)
+ok 21 - harness D5 N=5 passes on v0.1.5 (emulation)
+  ---
+  duration_ms: 15.809362
+  type: 'test'
+  ...
+# Subtest: harness D5 N=10 passes on v0.1.5 (emulation)
+ok 22 - harness D5 N=10 passes on v0.1.5 (emulation)
+  ---
+  duration_ms: 22.478588
+  type: 'test'
+  ...
+# Subtest: harness D8 N=2 passes on v0.1.5 (emulation)
+ok 23 - harness D8 N=2 passes on v0.1.5 (emulation)
+  ---
+  duration_ms: 8.355394
+  type: 'test'
+  ...
+# Subtest: harness D8 N=5 passes on v0.1.5 (emulation)
+ok 24 - harness D8 N=5 passes on v0.1.5 (emulation)
+  ---
+  duration_ms: 17.512982
+  type: 'test'
+  ...
+# Subtest: harness D8 N=10 passes on v0.1.5 (emulation)
+ok 25 - harness D8 N=10 passes on v0.1.5 (emulation)
+  ---
+  duration_ms: 22.02523
+  type: 'test'
+  ...
+# Subtest: harness detects a duplicate (check is not vacuous)
+ok 26 - harness detects a duplicate (check is not vacuous)
+  ---
+  duration_ms: 3.546755
+  type: 'test'
+  ...
+# Subtest: plan size
+ok 27 - plan size
+  ---
+  duration_ms: 0.190139
+  type: 'test'
+  ...
+# Subtest: T01 forged or missing secret header -> 401, nothing stored
+ok 28 - T01 forged or missing secret header -> 401, nothing stored
+  ---
+  duration_ms: 37.580645
+  type: 'test'
+  ...
+# Subtest: T02 happy path: draft -> approve -> confirm -> one publication
+ok 29 - T02 happy path: draft -> approve -> confirm -> one publication
+  ---
+  duration_ms: 19.837402
+  type: 'test'
+  ...
+# Subtest: F1 duplicate delivery of the same update -> one draft, one preview
+ok 30 - F1 duplicate delivery of the same update -> one draft, one preview
+  ---
+  duration_ms: 5.607614
+  type: 'test'
+  ...
+# Subtest: F2 D1 write fails at intake -> 500, nothing stored; Telegram retry then succeeds
+ok 31 - F2 D1 write fails at intake -> 500, nothing stored; Telegram retry then succeeds
+  ---
+  duration_ms: 12.062814
+  type: 'test'
+  ...
+# Subtest: F3 waitUntil lost after intake -> cron processes the NEW row
+ok 32 - F3 waitUntil lost after intake -> cron processes the NEW row
+  ---
+  duration_ms: 3.42503
+  type: 'test'
+  ...
+# Subtest: F4 worker dies after claim, before batch -> lease expires, cron reprocesses once
+ok 33 - F4 worker dies after claim, before batch -> lease expires, cron reprocesses once
+  ---
+  duration_ms: 3.627657
+  type: 'test'
+  ...
+# Subtest: F5 processing batch fails -> nothing applied, RETRY, then applied exactly once
+ok 34 - F5 processing batch fails -> nothing applied, RETRY, then applied exactly once
+  ---
+  duration_ms: 3.42697
+  type: 'test'
+  ...
+# Subtest: F5b after 5 failed attempts -> DEAD and owner is told
+ok 35 - F5b after 5 failed attempts -> DEAD and owner is told
+  ---
+  duration_ms: 13.480413
+  type: 'test'
+  ...
+# Subtest: F6 SAFE message send fails (network) -> retried, delivered
+ok 36 - F6 SAFE message send fails (network) -> retried, delivered
+  ---
+  duration_ms: 3.006713
+  type: 'test'
+  ...
+# Subtest: F7 publication call dies (timeout) -> UNKNOWN after 10 min, never resent; /resolve closes it
+ok 37 - F7 publication call dies (timeout) -> UNKNOWN after 10 min, never resent; /resolve closes it
+  ---
+  duration_ms: 12.993783
+  type: 'test'
+  ...
+# Subtest: F8 429 on publication -> waits retry_after, publishes once
+ok 38 - F8 429 on publication -> waits retry_after, publishes once
+  ---
+  duration_ms: 7.554926
+  type: 'test'
+  ...
+# Subtest: F9 update lost by Telegram (never delivered) -> no publication, draft waits
+ok 39 - F9 update lost by Telegram (never delivered) -> no publication, draft waits
+  ---
+  duration_ms: 7.366565
+  type: 'test'
+  ...
+# Subtest: F10 double press on Confirm -> one publication, second gets "Already done"
+ok 40 - F10 double press on Confirm -> one publication, second gets "Already done"
+  ---
+  duration_ms: 6.307223
+  type: 'test'
+  ...
+# Subtest: F11 two concurrent processors on one update -> one applies
+ok 41 - F11 two concurrent processors on one update -> one applies
+  ---
+  duration_ms: 6.912776
+  type: 'test'
+  ...
+# Subtest: F12 inbox rows are removed after 3 days
+ok 42 - F12 inbox rows are removed after 3 days
+  ---
+  duration_ms: 2.403131
+  type: 'test'
+  ...
+# Subtest: S01 stranger DM -> rejected, no draft, raw user id not stored
+ok 43 - S01 stranger DM -> rejected, no draft, raw user id not stored
+  ---
+  duration_ms: 1.897116
+  type: 'test'
+  ...
+# Subtest: S02 non-owner presses a valid button -> no transition
+ok 44 - S02 non-owner presses a valid button -> no transition
+  ---
+  duration_ms: 4.448905
+  type: 'test'
+  ...
+# Subtest: S03 old button after Cancel -> noop
+ok 45 - S03 old button after Cancel -> noop
+  ---
+  duration_ms: 10.535465
+  type: 'test'
+  ...
+# Subtest: S04 button older than 72 h -> noop, draft EXPIRED
+ok 46 - S04 button older than 72 h -> noop, draft EXPIRED
+  ---
+  duration_ms: 4.026074
+  type: 'test'
+  ...
+# Subtest: S05 forged callback_data -> rejected
+ok 47 - S05 forged callback_data -> rejected
+  ---
+  duration_ms: 4.165872
+  type: 'test'
+  ...
+# Subtest: K01 PUBLISH_ENABLED=false -> nothing published; true -> published
+ok 48 - K01 PUBLISH_ENABLED=false -> nothing published; true -> published
+  ---
+  duration_ms: 7.299334
+  type: 'test'
+  ...
+# Subtest: K02 /pause blocks, /resume releases
+ok 49 - K02 /pause blocks, /resume releases
+  ---
+  duration_ms: 11.452852
+  type: 'test'
+  ...
+# Subtest: K03 BOT_ENABLED=false -> webhook does nothing
+ok 50 - K03 BOT_ENABLED=false -> webhook does nothing
+  ---
+  duration_ms: 0.825117
+  type: 'test'
+  ...
+# Subtest: K04 daily limit 10 -> 11th not published, desk paused, owner told
+ok 51 - K04 daily limit 10 -> 11th not published, desk paused, owner told
+  ---
+  duration_ms: 49.885318
+  type: 'test'
+  ...
+# Subtest: R01 restore rolled a published draft back to APPROVED -> /reconcile prevents a second publication
+ok 52 - R01 restore rolled a published draft back to APPROVED -> /reconcile prevents a second publication
+  ---
+  duration_ms: 8.643631
+  type: 'test'
+  ...
+# Subtest: R02 restore WITHOUT the procedure republishes (documents why step 1 + /reconcile are mandatory)
+ok 53 - R02 restore WITHOUT the procedure republishes (documents why step 1 + /reconcile are mandatory)
+  ---
+  duration_ms: 10.747695
+  type: 'test'
+  ...
+# Subtest: L01 audit chain verifies; tampering and checkpoint mismatch are detected
+ok 54 - L01 audit chain verifies; tampering and checkpoint mismatch are detected
+  ---
+  duration_ms: 6.673942
+  type: 'test'
+  ...
+# Subtest: L02 full chain rewrite is NOT detected without an external checkpoint (documented limit)
+ok 55 - L02 full chain rewrite is NOT detected without an external checkpoint (documented limit)
+  ---
+  duration_ms: 4.982172
+  type: 'test'
+  ...
+# Subtest: L03 concurrent processing of two updates -> no fork in the chain
+ok 56 - L03 concurrent processing of two updates -> no fork in the chain
+  ---
+  duration_ms: 3.636962
+  type: 'test'
+  ...
+# Subtest: L04 daily checkpoint is sent once at 00:05 UTC
+ok 57 - L04 daily checkpoint is sent once at 00:05 UTC
+  ---
+  duration_ms: 6.730736
+  type: 'test'
+  ...
+# Subtest: P01 Telegram rejects publication (400) -> FAILED, owner told, no retry
+ok 58 - P01 Telegram rejects publication (400) -> FAILED, owner told, no retry
+  ---
+  duration_ms: 6.666598
+  type: 'test'
+  ...
+# Subtest: D01 group/channel traffic stores no content
+ok 59 - D01 group/channel traffic stores no content
+  ---
+  duration_ms: 1.30651
+  type: 'test'
+  ...
+# Subtest: C01 safeEqual
+ok 60 - C01 safeEqual
+  ---
+  duration_ms: 0.669939
+  type: 'test'
+  ...
+# Subtest: U01 SETUP_MODE: forwarded channel post -> reply with user id and channel id
+ok 61 - U01 SETUP_MODE: forwarded channel post -> reply with user id and channel id
+  ---
+  duration_ms: 2.423621
+  type: 'test'
+  ...
+# Subtest: U02 SETUP_MODE off: forwarded post from owner is a normal draft, no id lookup
+ok 62 - U02 SETUP_MODE off: forwarded post from owner is a normal draft, no id lookup
+  ---
+  duration_ms: 2.282914
+  type: 'test'
+  ...
+# Subtest: U03 SETUP_MODE: cron registers webhook once when URL differs, then leaves it
+ok 63 - U03 SETUP_MODE: cron registers webhook once when URL differs, then leaves it
+  ---
+  duration_ms: 1.926015
+  type: 'test'
+  ...
+# Subtest: U04 SETUP_MODE off: cron never touches the webhook
+ok 64 - U04 SETUP_MODE off: cron never touches the webhook
+  ---
+  duration_ms: 1.326993
+  type: 'test'
+  ...
+# Subtest: U05 OWNER_USER_ID not configured -> no checkpoint/heartbeat rows queued (found live 2026-12-19)
+ok 65 - U05 OWNER_USER_ID not configured -> no checkpoint/heartbeat rows queued (found live 2026-12-19)
+  ---
+  duration_ms: 1.538942
+  type: 'test'
+  ...
+# Subtest: X01 UNKNOWN -> /resolve pending -> re-approve -> published once with version 2 (NDX-01, was stuck PUBLISHING)
+ok 66 - X01 UNKNOWN -> /resolve pending -> re-approve -> published once with version 2 (NDX-01, was stuck PUBLISHING)
+  ---
+  duration_ms: 17.391382
+  type: 'test'
+  ...
+# Subtest: X02 outbox id collision (legacy data) -> UNKNOWN + owner told, nothing sent
+ok 67 - X02 outbox id collision (legacy data) -> UNKNOWN + owner told, nothing sent
+  ---
+  duration_ms: 5.099106
+  type: 'test'
+  ...
+# Subtest: X03 orphan PUBLISHING (no publication row) -> UNKNOWN + owner told (NDX-01 guard for existing data)
+ok 68 - X03 orphan PUBLISHING (no publication row) -> UNKNOWN + owner told (NDX-01 guard for existing data)
+  ---
+  duration_ms: 5.604773
+  type: 'test'
+  ...
+# Subtest: X04 two Confirm presses processed concurrently -> one APPROVED transition, one publication
+ok 69 - X04 two Confirm presses processed concurrently -> one APPROVED transition, one publication
+  ---
+  duration_ms: 7.281086
+  type: 'test'
+  ...
+# Subtest: X05 Telegram answers publication with non-JSON (proxy 502) -> treated as unknown, never resent
+ok 70 - X05 Telegram answers publication with non-JSON (proxy 502) -> treated as unknown, never resent
+  ---
+  duration_ms: 11.059814
+  type: 'test'
+  ...
+# Subtest: X06 overlapping cron runs -> one "scheduled" audit row, one publication (NDX-02)
+ok 71 - X06 overlapping cron runs -> one "scheduled" audit row, one publication (NDX-02)
+  ---
+  duration_ms: 12.509747
+  type: 'test'
+  ...
+# Subtest: X07 preview and confirm name the target channel (NDX-06)
+ok 72 - X07 preview and confirm name the target channel (NDX-06)
+  ---
+  duration_ms: 4.427648
+  type: 'test'
+  ...
+# Subtest: X08 post accepted by Telegram but state batch fails -> proof kept, PUBLISHED by next cron, never resent (NDX-03)
+ok 73 - X08 post accepted by Telegram but state batch fails -> proof kept, PUBLISHED by next cron, never resent (NDX-03)
+  ---
+  duration_ms: 15.584851
+  type: 'test'
+  ...
+# Subtest: R2-01a PUBLISHING + outbox UNKNOWN -> draft UNKNOWN, owner told it MAY have been published, never "not sent"
+ok 74 - R2-01a PUBLISHING + outbox UNKNOWN -> draft UNKNOWN, owner told it MAY have been published, never "not sent"
+  ---
+  duration_ms: 40.288708
+  type: 'test'
+  ...
+# Subtest: R2-01b PUBLISHING + outbox FAILED (Telegram refused) -> UNKNOWN with the refusal quoted, no resend
+ok 75 - R2-01b PUBLISHING + outbox FAILED (Telegram refused) -> UNKNOWN with the refusal quoted, no resend
+  ---
+  duration_ms: 8.746082
+  type: 'test'
+  ...
+# Subtest: R2-01c PUBLISHING with no publication record at all -> wording says no send attempt is recorded (not a proof of absence)
+ok 76 - R2-01c PUBLISHING with no publication record at all -> wording says no send attempt is recorded (not a proof of absence)
+  ---
+  duration_ms: 9.103454
+  type: 'test'
+  ...
+# Subtest: R2-02 SENT + PUBLISHING, two crons interleaved -> one "published" audit, chain intact, no resend
+ok 77 - R2-02 SENT + PUBLISHING, two crons interleaved -> one "published" audit, chain intact, no resend
+  ---
+  duration_ms: 11.808633
+  type: 'test'
+  ...
+# Subtest: R2-03a collision with an existing UNKNOWN record -> no send, owner told it MAY have been published
+ok 78 - R2-03a collision with an existing UNKNOWN record -> no send, owner told it MAY have been published
+  ---
+  duration_ms: 9.18327
+  type: 'test'
+  ...
+# Subtest: R2-03b collision with an existing SENT record -> no send, owner told Telegram confirmed message N
+ok 79 - R2-03b collision with an existing SENT record -> no send, owner told Telegram confirmed message N
+  ---
+  duration_ms: 9.499032
+  type: 'test'
+  ...
+# Subtest: R2-04a Telegram confirmed, outbox SENT, recovery batch fails 6 times -> eventually PUBLISHED once, never resent
+ok 80 - R2-04a Telegram confirmed, outbox SENT, recovery batch fails 6 times -> eventually PUBLISHED once, never resent
+  ---
+  duration_ms: 16.380601
+  type: 'test'
+  ...
+# Subtest: R2-04b Telegram confirmed but even the proof write fails -> UNKNOWN after 10 min, never resent
+ok 81 - R2-04b Telegram confirmed but even the proof write fails -> UNKNOWN after 10 min, never resent
+  ---
+  duration_ms: 10.539513
+  type: 'test'
+  ...
+# Subtest: R2-06 orphan handled by two interleaved crons -> one audit row, one owner message
+ok 82 - R2-06 orphan handled by two interleaved crons -> one audit row, one owner message
+  ---
+  duration_ms: 8.669009
+  type: 'test'
+  ...
+# Subtest: R2-07 UNKNOWN sweep by two interleaved crons -> one "unknown" audit row, one owner message, no resend
+ok 83 - R2-07 UNKNOWN sweep by two interleaved crons -> one "unknown" audit row, one owner message, no resend
+  ---
+  duration_ms: 10.176807
+  type: 'test'
+  ...
+# Subtest: R2-02b SENT + PUBLISHING, other cron commits before our audit read -> still one "published" audit
+ok 84 - R2-02b SENT + PUBLISHING, other cron commits before our audit read -> still one "published" audit
+  ---
+  duration_ms: 5.945719
+  type: 'test'
+  ...
+# Subtest: R2-06b orphan, other cron commits before our audit read -> one audit row
+ok 85 - R2-06b orphan, other cron commits before our audit read -> one audit row
+  ---
+  duration_ms: 7.078107
+  type: 'test'
+  ...
+# Subtest: R2-07b UNKNOWN sweep, other cron commits before our audit read -> one "unknown" audit row, one message
+ok 86 - R2-07b UNKNOWN sweep, other cron commits before our audit read -> one "unknown" audit row, one message
+  ---
+  duration_ms: 6.790511
+  type: 'test'
+  ...
+# Subtest: R2-P1-01 old version ONCE SENT (acknowledged), current version PUBLISHING with no ONCE row -> orphan detected for the current version
+ok 87 - R2-P1-01 old version ONCE SENT (acknowledged), current version PUBLISHING with no ONCE row -> orphan detected for the current version
+  ---
+  duration_ms: 38.170869
+  type: 'test'
+  ...
+# Subtest: R3-A[SENT] old v1 SENT + current v2 PUBLISHING without ONCE -> v2 orphan -> UNKNOWN, nothing sent, one alarm
+ok 88 - R3-A[SENT] old v1 SENT + current v2 PUBLISHING without ONCE -> v2 orphan -> UNKNOWN, nothing sent, one alarm
+  ---
+  duration_ms: 10.420854
+  type: 'test'
+  ...
+# Subtest: R3-B[SENT] old v1 SENT + current v2 APPROVED -> v2 published exactly once with its own message id
+ok 89 - R3-B[SENT] old v1 SENT + current v2 APPROVED -> v2 published exactly once with its own message id
+  ---
+  duration_ms: 12.271418
+  type: 'test'
+  ...
+# Subtest: R3-C[SENT] old v1 SENT + current v2 PUBLISHING with queued v2 row, desk paused then resumed -> one post (v2), correct id
+ok 90 - R3-C[SENT] old v1 SENT + current v2 PUBLISHING with queued v2 row, desk paused then resumed -> one post (v2), correct id
+  ---
+  duration_ms: 10.768563
+  type: 'test'
+  ...
+# Subtest: R3-A[UNKNOWN] old v1 UNKNOWN + current v2 PUBLISHING without ONCE -> v2 orphan -> UNKNOWN, nothing sent, one alarm
+ok 91 - R3-A[UNKNOWN] old v1 UNKNOWN + current v2 PUBLISHING without ONCE -> v2 orphan -> UNKNOWN, nothing sent, one alarm
+  ---
+  duration_ms: 13.837894
+  type: 'test'
+  ...
+# Subtest: R3-B[UNKNOWN] old v1 UNKNOWN + current v2 APPROVED -> v2 published exactly once with its own message id
+ok 92 - R3-B[UNKNOWN] old v1 UNKNOWN + current v2 APPROVED -> v2 published exactly once with its own message id
+  ---
+  duration_ms: 10.119191
+  type: 'test'
+  ...
+# Subtest: R3-C[UNKNOWN] old v1 UNKNOWN + current v2 PUBLISHING with queued v2 row, desk paused then resumed -> one post (v2), correct id
+ok 93 - R3-C[UNKNOWN] old v1 UNKNOWN + current v2 PUBLISHING with queued v2 row, desk paused then resumed -> one post (v2), correct id
+  ---
+  duration_ms: 6.951901
+  type: 'test'
+  ...
+# Subtest: R3-A[FAILED] old v1 FAILED + current v2 PUBLISHING without ONCE -> v2 orphan -> UNKNOWN, nothing sent, one alarm
+ok 94 - R3-A[FAILED] old v1 FAILED + current v2 PUBLISHING without ONCE -> v2 orphan -> UNKNOWN, nothing sent, one alarm
+  ---
+  duration_ms: 7.067593
+  type: 'test'
+  ...
+# Subtest: R3-B[FAILED] old v1 FAILED + current v2 APPROVED -> v2 published exactly once with its own message id
+ok 95 - R3-B[FAILED] old v1 FAILED + current v2 APPROVED -> v2 published exactly once with its own message id
+  ---
+  duration_ms: 11.463434
+  type: 'test'
+  ...
+# Subtest: R3-C[FAILED] old v1 FAILED + current v2 PUBLISHING with queued v2 row, desk paused then resumed -> one post (v2), correct id
+ok 96 - R3-C[FAILED] old v1 FAILED + current v2 PUBLISHING with queued v2 row, desk paused then resumed -> one post (v2), correct id
+  ---
+  duration_ms: 9.907211
+  type: 'test'
+  ...
+# Subtest: R3-A[PENDING] old v1 PENDING + current v2 PUBLISHING without ONCE -> v2 orphan -> UNKNOWN, nothing sent, one alarm
+ok 97 - R3-A[PENDING] old v1 PENDING + current v2 PUBLISHING without ONCE -> v2 orphan -> UNKNOWN, nothing sent, one alarm
+  ---
+  duration_ms: 6.172466
+  type: 'test'
+  ...
+# Subtest: R3-B[PENDING] old v1 PENDING + current v2 APPROVED -> v2 published exactly once with its own message id
+ok 98 - R3-B[PENDING] old v1 PENDING + current v2 APPROVED -> v2 published exactly once with its own message id
+  ---
+  duration_ms: 8.299485
+  type: 'test'
+  ...
+# Subtest: R3-C[PENDING] old v1 PENDING + current v2 PUBLISHING with queued v2 row, desk paused then resumed -> one post (v2), correct id
+ok 99 - R3-C[PENDING] old v1 PENDING + current v2 PUBLISHING with queued v2 row, desk paused then resumed -> one post (v2), correct id
+  ---
+  duration_ms: 6.766267
+  type: 'test'
+  ...
+# Subtest: R3-A[SENDING] old v1 SENDING + current v2 PUBLISHING without ONCE -> v2 orphan -> UNKNOWN, nothing sent, one alarm
+ok 100 - R3-A[SENDING] old v1 SENDING + current v2 PUBLISHING without ONCE -> v2 orphan -> UNKNOWN, nothing sent, one alarm
+  ---
+  duration_ms: 6.76114
+  type: 'test'
+  ...
+# Subtest: R3-B[SENDING] old v1 SENDING + current v2 APPROVED -> v2 published exactly once with its own message id
+ok 101 - R3-B[SENDING] old v1 SENDING + current v2 APPROVED -> v2 published exactly once with its own message id
+  ---
+  duration_ms: 8.52448
+  type: 'test'
+  ...
+# Subtest: R3-C[SENDING] old v1 SENDING + current v2 PUBLISHING with queued v2 row, desk paused then resumed -> one post (v2), correct id
+ok 102 - R3-C[SENDING] old v1 SENDING + current v2 PUBLISHING with queued v2 row, desk paused then resumed -> one post (v2), correct id
+  ---
+  duration_ms: 7.338954
+  type: 'test'
+  ...
+# Subtest: R3-L1 late Telegram success after UNKNOWN -> proof kept, owner told the message id, draft stays UNKNOWN, no resend
+ok 103 - R3-L1 late Telegram success after UNKNOWN -> proof kept, owner told the message id, draft stays UNKNOWN, no resend
+  ---
+  duration_ms: 12.777396
+  type: 'test'
+  ...
+# Subtest: R3-L2 late success of v1 arrives after the owner already re-approved v2 -> v2 held as UNKNOWN, still one post
+ok 104 - R3-L2 late success of v1 arrives after the owner already re-approved v2 -> v2 held as UNKNOWN, still one post
+  ---
+  duration_ms: 19.701271
+  type: 'test'
+  ...
+# Subtest: R4-01 (R3-C3.1, R3-02) late OK for the SAME version, late-proof batch refused -> fallback SENT -> next cron restores audit + notice
+ok 105 - R4-01 (R3-C3.1, R3-02) late OK for the SAME version, late-proof batch refused -> fallback SENT -> next cron restores audit + notice
+  ---
+  duration_ms: 47.697603
+  type: 'test'
+  ...
+# Subtest: R4-02 (R3-C3.2, R3-C1) late OK after the owner re-approved v2, batch refused -> v2 held before scheduling, never sent
+ok 106 - R4-02 (R3-C3.2, R3-C1) late OK after the owner re-approved v2, batch refused -> v2 held before scheduling, never sent
+  ---
+  duration_ms: 24.679955
+  type: 'test'
+  ...
+# Subtest: R4-03 (R3-C3.3) audit insert fails mid-batch -> whole batch rolled back -> fallback SENT -> recovered once
+ok 107 - R4-03 (R3-C3.3) audit insert fails mid-batch -> whole batch rolled back -> fallback SENT -> recovered once
+  ---
+  duration_ms: 16.939014
+  type: 'test'
+  ...
+# Subtest: R4-04 (R3-C3.4) owner-notice insert fails mid-batch -> rollback (audit too) -> fallback SENT -> recovered once
+ok 108 - R4-04 (R3-C3.4) owner-notice insert fails mid-batch -> rollback (audit too) -> fallback SENT -> recovered once
+  ---
+  duration_ms: 23.600988
+  type: 'test'
+  ...
+# Subtest: R4-05a (R3-C3.5) after fallback SENT, a second cron commits the recovery first (batch interleave), then more crons -> one audit row, one notice
+ok 109 - R4-05a (R3-C3.5) after fallback SENT, a second cron commits the recovery first (batch interleave), then more crons -> one audit row, one notice
+  ---
+  duration_ms: 15.281047
+  type: 'test'
+  ...
+# Subtest: R4-05b (R3-C3.5) after fallback SENT, a second cron commits the recovery first (read interleave), then more crons -> one audit row, one notice
+ok 110 - R4-05b (R3-C3.5) after fallback SENT, a second cron commits the recovery first (read interleave), then more crons -> one audit row, one notice
+  ---
+  duration_ms: 16.013175
+  type: 'test'
+  ...
+# Subtest: R4-06 recovery batch itself fails 3 times -> retried each minute, then exactly one audit + notice
+ok 111 - R4-06 recovery batch itself fails 3 times -> retried each minute, then exactly one audit + notice
+  ---
+  duration_ms: 18.504162
+  type: 'test'
+  ...
+# Subtest: R4-07 (R3-C1) unacknowledged old SENT + v2 PUBLISHING without ONCE -> late alarm, held UNKNOWN, nothing sent
+ok 112 - R4-07 (R3-C1) unacknowledged old SENT + v2 PUBLISHING without ONCE -> late alarm, held UNKNOWN, nothing sent
+  ---
+  duration_ms: 6.573305
+  type: 'test'
+  ...
+# Subtest: R4-08 normal publications and step-5a cases are NOT treated as late proof (no false alarms)
+ok 113 - R4-08 normal publications and step-5a cases are NOT treated as late proof (no false alarms)
+  ---
+  duration_ms: 12.546892
+  type: 'test'
+  ...
+# Subtest: R4-09 (R3-C2) late REFUSAL for the same version after UNKNOWN -> late_failure, no publish_failed, draft stays UNKNOWN
+ok 114 - R4-09 (R3-C2) late REFUSAL for the same version after UNKNOWN -> late_failure, no publish_failed, draft stays UNKNOWN
+  ---
+  duration_ms: 14.927201
+  type: 'test'
+  ...
+# Subtest: R4-10 (R3-C2) late REFUSAL of v1 after v2 was re-approved -> v2 not marked FAILED, v2 published once
+ok 115 - R4-10 (R3-C2) late REFUSAL of v1 after v2 was re-approved -> v2 not marked FAILED, v2 published once
+  ---
+  duration_ms: 21.532986
+  type: 'test'
+  ...
+# Subtest: R5-01 (F-R4-02) /resolve pending is REFUSED when Telegram proof exists -> no new version, nothing sent
+ok 116 - R5-01 (F-R4-02) /resolve pending is REFUSED when Telegram proof exists -> no new version, nothing sent
+  ---
+  duration_ms: 40.981757
+  type: 'test'
+  ...
+# Subtest: R5-02 replayed /resolve pending (same update_id) with proof -> still one refusal
+ok 117 - R5-02 replayed /resolve pending (same update_id) with proof -> still one refusal
+  ---
+  duration_ms: 11.748652
+  type: 'test'
+  ...
+# Subtest: R5-03 (AA-04) /resolve published stores the proven message id, not a typed one
+ok 118 - R5-03 (AA-04) /resolve published stores the proven message id, not a typed one
+  ---
+  duration_ms: 8.634588
+  type: 'test'
+  ...
+# Subtest: R5-04 /resolve published <id> without proof stores the typed message id; without it stays NULL
+ok 119 - R5-04 /resolve published <id> without proof stores the typed message id; without it stays NULL
+  ---
+  duration_ms: 12.900899
+  type: 'test'
+  ...
+# Subtest: R5-05 input validation: bad message id or id with "pending" changes nothing
+ok 120 - R5-05 input validation: bad message id or id with "pending" changes nothing
+  ---
+  duration_ms: 15.244179
+  type: 'test'
+  ...
+# Subtest: R5-06 2b re-checks inside the transaction: the draft is published with the same id between SELECT and batch -> nothing written
+ok 121 - R5-06 2b re-checks inside the transaction: the draft is published with the same id between SELECT and batch -> nothing written
+  ---
+  duration_ms: 5.574581
+  type: 'test'
+  ...
+# Subtest: R5-07 2b vs 5a: draft returns to PUBLISHING of the proven version before the 2b batch -> only 5a finishes it
+ok 122 - R5-07 2b vs 5a: draft returns to PUBLISHING of the proven version before the 2b batch -> only 5a finishes it
+  ---
+  duration_ms: 7.033271
+  type: 'test'
+  ...
+# Subtest: R5-08 Telegram refuses but the failure batch is rejected -> refusal kept, owner told "refused", never resent
+ok 123 - R5-08 Telegram refuses but the failure batch is rejected -> refusal kept, owner told "refused", never resent
+  ---
+  duration_ms: 10.951058
+  type: 'test'
+  ...
+# Subtest: R5-09 (F-R4-02) Telegram client aborts a hung request after the bound
+ok 124 - R5-09 (F-R4-02) Telegram client aborts a hung request after the bound
+  ---
+  duration_ms: 30.971249
+  type: 'test'
+  ...
+# Subtest: R5-10 (F-R4-01) no cron/command query does an un-indexed scan of inbox, drafts or outbox
+ok 125 - R5-10 (F-R4-01) no cron/command query does an un-indexed scan of inbox, drafts or outbox
+  ---
+  duration_ms: 15.236028
+  type: 'test'
+  ...
+# Subtest: R5-11 the migration adds indexes to an existing database without touching data; running twice is safe
+ok 126 - R5-11 the migration adds indexes to an existing database without touching data; running twice is safe
+  ---
+  duration_ms: 4.428294
+  type: 'test'
+  ...
+1..126
+# tests 126
+# suites 0
+# pass 126
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 4196.575772

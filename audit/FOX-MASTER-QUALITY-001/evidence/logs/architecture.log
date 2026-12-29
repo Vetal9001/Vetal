@@ -1,0 +1,23 @@
+PASS valid/asset_voice.json
+PASS valid/chain_lead_selected.json
+PASS valid/chain_tg_album_unknown_reconciled.json
+PASS valid/chain_tg_authorized_then_stale.json
+PASS valid/chain_yt_manual.json
+PASS valid/manifest_tg_album.json
+PASS valid/manifest_yt_manual.json
+PASS invalid/asset_ai_without_caption.json rejected: asset_card: 'caption' is a required property; asset_card: 'generator' is a required property
+PASS invalid/asset_legacy_id_as_asset_id.json rejected: asset_card: 'FM-EP-001/AUDIO-VOICE-v1' does not match '^(CASE-\\d{4}-(EP|SH)[1-9]\\d*|NOTE-\\d{8}-\\d{2})/(VIDEO|AUDIO|SUBTITLE|IMG|
+PASS invalid/asset_voice_without_params.json rejected: asset_card: 'params' is a required property
+PASS invalid/chain_blind_resend_after_unknown.json rejected: #5 second SEND_STARTED for CASE-0002-EP1/PUB-TG-001 (blind resend); #5 delivery UNKNOWN_RESULT->SENDING not allowed
+PASS invalid/chain_broken_hash.json rejected: #2 prev_hash broken; #2 hash mismatch
+PASS invalid/chain_send_with_old_source_hash.json rejected: #3 approval_ref.source_hash != source_hash (must be STALE)
+PASS invalid/event_published_without_external_ids.json rejected: publication_event: 'external_ids' is a required property
+PASS invalid/event_sending_without_confirm.json rejected: publication_event: 'AUTHORIZED' was expected
+PASS invalid/lead_selected_without_case.json rejected: lead_event: 'case_id' is a required property
+PASS invalid/manifest_ai_reasons_without_description.json rejected: package_manifest: '' is too short
+PASS invalid/manifest_album_one_item.json rejected: package_manifest: [{'asset_id': 'CASE-0002-EP1/IMG-TG01-v1', 'role': 'MEDIA', 'order': 1, 'sha256': 'd7bdd545f09d8a73c2b990337c8211d708a04
+PASS invalid/manifest_tampered_after_hash.json rejected: package_manifest: SOURCE_HASH mismatch
+PASS invalid/manifest_unknown_platform.json rejected: package_manifest: 'CASE-0002-EP1/PKG-INSTAGRAM-v1' does not match '^(CASE-\\d{4}-(EP|SH)[1-9]\\d*|NOTE-\\d{8}-\\d{2})/PKG-(YT|YTS|TIKTOK|R
+PASS invalid/manifest_without_ai_disclosure.json rejected: package_manifest: 'ai_disclosure' is a required property
+PASS invalid/manifest_yt_not_manual.json rejected: package_manifest: 'MANUAL_ACCOUNT' was expected
+RESULT PASS

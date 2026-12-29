@@ -1,0 +1,21 @@
+# LOCAL ONLY (wrangler dev --local). The database id is a dummy: nothing here can reach a Cloudflare account.
+name = "noct-desk-local-test"
+main = "entry.js"
+compatibility_date = "2026-12-01"
+[[d1_databases]]
+binding = "DB"
+database_name = "noct-desk-local"
+database_id = "00000000-0000-0000-0000-000000000000"
+[vars]
+OWNER_USER_ID = "1001"
+CHANNEL_ID = "-100777"
+PUBLISH_ENABLED = "true"
+BOT_ENABLED = "true"
+SETUP_MODE = "false"
+WEBHOOK_SECRET = "local_dummy_secret"
+HMAC_KEY = "local_dummy_hmac"
+BOT_TOKEN = "local_dummy_token"
+HARNESS_ISOLATED = "yes"
+HARNESS_LOCAL = "yes"
+BUDGET_SCALE = "20"
+ROUNDS_PER_RUN = "20"

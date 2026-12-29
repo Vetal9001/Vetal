@@ -1,0 +1,48 @@
+# No "paths" filters on purpose (FQ-07): a required check that a change can avoid is not a check.
+name: FOX quality suite
+on:
+  pull_request:
+  push:
+    branches: [master]
+permissions:
+  contents: read
+jobs:
+  tests:
+    name: tests (unexpected failures and required checks)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with: { ref: "${{ github.event.pull_request.head.sha || github.sha }}", fetch-depth: 0, persist-credentials: false }
+      - uses: actions/setup-node@v4
+        with: { node-version: "22" }
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - name: Install free tools
+        run: |
+          command -v ffmpeg || { sudo apt-get update -q && sudo apt-get install -y -q ffmpeg; }
+          npm install --no-save --no-audit --no-fund --prefix /tmp/wr wrangler@4.176.0
+      - name: All component tests from their git refs
+        run: python quality/run_quality.py --out /tmp/fq-out --wrangler /tmp/wr/node_modules/.bin/wrangler
+      - name: Publish summary
+        if: always()
+        run: cat /tmp/fq-out/SUMMARY.md >> "$GITHUB_STEP_SUMMARY" && cat /tmp/fq-out/SUMMARY.md && cat /tmp/fq-out/baseline/BASELINE_COMPARISON.md && cat /tmp/fq-out/mutation/MUTATION_REPORT.md
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: fox-quality-evidence, path: /tmp/fq-out, retention-days: 90 }
+  release-gate:
+    name: release gate (open P0/P1 findings)
+    needs: tests
+    # always(): a skipped job is reported to GitHub as success.
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with: { ref: "${{ github.event.pull_request.head.sha || github.sha }}", fetch-depth: 0, persist-credentials: false }
+      - uses: actions/download-artifact@v4
+        with: { name: fox-quality-evidence, path: /tmp/fq-out }
+      - name: Release gate (this change's rules and the base branch's rules)
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: bash quality/run_gate.sh /tmp/fq-out/results.json "$BASE_SHA" "$HEAD_SHA"
