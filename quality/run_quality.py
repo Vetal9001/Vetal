@@ -21,10 +21,10 @@ REFS = {  # component -> (branch, pull request)
     "distribution-gate": ("fox-media/minimal-monetization-architecture-2026-12-20", 8),
     "qc-hardening": ("fox-media/qc-hardening-2026-12-20", 4),
     "skill-deployer": ("fox-media/skill-deployer-2026-12-20", 7),
-    "distribution-gate-fix": ("claude/qb03-distgate-integrity", 12),
+    "distribution-gate-fix": ("claude/r5.1-qb03-approval", None),
     "image-studio": ("fox-image-mcp", None),
 }
-REGISTER = REPO / "audit/FOX-MASTER-QUALITY-001/CLOSURE/FINDINGS_REGISTER.json"
+REGISTER = REPO / "audit/FOX-MASTER-QUALITY-001/R5.1/FINDINGS_REGISTER.json"
 OPTIONAL = {"real-d1", "real-telegram", "render", "performance-lab", "real-video", "project-files"}
 RESULTS = []
 
@@ -41,7 +41,7 @@ def sh(cmd, cwd, log, timeout=900, env=None):
 
 def count(out):
     import re
-    for pat in (r"^# pass (\d+)", r"^Ran (\d+) tests?", r"(\d+) passed", r"RESULT \w+ \((\d+)"):
+    for pat in (r"^# pass (\d+)", r"^Ran (\d+) tests?", r"(\d+) passed", r"caught (\d+)/", r"RESULT \w+ \((\d+)"):
         m = re.findall(pat, out, re.M)
         if m:
             return int(m[-1])
@@ -105,7 +105,8 @@ def main():
 
         py = [sys.executable, "-B"]
         suite("noct-desk", "unit+regression(emulated)", "noct-desk", ["npm", "test"])
-        suite("noct-desk", "quality-policy", "quality", [sys.executable, "-B", "-m", "unittest", "test_policy"])
+        suite("noct-desk", "quality-policy", "quality", [sys.executable, "-B", "-m", "unittest", "test_policy", "test_workflows"])
+        suite("noct-desk", "gate-mutations", ".", py + ["quality/mutation_gate.py", "--out", str(out / "mutation")])
         suite("noct-desk", "budget-monitor", "noct-desk/tools", py + ["-m", "unittest", "test_d1_budget_monitor"])
         suite("noct-desk-deployed", "own-tests(emulated)", "noct-desk", ["npm", "test"])
         suite("audit-export", "tests", ".", py + ["fox-media/tools/fm-audit-export/tests/test_export.py"])
@@ -152,7 +153,7 @@ def main():
                  "d=pathlib.Path(tempfile.mkdtemp()); (d/'m.json').write_text(json.dumps(m))\n"
                  "r=subprocess.run([sys.executable,'tools/distribution_gate.py',str(d/'m.json')],capture_output=True,text=True)\n"
                  "print(r.returncode, r.stdout, r.stderr); sys.exit(0 if r.returncode==1 and 'cannot be read' in r.stderr+r.stdout else 1)")
-        for comp, label in (("distribution-gate", "PR #8 as is"), ("distribution-gate-fix", "fix branch, PR #12")):
+        for comp, label in (("distribution-gate", "PR #8 as is"), ("distribution-gate-fix", "R5.1 QB-03 branch")):
             if comp in trees:
                 log = logs / f"{comp}-probe.log"
                 rc, _ = sh(py + ["-c", probe], trees[comp], log)

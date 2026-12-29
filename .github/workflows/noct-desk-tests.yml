@@ -1,7 +1,6 @@
 name: NOCT Desk tests
 on:
   pull_request:
-    paths: ["noct-desk/**", "quality/**", ".github/workflows/noct-desk-tests.yml"]
   push:
     branches: ["claude/project-thread-lom67q"]
 permissions:
