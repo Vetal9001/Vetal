@@ -171,7 +171,7 @@ async function queueScreen(c) {
   const line = (r, i) => `${i + 1}. ${pragueTime(r.publish_at)}  ${plainOf(r.body).split('\n')[0].slice(0, 60) || 'фото без подписи'}`;
   return {
     text: `В очереди (время по Праге):\n\n${rows.map(line).join('\n')}`,
-    keyboard: [...rows.map((r, i) => [{ text: `✖ Отменить ${i + 1}`, callback_data: `m:drop-${r.id.toLowerCase()}` }]), HOME],
+    keyboard: [...rows.map((r, i) => [{ text: `✖ Отменить ${i + 1}`, callback_data: `m:drop-${r.id}` }]), HOME],
   };
 }
 
@@ -266,7 +266,7 @@ export async function channelPlan(kind, data, uid, c, now) {
   const dropButtons = (cond, cp) => outboxStmt(db, `${uid}:strip`, 'editMessageReplyMarkup',
     { chat_id: Number(env.OWNER_USER_ID), message_id: data.mid, reply_markup: { inline_keyboard: [] } }, SAFE, now, null, cond, cp);
 
-  const menu = /^m:([a-z]+)(?:-([a-z0-9]+))?$/.exec(data.data || '');
+  const menu = /^m:([a-z]+)(?:-([A-Za-z0-9_-]+))?$/.exec(data.data || '');
   if (menu) {
     const [, op, arg] = menu;
     const confirm = async (action, value, question, button) => {
@@ -312,7 +312,7 @@ export async function channelPlan(kind, data, uid, c, now) {
     if (op === 'queue') return screen(await queueScreen(c));
     if (op === 'stats') return screen({ text: await summaryText(c, await subscribers(c, now)), keyboard: [HOME] });
     if (op === 'rubrics') return screen({ text: RUBRIC_HELP, keyboard: [HOME] });
-    if (op === 'drop' && /^[a-z0-9]+$/.test(arg || '')) {
+    if (op === 'drop' && /^[A-Za-z0-9_-]+$/.test(arg || '')) {
       const mark = 'EXISTS (SELECT 1 FROM drafts WHERE id=? AND last_update_id=?)';
       const mp = [arg, uid];
       return [
