@@ -248,3 +248,14 @@ test('/media serves a stored clip as video', async () => {
   const r = await worker.fetch(new Request('https://d/media/db-clipclip.mp4'), { DB: t.db }, { waitUntil() {} });
   assert.deepEqual([r.headers.get('content-type'), await r.text()], ['video/mp4', 'vid']);
 });
+
+test('cancel from the queue works for ids with capitals, - and _ (new-video announcements)', async () => {
+  const t = makeDesk();
+  const ids = ['ytkeYg6drQCb811', 'tg-Case_07'];
+  for (const id of ids) t.db.raw.prepare("INSERT INTO drafts (id,kind,body,target,status,version,created_at,publish_at) VALUES (?,'html','x','channel','APPROVED',1,'2026-12-20T10:00:00.000Z','2026-12-21T17:00:00.000Z')").run(id);
+  await t.send(t.ownerText('/queue'));
+  const buttons = t.toOwner().at(-1).payload.reply_markup.inline_keyboard.flat().map((b) => b.callback_data).filter((d) => d.startsWith('m:drop-'));
+  assert.equal(buttons.length, ids.length);
+  for (const b of buttons) await t.send(t.press(b));
+  for (const id of ids) assert.equal(t.draft(id).status, 'REJECTED');
+});
