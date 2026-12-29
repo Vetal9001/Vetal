@@ -1,0 +1,13 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { makeDesk } from './harness.js';
+test('repro: cancel from queue for a draft id with capitals (new-video announcement)', async () => {
+  const t = makeDesk();
+  const id = 'ytkeYg6drQCb811';
+  t.db.raw.prepare("INSERT INTO drafts (id,kind,body,target,status,version,created_at,publish_at) VALUES (?,'html','x','channel','APPROVED',1,'2026-12-20T10:00:00.000Z','2026-12-21T17:00:00.000Z')").run(id);
+  await t.send(t.ownerText('/queue'));
+  const panel = t.toOwner().at(-1).payload.reply_markup.inline_keyboard[0][0].callback_data;
+  await t.send(t.press(panel));
+  console.log('button', panel, '-> status after cancel:', t.draft(id).status);
+  assert.equal(t.draft(id).status, 'REJECTED');
+});

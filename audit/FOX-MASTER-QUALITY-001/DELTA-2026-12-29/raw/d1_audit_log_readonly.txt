@@ -1,0 +1,30 @@
+{'action': 'draft_planned', 'n': 29, 'a': '2026-12-23T08:07:01.131Z', 'b': '2026-12-28T19:37:01.178Z'}
+{'action': 'published', 'n': 27, 'a': '2026-12-19T00:37:01.788Z', 'b': '2026-12-28T19:39:01.885Z'}
+{'action': 'scheduled', 'n': 26, 'a': '2026-12-19T00:37:01.144Z', 'b': '2026-12-28T19:39:01.344Z'}
+{'action': 'approve_confirm', 'n': 20, 'a': '2026-12-19T00:36:25.886Z', 'b': '2026-12-28T19:38:27.717Z'}
+{'action': 'approve_step1', 'n': 13, 'a': '2026-12-19T00:36:22.802Z', 'b': '2026-12-28T19:38:25.410Z'}
+{'action': 'draft_created', 'n': 5, 'a': '2026-12-19T00:36:13.251Z', 'b': '2026-12-23T07:58:36.802Z'}
+{'action': 'reject', 'n': 4, 'a': '2026-12-19T09:36:04.783Z', 'b': '2026-12-23T08:08:29.838Z'}
+{'action': 'approved_in_chat', 'n': 4, 'a': '2026-12-22T23:14:09.447Z', 'b': '2026-12-23T07:01:32.448Z'}
+{'action': 'whoami', 'n': 3, 'a': '2026-12-19T00:31:12.840Z', 'b': '2026-12-22T21:24:42.916Z'}
+{'action': 'draft_approved_in_project', 'n': 3, 'a': '2026-12-22T21:25:40.000Z', 'b': '2026-12-22T22:27:51.000Z'}
+{'action': 'channel_title_queued', 'n': 3, 'a': '2026-12-22T21:34:55.000Z', 'b': '2026-12-22T21:36:08.000Z'}
+{'action': 'caption_edit_queued', 'n': 3, 'a': '2026-12-22T21:29:10.000Z', 'b': '2026-12-22T21:32:02.000Z'}
+{'action': 'season_offer', 'n': 1, 'a': '2026-12-22T22:49:04.202Z', 'b': '2026-12-22T22:49:04.202Z'}
+{'action': 'resume', 'n': 1, 'a': '2026-12-19T09:38:15.318Z', 'b': '2026-12-19T09:38:15.318Z'}
+{'action': 'reject_stranger', 'n': 1, 'a': '2026-12-19T00:30:35.951Z', 'b': '2026-12-19T00:30:35.951Z'}
+{'action': 'pin_queued', 'n': 1, 'a': '2026-12-22T22:28:18.000Z', 'b': '2026-12-22T22:28:18.000Z'}
+{'action': 'pause', 'n': 1, 'a': '2026-12-19T09:37:22.962Z', 'b': '2026-12-19T09:37:22.962Z'}
+{'action': 'confirm_cancel', 'n': 1, 'a': '2026-12-19T09:35:58.185Z', 'b': '2026-12-19T09:35:58.185Z'}
+{'action': 'channel_theme', 'n': 1, 'a': '2026-12-22T22:50:26.049Z', 'b': '2026-12-22T22:50:26.049Z'}
+{'action': 'approve_all', 'n': 1, 'a': '2026-12-25T15:41:46.541Z', 'b': '2026-12-25T15:41:46.541Z'}
+{'seq': 144, 'ts': '2026-12-28T19:37:01.178Z', 'action': 'draft_planned', 'draft_id': 'ytkeYg6drQCb811', 'd': None}
+{'seq': 145, 'ts': '2026-12-28T19:38:25.410Z', 'action': 'approve_step1', 'draft_id': 'ytkeYg6drQCb811', 'd': None}
+{'seq': 146, 'ts': '2026-12-28T19:38:27.717Z', 'action': 'approve_confirm', 'draft_id': 'ytkeYg6drQCb811', 'd': None}
+{'seq': 147, 'ts': '2026-12-28T19:39:01.344Z', 'action': 'scheduled', 'draft_id': 'ytkeYg6drQCb811', 'd': '{"v":1}'}
+{'seq': 148, 'ts': '2026-12-28T19:39:01.885Z', 'action': 'published', 'draft_id': 'ytkeYg6drQCb811', 'd': '{"msg":40}'}
+rows 148 chain breaks 0
+[{'n': 20, 'm': 20}]
+rows 148 hash mismatches 0
+PUBLISHED 20 with approval row 19 without: ['tgwelcome3']
+APPROVED 11 with approval row 0 without: ['tgc3012', 'tgw52c', 'tgsixth001', 'tgw52d', 'tgc1', 'tgc2', 'tgc3', 'tgc5', 'tgc6', 'tgc6p', 'tgc7p']

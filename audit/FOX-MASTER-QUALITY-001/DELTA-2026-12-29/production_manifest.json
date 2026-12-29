@@ -1,0 +1,125 @@
+{
+ "collected_utc": "2026-12-29T09:40Z",
+ "claimed_commit": "258691808c3e1c9e07ed5bbaa4e2d43c1ed742c9",
+ "deployment_id": "118e0faa-7a5b-47a4-93d7-51739db83857",
+ "version_id": "03c661c8-ee72-40eb-ae13-9c7197e5b21e",
+ "version_number": 18,
+ "deployed_on": "2026-12-25T15:40:21Z",
+ "percentage": 100,
+ "git_sha_in_metadata": false,
+ "live_modules": [
+  {
+   "name": "index.js",
+   "bytes": 3211586,
+   "sha256": "19ac8baec1ff90891af6a1aa72c0ecc48b71e60b326fa12704e11b2799c6b9ce"
+  }
+ ],
+ "rebuilt_from_commit": [
+  {
+   "name": "index.js",
+   "bytes": 3211586,
+   "sha256": "19ac8baec1ff90891af6a1aa72c0ecc48b71e60b326fa12704e11b2799c6b9ce",
+   "wrangler": "4.177.0"
+  }
+ ],
+ "identical": true,
+ "generated_media_js_sha256": "d95059b21ff694e12b348bdd106c9b8f71fd525c4a912ac72fb437b1d5cd50c1",
+ "media_inputs_not_in_git": [
+  {
+   "name": "avatar-base.jpg",
+   "sha256": "773c3bb09a0c824e582da10428cfb194bb6147321949d635ebd94fbe5b28dc23",
+   "bytes": 101470
+  },
+  {
+   "name": "avatar-halloween.jpg",
+   "sha256": "506df2fae70c286f5044fd826a7d0a2dee02a4b0b258c10e591a2ef05e920c70",
+   "bytes": 116674
+  },
+  {
+   "name": "avatar-newyear.jpg",
+   "sha256": "6f833d7ec757ef1380bd441404c29fa064dc10352854f9ca554aa0c07a41a3e9",
+   "bytes": 113245
+  },
+  {
+   "name": "avatar-winter.jpg",
+   "sha256": "cb7f8a20a068901ae3891471646bece9670f3d2e4aa90a4ffbec3843dee813af",
+   "bytes": 113249
+  },
+  {
+   "name": "dyatlov-facts-v1-newyear.jpg",
+   "sha256": "93176ff4401c4461f81db515a57c66f87672517162d5b9e741da1368ed269753",
+   "bytes": 290462
+  },
+  {
+   "name": "welcome-base.jpg",
+   "sha256": "69b57b90ea048c6cc7b15bc538396fadeb8dcc8f2e9d01c7223c16e3c5eb5f57",
+   "bytes": 233113
+  },
+  {
+   "name": "wow-cover-v2-newyear.jpg",
+   "sha256": "79b2f4f787b4609b6b088d23cefffd59e9f2a583a904d527d0174ca5dd180a70",
+   "bytes": 332856
+  },
+  {
+   "name": "wow-cover-v2.jpg",
+   "sha256": "cf668c5ab7ed46a88c44f8d39f0a363ed5f7e54b2f678b9efd5d887059af3bca",
+   "bytes": 378849
+  },
+  {
+   "name": "wow-facts-v1-newyear.jpg",
+   "sha256": "609274852cd10cce54f37c8e61964313b7a2c29ac811833276ed089bc5cf60da",
+   "bytes": 307404
+  },
+  {
+   "name": "wow-facts-v1.jpg",
+   "sha256": "230ae2e52952c53953f7f4d81e4ee295c5842f7d185a9392050db609a4cc6227",
+   "bytes": 341384
+  }
+ ],
+ "source_files_at_commit": [
+  {
+   "path": "noct-desk/wrangler.toml",
+   "sha256": "4b8725ae2c128eaefb0d8da2354d928828fa3dc4641e0f3d5f3055bb6f53203b"
+  },
+  {
+   "path": "noct-desk/tools/build-media.mjs",
+   "sha256": "3e0ca5b68b2cd2d0a705949b65e035628e8d12f6e74d4ed177d244552825a4ac"
+  },
+  {
+   "path": "noct-desk/src/auto.js",
+   "sha256": "3f3a7554c3f236b4a7548f08f8f77caee2c701c348c9d80357da8a3eee545ac3"
+  },
+  {
+   "path": "noct-desk/src/channel.js",
+   "sha256": "59cb9c65bb7fd584fb30b803f1a843c6c2e2f599efeb4ff68a6e40d6c6a1970a"
+  },
+  {
+   "path": "noct-desk/src/compose.js",
+   "sha256": "d85626f0c1bf18ce65698bef21ec0f8be647cb7400de3a476344951b76e0255d"
+  },
+  {
+   "path": "noct-desk/src/d1_budget.js",
+   "sha256": "4548076f42c08c2dddabf35f4b33b1a78419364580d79592e81001b6050eec93"
+  },
+  {
+   "path": "noct-desk/src/desk.js",
+   "sha256": "b821ecd37619fa99323bc1dea07b2a0105577569ca8fc2d03f1a3db8ca0795ed"
+  },
+  {
+   "path": "noct-desk/src/index.js",
+   "sha256": "fa7b7e5040e183c2445bebcc0fd1a365b45a46ceab07b3594d2c298812afd0f2"
+  },
+  {
+   "path": "noct-desk/src/rubrics.js",
+   "sha256": "7d2d4e7860865bd20430ca84ba1a3bb9a46cd955a063376ff54169f539d34665"
+  },
+  {
+   "path": "noct-desk/src/stats.js",
+   "sha256": "0565d9154c71795e08ba640f78e99b1fd789ce4c473c1e709ac1129f0a167155"
+  },
+  {
+   "path": "noct-desk/src/tg.js",
+   "sha256": "c315e3a29ef1340539a9717fc3b40b2a6a897e9fa7f8772c7736b0c8ed26e34b"
+  }
+ ]
+}

@@ -1,0 +1,21 @@
+{
+ "finding": "QB-04",
+ "collected_utc": "2026-12-29T09:40Z",
+ "endpoint": "GET repos/Vetal9001/Vetal/rulesets/30297472",
+ "ruleset_id": 30297472,
+ "name": "protect-master",
+ "enforcement": "active",
+ "target": "~DEFAULT_BRANCH",
+ "require_pull_request": true,
+ "required_approving_reviews": 0,
+ "required_status_checks": [
+  "tests (unexpected failures and required checks)"
+ ],
+ "strict_up_to_date": false,
+ "restrict_deletions": true,
+ "block_force_pushes": true,
+ "bypass_actors": [],
+ "current_user_can_bypass": "never",
+ "release_gate_required": false,
+ "classic_branch_protection": "404 not protected"
+}
