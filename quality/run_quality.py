@@ -12,17 +12,17 @@ import argparse, datetime as dt, hashlib, json, os, pathlib, platform, shutil, s
 import policy
 
 REPO = pathlib.Path(__file__).resolve().parent.parent
-REFS = {  # component -> (branch, pull request)
-    "noct-desk": ("claude/project-thread-lom67q", 2),
-    "noct-desk-deployed": ("claude/project-thread-ttifrv", None),
-    "audit-export": ("claude/project-thread-6iyoas", 1),
-    "compute-mesh": ("fox-media/compute-mesh-blueprint-2026-12-21", 11),
-    "blender-module": ("fox-media/blender-module-bootstrap-2026-12-20", 10),
-    "distribution-gate": ("fox-media/minimal-monetization-architecture-2026-12-20", 8),
-    "qc-hardening": ("fox-media/qc-hardening-2026-12-20", 4),
-    "skill-deployer": ("fox-media/skill-deployer-2026-12-20", 7),
-    "distribution-gate-fix": ("claude/r5.1-qb03-approval", None),
-    "image-studio": ("fox-image-mcp", None),
+REFS = {  # component -> (immutable commit SHA, pull request)
+    "noct-desk": ("2973671feb18bfd471b57432693b438f4fae7c6f", 2),
+    "noct-desk-deployed": ("d259a10d81ca05f29eaa7c0e6df84de3594ae273", None),
+    "audit-export": ("36a3eed8622f9490bcc8c869390d5f6fe32e48a1", 1),
+    "compute-mesh": ("d4f6fe909674faba424acbe2b0d1a7f7514857de", 11),
+    "blender-module": ("f3c7604ddb6ccab9423690012c6d7d674ef29130", 10),
+    "distribution-gate": ("d80dcac3abcff68923762710a7a931489e880f21", 8),
+    "qc-hardening": ("8fa2213006126489e702b4c80ffa1e3cd7e51fab", 4),
+    "skill-deployer": ("d4a648feffe5e9438687abaac2a45703170c726a", 7),
+    "distribution-gate-fix": ("b0d60f3767195d5d45cbbc6a19c9a457c4bd6099", None),
+    "image-studio": ("1e3b9fe27cb311ab03553dc9d7fd0fb5aa3832c8", None),
 }
 REGISTER = REPO / "audit/FOX-MASTER-QUALITY-001/R5.1/FINDINGS_REGISTER.json"
 OPTIONAL = {"real-d1", "real-telegram", "render", "performance-lab", "real-video", "project-files"}
@@ -80,14 +80,15 @@ def main():
     tmp = pathlib.Path(tempfile.mkdtemp(prefix="fox-quality-"))
     trees, shas, created = {}, {}, []
     try:
-        for name, (branch, _) in REFS.items():
-            ref = f"origin/{branch}"
-            p = subprocess.run(["git", "rev-parse", "--short", ref], cwd=REPO, capture_output=True, text=True)
-            if p.returncode:
-                add(name, "checkout", "NOT_RUN", note=f"ref {ref} not available")
+        for name, (expected_sha, _) in REFS.items():
+            # Immutable source pin: fail closed if the exact commit is unavailable.
+            ref = f"{expected_sha}^{{commit}}"
+            p = subprocess.run(["git", "rev-parse", "--verify", ref], cwd=REPO, capture_output=True, text=True)
+            if p.returncode or p.stdout.strip() != expected_sha:
+                add(name, "checkout", "NOT_RUN", note=f"pinned commit {expected_sha} unavailable or mismatched")
                 continue
-            shas[name] = p.stdout.strip()
-            subprocess.run(["git", "worktree", "add", "-q", "--detach", str(tmp / name), ref], cwd=REPO, check=True)
+            shas[name] = expected_sha
+            subprocess.run(["git", "worktree", "add", "-q", "--detach", str(tmp / name), expected_sha], cwd=REPO, check=True)
             trees[name] = tmp / name
             created.append(tmp / name)
         # The working tree is the version under review for NOCT Desk.
