@@ -40,6 +40,8 @@ def uv(name, loc, scale, material, bone, seg=24, rings=16):
     o.scale = scale
     bpy.ops.object.transform_apply(location=False, rotation=False, scale=True)
     o.data.materials.append(material)
+    for polygon in o.data.polygons:
+        polygon.use_smooth = True
     parts.append((o, bone))
     return o
 
@@ -60,20 +62,22 @@ def cone_between(name, base, tip, radius, material, bone, vertices=24):
     o.rotation_mode = "QUATERNION"
     o.rotation_quaternion = direction.to_track_quat("Z", "Y")
     o.data.materials.append(material)
+    for polygon in o.data.polygons:
+        polygon.use_smooth = True
     parts.append((o, bone))
     return o
 
 # Body proportions: tall, lean, upright, approximately 1.93 Blender units.
-uv("NOCT | pelvis", (0, 0, 0.98), (0.24, 0.17, 0.25), GRAPHITE, "pelvis")
-uv("NOCT | torso", (0, 0, 1.37), (0.31, 0.19, 0.48), INK, "spine")
-uv("NOCT | sternum plane", (0, -0.145, 1.52), (0.22, 0.055, 0.25), GRAPHITE, "spine")
+uv("NOCT | pelvis", (0, 0, 0.98), (0.22, 0.155, 0.22), GRAPHITE, "pelvis")
+uv("NOCT | torso", (0, 0, 1.37), (0.275, 0.165, 0.46), INK, "spine")
+uv("NOCT | sternum plane", (0, -0.132, 1.52), (0.19, 0.042, 0.22), GRAPHITE, "spine")
 uv("NOCT | neck", (0, 0, 1.79), (0.12, 0.12, 0.20), ASH, "neck")
 uv("NOCT | cranium", (0, -0.005, 2.02), (0.235, 0.205, 0.27), INK, "head")
-uv("NOCT | cheek L", (-0.145, -0.105, 1.96), (0.12, 0.13, 0.14), GRAPHITE, "head")
-uv("NOCT | cheek R", (0.145, -0.105, 1.96), (0.12, 0.13, 0.14), GRAPHITE, "head")
-uv("NOCT | muzzle bridge", (0, -0.205, 1.99), (0.105, 0.20, 0.105), ASH, "head")
-uv("NOCT | muzzle taper", (0, -0.34, 1.94), (0.095, 0.17, 0.075), GRAPHITE, "jaw")
-uv("NOCT | nose", (0, -0.492, 1.955), (0.055, 0.045, 0.035), INK, "jaw")
+uv("NOCT | cheek L", (-0.135, -0.115, 1.96), (0.105, 0.115, 0.125), GRAPHITE, "head")
+uv("NOCT | cheek R", (0.135, -0.115, 1.96), (0.105, 0.115, 0.125), GRAPHITE, "head")
+uv("NOCT | muzzle bridge", (0, -0.235, 1.985), (0.085, 0.19, 0.085), ASH, "head")
+uv("NOCT | muzzle taper", (0, -0.385, 1.935), (0.078, 0.205, 0.062), GRAPHITE, "jaw")
+uv("NOCT | nose", (0, -0.565, 1.945), (0.052, 0.042, 0.032), INK, "jaw")
 uv("NOCT | jaw", (0, -0.17, 1.84), (0.13, 0.13, 0.075), INK, "jaw")
 
 # Distinctive long ears; left ear has a V-notch cut represented by two separated tapered lobes.
@@ -91,21 +95,27 @@ for side, x in (("L", -0.092), ("R", 0.092)):
 
 # Shoulders, arms, articulated palms and five fingers per hand.
 for side, s in (("L", -1), ("R", 1)):
-    uv(f"NOCT | shoulder {side}", (s*0.34, 0, 1.67), (0.16, 0.16, 0.17), GRAPHITE, f"upper_arm.{side}")
+    uv(f"NOCT | shoulder {side}", (s*0.32, 0, 1.67), (0.135, 0.14, 0.15), GRAPHITE, f"upper_arm.{side}")
     capsule(f"NOCT | upper arm {side}", (s*0.39, 0, 1.62), (s*0.48, -0.005, 1.28), 0.095, INK, f"upper_arm.{side}")
     uv(f"NOCT | elbow {side}", (s*0.48, -0.005, 1.27), (0.085, 0.085, 0.09), ASH, f"forearm.{side}")
     capsule(f"NOCT | forearm {side}", (s*0.48, -0.005, 1.25), (s*0.51, -0.055, 0.98), 0.073, GRAPHITE, f"forearm.{side}")
     uv(f"NOCT | palm {side}", (s*0.515, -0.075, 0.91), (0.095, 0.055, 0.105), ASH, f"hand.{side}")
-    for fi in range(5):
-        spread = (fi - 2) * 0.038
+    # Four long fingers fan naturally from the palm; thumb is separately opposable.
+    for fi in range(4):
+        spread = (fi - 1.5) * 0.036
         start = (s*0.515 + spread, -0.09, 0.87)
-        end = (s*0.515 + spread*1.35, -0.105, 0.75 + abs(fi-2)*0.012)
+        end = (s*0.515 + spread*1.45, -0.105, 0.735 + abs(fi-1.5)*0.012)
         mid = (Vector(start) + Vector(end)) * 0.5
         bone = f"finger{fi+1}.{side}"
-        capsule(f"NOCT | finger {fi+1} {side}", start, mid, 0.022, ASH, bone)
-        capsule(f"NOCT | fingertip {fi+1} {side}", mid, end, 0.018, ASH, bone)
+        capsule(f"NOCT | finger {fi+1} {side}", start, mid, 0.020, ASH, bone)
+        capsule(f"NOCT | fingertip {fi+1} {side}", mid, end, 0.017, ASH, bone)
+    thumb_start = (s*0.455, -0.095, 0.905)
+    thumb_mid = (s*0.405, -0.12, 0.855)
+    thumb_end = (s*0.385, -0.13, 0.805)
+    capsule(f"NOCT | thumb {side}", thumb_start, thumb_mid, 0.024, ASH, f"thumb.{side}")
+    capsule(f"NOCT | thumb tip {side}", thumb_mid, thumb_end, 0.020, ASH, f"thumb.{side}")
     # Legs and feet; feet point forward.
-    uv(f"NOCT | hip {side}", (s*0.16, 0, 0.94), (0.15, 0.15, 0.19), GRAPHITE, f"thigh.{side}")
+    uv(f"NOCT | hip {side}", (s*0.16, 0, 0.94), (0.125, 0.13, 0.16), GRAPHITE, f"thigh.{side}")
     capsule(f"NOCT | thigh {side}", (s*0.16, 0, 0.91), (s*0.17, 0.015, 0.52), 0.115, INK, f"thigh.{side}")
     uv(f"NOCT | knee {side}", (s*0.17, -0.005, 0.50), (0.09, 0.10, 0.095), ASH, f"shin.{side}")
     capsule(f"NOCT | shin {side}", (s*0.17, 0.01, 0.48), (s*0.17, 0.015, 0.13), 0.075, GRAPHITE, f"shin.{side}")
@@ -115,7 +125,7 @@ for side, s in (("L", -1), ("R", 1)):
 tail_points = [(0.0, 0.13, 1.12), (0.0, 0.34, 1.03), (0.0, 0.55, 0.91), (0.0, 0.73, 0.78), (0.0, 0.90, 0.69)]
 for i in range(4):
     capsule(f"NOCT | tail segment {i+1}", tail_points[i], tail_points[i+1], 0.105 - i*0.014, GRAPHITE if i < 3 else ASH, f"tail.{i+1}", 0.95)
-uv("NOCT | tail tip", tail_points[-1], (0.07, 0.085, 0.09), CRIMSON, "tail.4")
+uv("NOCT | tail tip", tail_points[-1], (0.07, 0.085, 0.09), ASH, "tail.4")
 
 # Signature finger-motority beads: small loop at the right hand, with L-marked weighted end.
 capsule("NOCT | motority cord", (0.60, -0.12, 0.88), (0.72, -0.12, 0.82), 0.008, CRIMSON, "hand.R")
@@ -149,9 +159,10 @@ for side, s in (("L",-1),("R",1)):
     bone(f"upper_arm.{side}", (s*.28,0,1.68), (s*.48,0,1.28), "spine")
     bone(f"forearm.{side}", (s*.48,0,1.28), (s*.51,-.05,.98), f"upper_arm.{side}")
     bone(f"hand.{side}", (s*.51,-.05,.98), (s*.515,-.08,.86), f"forearm.{side}")
-    for fi in range(5):
-        x=s*.515+(fi-2)*.038
+    for fi in range(4):
+        x=s*.515+(fi-1.5)*.036
         bone(f"finger{fi+1}.{side}", (x,-.08,.88), (x,-.10,.77), f"hand.{side}")
+    bone(f"thumb.{side}", (s*.455,-.08,.91), (s*.385,-.13,.805), f"hand.{side}")
     bone(f"thigh.{side}", (s*.16,0,.98), (s*.17,0,.51), "pelvis")
     bone(f"shin.{side}", (s*.17,0,.51), (s*.17,0,.13), f"thigh.{side}")
     bone(f"foot.{side}", (s*.17,0,.13), (s*.17,-.20,.08), f"shin.{side}")
@@ -169,7 +180,7 @@ for obj, bone_name in parts:
     obj["bound_bone"] = bone_name
 
 arm["asset_name"] = "NOCT"
-arm["asset_status"] = "BLOCKOUT_RIG_V0"
+arm["asset_status"] = "BLOCKOUT_RIG_V0_IMPROVED"
 arm["canon"] = "T1 VELVET base / T2 PLUSH closeup; Ink Noir; no clothing"
 arm["height_m"] = 1.93
 arm["limitations"] = "Rigid-part blockout binding; final skin weights, facial shape keys, phonemes, IK and groom remain pending"
