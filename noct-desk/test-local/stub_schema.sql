@@ -1,0 +1,1 @@
+CREATE TABLE IF NOT EXISTS stub_mode (value TEXT NOT NULL);
