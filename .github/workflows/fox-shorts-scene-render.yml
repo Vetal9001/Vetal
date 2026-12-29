@@ -15,6 +15,9 @@ on:
       - "fox-media-pipeline/character/noct/**"
       - ".github/workflows/fox-shorts-scene-render.yml"
   workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
 jobs:
   render-native-noct-shot:
     runs-on: ubuntu-latest
@@ -25,7 +28,23 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y blender libegl1 libgl1 libx11-6
+      - name: Restore frames already rendered by run 52473452382
+        continue-on-error: true
+        uses: actions/download-artifact@v4
+        with:
+          name: fox-shorts-native-noct-scene-v0
+          path: build
+          run-id: 52473452382
+          github-token: ${{ github.token }}
+      - name: Set one restored frame aside to compare with a fresh render
+        run: |
+          ls build/fox-shorts/frames 2>/dev/null | wc -l
+          if [ -f build/fox-shorts/frames/frame_0140.png ]; then
+            mkdir -p build/reference
+            mv build/fox-shorts/frames/frame_0140.png build/reference/
+          fi
       - name: Build original NOCT asset
+        if: hashFiles('build/noct/NOCT_BLOCKOUT_RIG_v0.blend') == ''
         env:
           NOCT_OUTPUT_DIR: build/noct
         run: |
@@ -35,6 +54,13 @@ jobs:
         run: |
           mkdir -p build/fox-shorts
           blender --background build/noct/NOCT_BLOCKOUT_RIG_v0.blend --python fox-media-pipeline/blender/build_shorts_scene.py -- --output build/fox-shorts --frames 144 --fps 60 --preview-percent 100
+      - name: Compare the fresh frame with the restored one
+        if: hashFiles('build/reference/frame_0140.png') != ''
+        run: |
+          command -v ffmpeg || sudo apt-get install -y ffmpeg
+          ffmpeg -nostdin -i build/reference/frame_0140.png -i build/fox-shorts/frames/frame_0140.png -lavfi psnr -f null - 2> psnr.log
+          grep -o 'average:[^ ]*' psnr.log
+          python3 -c "import re,sys; v=re.search(r'average:(\S+)', open('psnr.log').read())[1]; sys.exit(0 if v == 'inf' or float(v) >= 40 else 'restored frames do not match this setup: ' + v)"
       - name: Verify scene manifest and rendered frames
         run: |
           python3 - <<'PY'

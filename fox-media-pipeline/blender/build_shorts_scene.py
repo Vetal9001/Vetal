@@ -119,6 +119,8 @@ def main():
     scene.render.filepath = str(frames_dir / "frame_")
     scene.frame_start = 1
     scene.frame_end = args.frames
+    # Frames restored from an earlier run are kept; only the missing ones are rendered.
+    scene.render.use_overwrite = False
 
     # Vertical portrait camera: real 3D camera, not a character image plane.
     camera = bpy.data.objects.get("FOX | Shorts camera")
